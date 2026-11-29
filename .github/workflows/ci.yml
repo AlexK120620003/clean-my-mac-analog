@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test core
         run: swift test --package-path Packages/CleanCoreKit
+      - name: Test macOS layer
+        run: swift test --package-path Packages/CleanMacKit
       - name: Build app and CLI
         run: swift build -c release
       - name: XcodeGen project builds

@@ -13,6 +13,8 @@ struct AppEnvironment: Sendable {
     let rules: [CleanupRule]
     /// System Junk item details that need file contents (iOS backup names). WP1.
     let junkDetails: JunkDetailsProvider
+    /// WP2: directory walker, Space Map tree service (with cache), Spotlight "last opened".
+    let disk: DiskServices
     let systemStats: SystemStatsService
     let processes: ProcessService
     /// WP3: app inventory, Homebrew, quitting apps.
@@ -30,6 +32,7 @@ struct AppEnvironment: Sendable {
             log: JSONLOperationLog(fileURL: JSONLOperationLog.defaultURL(home: home)),
             rules: (try? JunkRules.bundled()) ?? [],
             junkDetails: MacJunkDetails(),
+            disk: MacDiskServices.live(home: home),
             systemStats: MacSystemStats(),
             processes: MacProcessService(),
             apps: .live(),
@@ -48,6 +51,7 @@ struct AppEnvironment: Sendable {
             log: InMemoryOperationLog(records: SampleData.historyRecords),
             rules: (try? JunkRules.bundled(variables: FakeHome.junkVariables)) ?? [],
             junkDetails: FakeHome.demoJunkDetails(),
+            disk: .inMemory(fake),
             // Demo data only fakes the file system; system readings stay live.
             systemStats: MacSystemStats(),
             processes: MacProcessService(),

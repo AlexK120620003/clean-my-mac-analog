@@ -1,158 +1,277 @@
 import CleanCoreKit
+import CleanMacKit
 import CleanUI
 import SwiftUI
 
-/// Mockups 1g (treemap, hover, basket) and 1h (sunburst). Sample tree until WP2's DiskTreeService.
+/// Mockups 1g (treemap, hover, basket) and 1h (sunburst), on real data from `DiskTreeService`.
 struct SpaceMapView: View {
-    enum Mode: Hashable { case treemap, sunburst }
-
     @Environment(AppModel.self) private var app
-    @State private var mode: Mode = .treemap
-    @State private var path: [String] = []
-    @State private var hover: String?
-    @State private var basket: [DiskNode] = []
+    @State private var hover: Int?
+    @State private var dontAskAgain = false
 
-    private var root: DiskNode { SampleData.diskTree }
-
-    private var current: DiskNode {
-        var node = root
-        for name in path {
-            guard let next = node.children.first(where: { $0.name == name }) else { break }
-            node = next
-        }
-        return node
-    }
+    private var map: SpaceMapModel { app.spaceMap }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ModuleHeader("Space Map", subtitle: "What takes up space on Macintosh HD. Click a block to go inside.") {
-                SampleDataTag()
-                SegmentedPill([(Mode.treemap, "Treemap", "square.grid.2x2"), (Mode.sunburst, "Sunburst", "circle.dashed.inset.filled")], selection: $mode)
-            }
-            .padding(.bottom, -2)
-            breadcrumbs
-            HStack(spacing: 0) {
-                GeometryReader { geo in
-                    ZStack(alignment: .topLeading) {
-                        if mode == .treemap {
-                            TreemapCanvas(node: current, size: geo.size, hover: $hover, onDrill: drill)
-                        } else {
-                            SunburstCanvas(node: current, size: geo.size, hover: $hover, onDrill: drill)
-                        }
-                    }
+        @Bindable var bindable = app.spaceMap
+        ZStack {
+            VStack(spacing: 0) {
+                ModuleHeader("Space Map", subtitle: "What takes up space in \(map.rootTitle). Click a block to go inside.", meta: map.meta) {
+                    rootMenu
+                    SegmentedPill([(MapMode.treemap, "Treemap", "square.grid.2x2"), (MapMode.sunburst, "Sunburst", "circle.dashed.inset.filled")],
+                                  selection: $bindable.mode)
+                    scanButton
                 }
-                .padding(.leading, Space.gutter)
-                .padding(.trailing, Space.l)
-                .padding(.top, Space.m)
-                .padding(.bottom, Space.l)
-                .onHover { if !$0 { hover = nil } }
-                sidePanel.frame(width: 300)
+                .padding(.bottom, -2)
+                if showPermissionCallout {
+                    PermissionCallout(
+                        message: "\(map.inaccessibleCount) \(map.inaccessibleCount == 1 ? "folder" : "folders") could not be read and \(map.inaccessibleCount == 1 ? "is" : "are") shown hatched.",
+                        action: app.openFullDiskAccess
+                    )
+                    .padding(.horizontal, Space.gutter)
+                    .padding(.bottom, 12)
+                }
+                if map.phase == .scanning {
+                    progressStrip
+                } else {
+                    breadcrumbs
+                }
+                HStack(spacing: 0) {
+                    mapArea
+                        .padding(.leading, Space.gutter)
+                        .padding(.trailing, Space.l)
+                        .padding(.top, Space.m)
+                        .padding(.bottom, Space.l)
+                    sidePanel.frame(width: 300)
+                }
+                .topHairline()
             }
-            .topHairline()
+            if map.isConfirming {
+                ConfirmRemovalDialog(
+                    count: map.basket.count,
+                    bytes: map.basketBytes,
+                    rows: map.confirmRows,
+                    dryRun: app.settings.dryRun,
+                    dontAskAgain: $dontAskAgain,
+                    onCancel: { map.isConfirming = false },
+                    onConfirm: {
+                        map.isConfirming = false
+                        Task { await map.removeBasket(app: app) }
+                    }
+                )
+                .transition(.opacity)
+            }
         }
-        .animation(.easeOut(duration: 0.2), value: path)
+        .animation(.easeOut(duration: 0.15), value: map.isConfirming)
+        .animation(.easeOut(duration: 0.2), value: map.current)
+        .onAppear { map.appear() }
+        .onChange(of: map.revision) { hover = nil }
     }
 
-    private func drill(_ node: DiskNode) {
-        guard node.canDrill else { return }
-        // Clicking a child inside a frame opens the frame's folder first.
-        if current.children.contains(where: { $0.name == node.name }) {
-            path.append(node.name)
-        }
-        hover = nil
+    private var showPermissionCallout: Bool {
+        app.fullDiskAccess != .granted && map.inaccessibleCount > 0 && map.phase == .ready
     }
 
-    // MARK: Breadcrumbs
+    // MARK: Header controls
+
+    private var rootMenu: some View {
+        Menu {
+            Button { map.setRoot(.home) } label: { Label("Home", systemImage: "house") }
+            Button { map.setRoot(.startupDisk) } label: { Label(app.volume?.name ?? "Macintosh HD", systemImage: Symbol.disk) }
+            Divider()
+            Button("Choose Folder…") { map.chooseFolder() }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: map.rootSymbol).foregroundStyle(Palette.textSecondary)
+                Text(map.rootTitle).foregroundStyle(Palette.textPrimary).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Palette.textTertiary)
+            }
+            .font(Typo.caption)
+            .padding(.horizontal, 9)
+            .frame(height: 26)
+            .background(Palette.fillTrack, in: RoundedRectangle(cornerRadius: 7))
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(map.phase == .scanning || map.isRemoving)
+        .help("What to map")
+    }
+
+    @ViewBuilder
+    private var scanButton: some View {
+        if map.phase == .scanning || map.phase == .loading {
+            Button("Cancel") { map.cancelScan() }.buttonStyle(CAButtonStyle(.secondary))
+        } else {
+            Button { map.startScan() } label: {
+                Label(map.tree == nil ? "Scan" : "Rescan", systemImage: Symbol.rescan)
+            }
+            .buttonStyle(CAButtonStyle(.secondary))
+            .disabled(map.isRemoving)
+        }
+    }
+
+    // MARK: Breadcrumbs and progress
 
     private var breadcrumbs: some View {
         HStack(spacing: 6) {
-            Button { if !path.isEmpty { path.removeLast() } } label: {
+            Button { map.goUp() } label: {
                 Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Palette.textSecondary)
                     .frame(width: 28, height: 26)
                     .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Palette.separatorStrong))
             }
             .buttonStyle(.plain)
-            .disabled(path.isEmpty)
-            let crumbs: [(String, String, Int)] = [("Macintosh HD", Symbol.disk, -2), ("Users", Symbol.folder, -1), (root.name, "house", 0)]
-                + path.enumerated().map { ($1, Symbol.folder, $0 + 1) }
-            ForEach(Array(crumbs.enumerated()), id: \.offset) { index, crumb in
-                if index > 0 {
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Palette.textTertiary)
+            .disabled(map.current == 0 || map.tree == nil)
+            .help("Back")
+            let crumbs = map.crumbs
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(Array(crumbs.enumerated()), id: \.element) { position, index in
+                        if position > 0 {
+                            Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Palette.textTertiary)
+                        }
+                        let isLast = position == crumbs.count - 1
+                        Button { map.go(to: index) } label: {
+                            Label(map.title(of: index), systemImage: position == 0 ? map.rootSymbol : Symbol.folder)
+                                .labelStyle(TightLabelStyle())
+                                .font(Typo.body)
+                                .lineLimit(1)
+                                .foregroundStyle(isLast ? Palette.textPrimary : Palette.textSecondary)
+                                .padding(.horizontal, 8)
+                                .frame(height: 26)
+                                .background(isLast ? Palette.fillTrack : .clear, in: RoundedRectangle(cornerRadius: 7))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                let isLast = index == crumbs.count - 1
-                Button {
-                    if crumb.2 >= 0 { path = Array(path.prefix(crumb.2)) }
-                } label: {
-                    Label(crumb.0, systemImage: crumb.1)
-                        .labelStyle(TightLabelStyle())
-                        .font(Typo.body)
-                        .foregroundStyle(isLast ? Palette.textPrimary : Palette.textSecondary)
-                        .padding(.horizontal, 8)
-                        .frame(height: 26)
-                        .background(isLast ? Palette.fillTrack : .clear, in: RoundedRectangle(cornerRadius: 7))
-                }
-                .buttonStyle(.plain)
             }
-            Spacer()
-            Text("\(ByteFormat.string(current.size)) · \(CountFormat.items(current.itemCount))")
-                .font(Typo.caption.monospacedDigit())
-                .foregroundStyle(Palette.textTertiary)
+            Spacer(minLength: 8)
+            if let node = map.currentNode {
+                Text("\(ByteFormat.string(node.size)) · \(CountFormat.items(node.itemCount))")
+                    .font(Typo.caption.monospacedDigit())
+                    .foregroundStyle(Palette.textTertiary)
+                    .fixedSize()
+            }
         }
+        .frame(height: 26)
         .padding(.horizontal, Space.gutter)
         .padding(.bottom, Space.s)
+    }
+
+    private var progressStrip: some View {
+        let progress = map.scanProgress
+        return HStack(spacing: Space.s) {
+            ProgressBar(fraction: progress?.fraction).frame(width: 160)
+            Text(progress?.currentPath ?? map.rootURL.path)
+                .font(Typo.monoSmall)
+                .foregroundStyle(Palette.textTertiary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("\(CountFormat.items(progress?.itemsFound ?? 0)) · \(ByteFormat.string(progress?.bytesFound ?? 0))")
+                .font(Typo.caption.monospacedDigit())
+                .foregroundStyle(Palette.textSecondary)
+                .fixedSize()
+        }
+        .frame(height: 26)
+        .padding(.horizontal, Space.gutter)
+        .padding(.bottom, Space.s)
+    }
+
+    // MARK: Map
+
+    @ViewBuilder
+    private var mapArea: some View {
+        switch map.phase {
+        case let .failed(message):
+            ErrorStateView(title: "Could not map \(map.rootTitle)", message: message, retry: { map.startScan() })
+        case .idle:
+            EmptyStateView(symbol: Symbol.spaceMap, title: "Not mapped yet",
+                           message: "Scan to see which folders take up the most space. Nothing is removed without your review.",
+                           actionTitle: "Scan", action: { map.startScan() })
+        case .loading:
+            ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .scanning where map.items.isEmpty:
+            VStack(spacing: Space.s) {
+                ProgressView().controlSize(.small)
+                Text("Measuring \(map.rootTitle)…").font(Typo.body).foregroundStyle(Palette.textSecondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .ready where map.items.isEmpty:
+            EmptyStateView(symbol: Symbol.folder, title: "This folder is empty",
+                           message: "Nothing here takes up space.", actionTitle: map.current == 0 ? nil : "Back", action: map.current == 0 ? nil : { map.goUp() })
+        default:
+            SpaceMapCanvas(
+                items: map.items,
+                revision: map.revision,
+                mode: map.mode,
+                centerTitle: map.current == 0 ? map.rootTitle : map.title(of: map.current),
+                centerSize: map.phase == .scanning ? (map.scanProgress?.bytesFound ?? 0) : (map.currentNode?.size ?? 0),
+                hover: $hover,
+                onClick: { item, parent in
+                    hover = nil
+                    map.open(item, parent: parent)
+                },
+                hint: hint
+            )
+            .contextMenu { contextMenu }
+        }
+    }
+
+    @ViewBuilder
+    private var contextMenu: some View {
+        if let index = hover, index >= 0, map.phase == .ready {
+            if map.canDrill(index) {
+                Button("Open") { map.go(to: index) }
+            }
+            Button("Reveal in Finder") { map.reveal(index) }
+            basketMenuButton(index)
+        }
+    }
+
+    @ViewBuilder
+    private func basketMenuButton(_ index: Int) -> some View {
+        if map.isInBasket(index) {
+            Button("Remove from Basket") { map.removeFromBasket(index) }
+        } else {
+            Button("Add to Basket") { map.toggleBasket(index, exclusions: app.settings.exclusions) }
+                .disabled(map.basketBlockReason(index, exclusions: app.settings.exclusions) != nil)
+        }
+    }
+
+    private func hint(_ item: MapItem, _ parent: MapItem?) -> String {
+        if map.phase == .scanning { return "Still scanning" }
+        switch item.kind {
+        case .noAccess: return "Grant Full Disk Access to see inside"
+        case .smallFiles: return "Files under 512 KB, merged into one block"
+        case .package: return "Bundle, shown as one item"
+        default: break
+        }
+        if map.canDrill(item.id) { return "Click to open" }
+        if let parent { return "In " + parent.name }
+        return item.kind == .file ? "File" : "Empty folder"
     }
 
     // MARK: Side panel
 
     private var sidePanel: some View {
-        let kids = current.sortedChildren
-        let maxSize = Double(kids.first?.size ?? 1)
+        let kids = map.items
+        let maxSize = Double(max(kids.first?.size ?? 1, 1))
+        let exclusions = app.settings.exclusions
         return VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(current.name).font(Typo.bodyMedium)
-                Text("by size").font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                Text(map.phase == .scanning ? map.rootTitle : map.title(of: map.current)).font(Typo.bodyMedium).lineLimit(1)
+                Text(map.phase == .scanning ? "measured so far" : "by size").font(Typo.caption).foregroundStyle(Palette.textTertiary)
                 Spacer()
             }
             .padding(.horizontal, Space.m)
             .padding(.top, 14)
             .padding(.bottom, 8)
             ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(Array(kids.enumerated()), id: \.element.id) { index, node in
-                        let inBasket = basket.contains { $0.name == node.name }
-                        let highlighted = hover == node.name || hover?.hasSuffix("/" + node.name) == true
-                        HStack(spacing: 10) {
-                            VStack(spacing: 4) {
-                                HStack(spacing: 8) {
-                                    Image(systemName: node.isLocked ? "lock" : node.isFile || node.children.isEmpty && node.itemCount == 1 ? Symbol.file : Symbol.folder)
-                                        .foregroundStyle(Palette.textSecondary)
-                                    Text(node.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                                    Text(ByteFormat.string(node.size)).font(Typo.caption.monospacedDigit()).foregroundStyle(Palette.textSecondary)
-                                }
-                                .font(Typo.body)
-                                MeterBar(Double(node.size) / maxSize, color: node.isLocked ? Palette.textTertiary : Palette.viz[index % 4], height: 3)
-                            }
-                            .contentShape(Rectangle())
-                            .onTapGesture { drill(node) }
-                            Button {
-                                guard !node.isLocked else { return }
-                                if inBasket { basket.removeAll { $0.name == node.name } } else { basket.append(node) }
-                            } label: {
-                                Image(systemName: inBasket ? "checkmark" : "plus")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(inBasket ? Palette.accentText : Palette.textSecondary)
-                                    .frame(width: 24, height: 24)
-                                    .background(inBasket ? Palette.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Radius.row))
-                                    .overlay(RoundedRectangle(cornerRadius: Radius.row).strokeBorder(inBasket ? Palette.accent : Palette.separatorStrong))
-                            }
-                            .buttonStyle(.plain)
-                            .help(node.isLocked ? "No access" : "Add to basket")
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
-                        .background(highlighted ? Palette.fillTrack : .clear, in: RoundedRectangle(cornerRadius: Radius.button))
-                        .onHover { inside in if inside { hover = node.name } }
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(kids.enumerated()), id: \.element.id) { position, item in
+                        sideRow(item, position: position, maxSize: maxSize, exclusions: exclusions)
                     }
                 }
                 .padding(.horizontal, 8)
@@ -163,313 +282,107 @@ struct SpaceMapView: View {
         .leadingHairline()
     }
 
+    private func sideRow(_ item: MapItem, position: Int, maxSize: Double, exclusions: [String]) -> some View {
+        let inBasket = map.isInBasket(item.id)
+        let blocked = inBasket ? nil : map.basketBlockReason(item.id, exclusions: exclusions)
+        let highlighted = hover == item.id
+        let symbol = switch item.kind {
+        case .noAccess: Symbol.lockedFolder
+        case .file: Symbol.file
+        case .smallFiles: "doc.on.doc"
+        case .package: "shippingbox"
+        default: Symbol.folder
+        }
+        return HStack(spacing: 10) {
+            VStack(spacing: 4) {
+                HStack(spacing: 8) {
+                    Image(systemName: symbol).foregroundStyle(Palette.textSecondary).frame(width: 16)
+                    Text(item.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(item.kind == .noAccess ? "No access" : ByteFormat.string(item.size))
+                        .font(Typo.caption.monospacedDigit()).foregroundStyle(Palette.textSecondary)
+                }
+                .font(Typo.body)
+                MeterBar(Double(item.size) / maxSize,
+                         color: item.kind == .noAccess ? Palette.textTertiary : MapLayout.baseColor(position, kind: item.kind),
+                         height: 3)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { map.open(item, parent: nil) }
+            if item.id >= 0 {
+                Button {
+                    map.toggleBasket(item.id, exclusions: exclusions)
+                } label: {
+                    Image(systemName: inBasket ? "checkmark" : blocked == nil ? "plus" : "lock")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(inBasket ? Palette.accentText : blocked == nil ? Palette.textSecondary : Palette.textTertiary)
+                        .frame(width: 24, height: 24)
+                        .background(inBasket ? Palette.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Radius.row))
+                        .overlay(RoundedRectangle(cornerRadius: Radius.row).strokeBorder(inBasket ? Palette.accent : Palette.separatorStrong))
+                }
+                .buttonStyle(.plain)
+                .disabled(blocked != nil)
+                .help(inBasket ? "Remove from basket" : blocked ?? "Add to basket")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(highlighted ? Palette.fillTrack : .clear, in: RoundedRectangle(cornerRadius: Radius.button))
+        .onHover { inside in
+            if inside { hover = item.id } else if hover == item.id { hover = nil }
+        }
+        .contextMenu {
+            if item.id >= 0, map.phase == .ready {
+                if map.canDrill(item.id) { Button("Open") { map.go(to: item.id) } }
+                Button("Reveal in Finder") { map.reveal(item.id) }
+                basketMenuButton(item.id)
+            }
+        }
+    }
+
     private var basketCard: some View {
-        let total = basket.reduce(0) { $0 + $1.size }
-        return VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
                 Image(systemName: Symbol.basket).foregroundStyle(Palette.accentText)
                 Text("Basket").font(Typo.bodyMedium).frame(maxWidth: .infinity, alignment: .leading)
-                Text(basket.isEmpty ? "Empty" : "\(CountFormat.items(basket.count)) · \(ByteFormat.string(total))")
+                Text(map.basket.isEmpty ? "Empty" : "\(CountFormat.items(map.basket.count)) · \(ByteFormat.string(map.basketBytes))")
                     .font(Typo.caption.monospacedDigit()).foregroundStyle(Palette.textTertiary)
             }
-            if basket.isEmpty {
-                Text("Add folders or files with + and remove them together.").font(Typo.caption).foregroundStyle(Palette.textTertiary)
+            if map.basket.isEmpty {
+                Text("Add folders or files with + and move them to Trash together.").font(Typo.caption).foregroundStyle(Palette.textTertiary)
             } else {
-                WrapLayout(spacing: 5, lineSpacing: 5) {
-                    ForEach(basket) { node in
-                        HStack(spacing: 5) {
-                            Text(node.name).lineLimit(1)
-                            Text(ByteFormat.string(node.size)).foregroundStyle(Palette.textTertiary)
-                            Button { basket.removeAll { $0.name == node.name } } label: {
-                                Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(Palette.textSecondary)
+                ScrollView {
+                    WrapLayout(spacing: 5, lineSpacing: 5) {
+                        ForEach(map.basket, id: \.self) { index in
+                            HStack(spacing: 5) {
+                                Text(map.basketName(index)).lineLimit(1)
+                                Text(ByteFormat.string(map.basketSize(index))).foregroundStyle(Palette.textTertiary)
+                                Button { map.removeFromBasket(index) } label: {
+                                    Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(Palette.textSecondary)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
+                            .font(.system(size: 11.5))
+                            .padding(.leading, 8)
+                            .padding(.trailing, 5)
+                            .frame(height: 22)
+                            .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: Radius.row))
+                            .contextMenu { Button("Reveal in Finder") { map.reveal(index) } }
                         }
-                        .font(.system(size: 11.5))
-                        .padding(.leading, 8)
-                        .padding(.trailing, 5)
-                        .frame(height: 22)
-                        .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: Radius.row))
                     }
                 }
+                .frame(maxHeight: 120)
             }
             Button {
-                app.showToast("Sample data: Space Map removal arrives with the disk walker (WP2). Nothing changed.")
+                map.isConfirming = true
             } label: {
-                Label("Move basket to Trash", systemImage: Symbol.trash)
+                Label(map.isRemoving ? "Moving to Trash…" : "Move basket to Trash", systemImage: Symbol.trash)
             }
             .buttonStyle(CAButtonStyle(.primary, fullWidth: true))
-            .disabled(basket.isEmpty)
+            .disabled(map.basket.isEmpty || map.isRemoving || map.phase != .ready)
         }
         .padding(Space.s)
         .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
         .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.separator))
         .padding(8)
-    }
-}
-
-// MARK: - Treemap
-
-struct Squarify {
-    struct Cell { let node: DiskNode; let rect: CGRect }
-
-    /// Squarified treemap (Bruls, Huizing, van Wijk). Input sorted by size, descending.
-    static func layout(_ nodes: [DiskNode], in rect: CGRect) -> [Cell] {
-        let total = nodes.reduce(0.0) { $0 + Double($1.size) }
-        guard total > 0, rect.width > 0, rect.height > 0 else { return [] }
-        let scale = Double(rect.width * rect.height) / total
-        var rest = nodes.map { ($0, Double($0.size) * scale) }
-        var row: [(DiskNode, Double)] = []
-        var area = rect
-        var out: [Cell] = []
-
-        func worst(_ r: [(DiskNode, Double)], _ len: Double) -> Double {
-            let s = r.reduce(0) { $0 + $1.1 }
-            let mx = r.map(\.1).max() ?? 0, mn = r.map(\.1).min() ?? 1
-            return max(len * len * mx / (s * s), s * s / (len * len * mn))
-        }
-        func place(_ r: [(DiskNode, Double)]) {
-            let s = r.reduce(0) { $0 + $1.1 }
-            if area.width >= area.height {
-                let cw = s / Double(area.height)
-                var y = Double(area.minY)
-                for (node, a) in r {
-                    let h = a / cw
-                    out.append(Cell(node: node, rect: CGRect(x: area.minX, y: y, width: cw, height: h)))
-                    y += h
-                }
-                area = CGRect(x: area.minX + cw, y: area.minY, width: area.width - cw, height: area.height)
-            } else {
-                let rh = s / Double(area.width)
-                var x = Double(area.minX)
-                for (node, a) in r {
-                    let w = a / rh
-                    out.append(Cell(node: node, rect: CGRect(x: x, y: area.minY, width: w, height: rh)))
-                    x += w
-                }
-                area = CGRect(x: area.minX, y: area.minY + rh, width: area.width, height: area.height - rh)
-            }
-        }
-        while !rest.isEmpty {
-            let len = Double(min(area.width, area.height))
-            if row.isEmpty || worst(row + [rest[0]], len) <= worst(row, len) {
-                row.append(rest.removeFirst())
-            } else {
-                place(row)
-                row = []
-            }
-        }
-        if !row.isEmpty { place(row) }
-        return out
-    }
-}
-
-private struct TreemapCanvas: View {
-    let node: DiskNode
-    let size: CGSize
-    @Binding var hover: String?
-    let onDrill: (DiskNode) -> Void
-
-    struct Tile: Identifiable {
-        let id: String
-        let node: DiskNode
-        let parent: DiskNode?
-        let rect: CGRect
-        let base: Color
-        let isFrame: Bool
-    }
-
-    private var tiles: [Tile] {
-        var result: [Tile] = []
-        let cells = Squarify.layout(node.sortedChildren, in: CGRect(origin: .zero, size: size))
-        for (i, cell) in cells.enumerated() {
-            let n = cell.node, r = cell.rect
-            let base = Palette.viz[[2, 0, 1, 3][i % 4]]
-            let frame = n.children.count > 1 && !n.isLocked && r.width > 80 && r.height > 60
-            result.append(Tile(id: n.name, node: n, parent: nil, rect: r.insetBy(dx: 2, dy: 2), base: base, isFrame: frame))
-            if frame {
-                let inner = CGRect(x: r.minX + 5, y: r.minY + 25, width: r.width - 10, height: r.height - 30)
-                for child in Squarify.layout(n.sortedChildren, in: inner) {
-                    result.append(Tile(id: n.name + "/" + child.node.name, node: child.node, parent: n,
-                                       rect: child.rect.insetBy(dx: 1.5, dy: 1.5), base: base, isFrame: false))
-                }
-            }
-        }
-        return result
-    }
-
-    var body: some View {
-        let all = tiles
-        ZStack(alignment: .topLeading) {
-            ForEach(all) { tile in
-                TileView(tile: tile, isHovered: hover == tile.id)
-                    .frame(width: max(0, tile.rect.width), height: max(0, tile.rect.height))
-                    .offset(x: tile.rect.minX, y: tile.rect.minY)
-                    .onHover { inside in if inside { hover = tile.id } }
-                    .onTapGesture { onDrill(tile.parent ?? tile.node) }
-            }
-            if let tile = all.first(where: { $0.id == hover }) {
-                DiskTooltip(node: tile.node, parent: tile.parent)
-                    .offset(x: min(tile.rect.minX + 12, size.width - 190), y: min(tile.rect.minY + (tile.parent == nil ? 24 : tile.rect.height * 0.4), size.height - 80))
-                    .allowsHitTesting(false)
-            }
-        }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
-    }
-
-    private struct TileView: View {
-        let tile: Tile
-        let isHovered: Bool
-
-        var body: some View {
-            let radius: CGFloat = tile.parent == nil ? 8 : 5
-            let fill: Double = tile.isFrame ? 0.22 : tile.parent == nil ? 0.62 : (isHovered ? 0.78 : 0.58)
-            ZStack(alignment: .topLeading) {
-                if tile.node.isLocked {
-                    Hatch(color: Palette.separatorStrong, spacing: 7, lineWidth: 2)
-                } else {
-                    Palette.backgroundPrimary
-                    tile.base.opacity(fill)
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    if tile.rect.width > 54, tile.rect.height > 22 {
-                        Text(tile.node.name).font(.system(size: tile.parent == nil ? 12 : 11.5, weight: .medium)).lineLimit(1)
-                            .foregroundStyle(Palette.textPrimary)
-                    }
-                    if !tile.isFrame, tile.rect.width > 54, tile.rect.height > (tile.parent == nil ? 40 : 36) {
-                        Text(ByteFormat.string(tile.node.size)).font(.system(size: 11).monospacedDigit()).foregroundStyle(Palette.textSecondary)
-                    }
-                }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 5)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: radius))
-            .overlay(
-                RoundedRectangle(cornerRadius: radius)
-                    .strokeBorder(isHovered ? Palette.textPrimary : tile.node.isLocked ? Palette.separatorStrong : .clear, lineWidth: isHovered ? 1.5 : 1)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: radius))
-        }
-    }
-}
-
-// MARK: - Sunburst
-
-private struct SunburstCanvas: View {
-    let node: DiskNode
-    let size: CGSize
-    @Binding var hover: String?
-    let onDrill: (DiskNode) -> Void
-
-    struct Arc: Identifiable {
-        let id: String
-        let node: DiskNode
-        let parent: DiskNode?
-        let r0: CGFloat, r1: CGFloat
-        let a0: Double, a1: Double
-        let base: Color
-    }
-
-    private var arcs: [Arc] {
-        let kids = node.sortedChildren
-        let total = Double(kids.reduce(0) { $0 + $1.size })
-        guard total > 0 else { return [] }
-        let scale = min(size.width, size.height) / 572
-        var out: [Arc] = []
-        var a = 0.0
-        for (i, n) in kids.enumerated() {
-            let span = Double(n.size) / total * .pi * 2
-            let base = Palette.viz[[2, 0, 1, 3][i % 4]]
-            out.append(Arc(id: n.name, node: n, parent: nil, r0: 70 * scale, r1: 170 * scale, a0: a, a1: a + span, base: base))
-            var b = a
-            for c in n.sortedChildren {
-                let s2 = Double(c.size) / total * .pi * 2
-                out.append(Arc(id: n.name + "/" + c.name, node: c, parent: n, r0: 174 * scale, r1: 262 * scale, a0: b, a1: b + s2, base: base))
-                b += s2
-            }
-            a += span
-        }
-        return out
-    }
-
-    var body: some View {
-        let all = arcs
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        ZStack(alignment: .topLeading) {
-            ForEach(all) { arc in
-                let hovered = hover == arc.id
-                let opacity = arc.parent == nil ? (hovered ? 0.8 : 0.62) : (hovered ? 0.7 : 0.4)
-                ZStack {
-                    RingSegment(center: center, r0: arc.r0, r1: arc.r1, a0: arc.a0, a1: arc.a1).fill(Palette.backgroundPrimary)
-                    RingSegment(center: center, r0: arc.r0, r1: arc.r1, a0: arc.a0, a1: arc.a1)
-                        .fill(arc.node.isLocked ? Palette.separatorStrong : arc.base.opacity(opacity))
-                    RingSegment(center: center, r0: arc.r0, r1: arc.r1, a0: arc.a0, a1: arc.a1)
-                        .stroke(Palette.backgroundPrimary, lineWidth: 1.5)
-                }
-                .contentShape(RingSegment(center: center, r0: arc.r0, r1: arc.r1, a0: arc.a0, a1: arc.a1))
-                .onHover { inside in if inside { hover = arc.id } }
-                .onTapGesture { onDrill(arc.parent ?? arc.node) }
-            }
-            VStack(spacing: 2) {
-                Text(ByteFormat.string(node.size)).font(.system(size: 22, weight: .medium).monospacedDigit())
-                Text(node.name).font(Typo.caption).foregroundStyle(Palette.textTertiary)
-            }
-            .position(center)
-            .allowsHitTesting(false)
-            if let arc = all.first(where: { $0.id == hover }) {
-                let mid = (arc.a0 + arc.a1) / 2
-                let r = arc.parent == nil ? 120.0 : 230.0
-                let x = center.x + CGFloat(r * sin(mid)) * min(size.width, size.height) / 572
-                let y = center.y - CGFloat(r * cos(mid)) * min(size.width, size.height) / 572
-                DiskTooltip(node: arc.node, parent: arc.parent)
-                    .offset(x: min(max(0, x), size.width - 190), y: min(max(0, y), size.height - 80))
-                    .allowsHitTesting(false)
-            }
-        }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
-    }
-}
-
-struct RingSegment: Shape {
-    let center: CGPoint
-    let r0: CGFloat, r1: CGFloat
-    let a0: Double, a1: Double
-
-    func path(in rect: CGRect) -> Path {
-        // Angles start at 12 o'clock and run clockwise, like the mockup.
-        let start = Angle(radians: a0 - .pi / 2), end = Angle(radians: a1 - .pi / 2)
-        var p = Path()
-        p.addArc(center: center, radius: r1, startAngle: start, endAngle: end, clockwise: false)
-        p.addArc(center: center, radius: r0, startAngle: end, endAngle: start, clockwise: true)
-        p.closeSubpath()
-        return p
-    }
-}
-
-private struct DiskTooltip: View {
-    let node: DiskNode
-    let parent: DiskNode?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(node.name).font(Typo.bodyMedium)
-            Text("\(ByteFormat.string(node.size)) · \(node.itemCount == 0 ? "no access" : CountFormat.items(node.itemCount))")
-                .font(Typo.caption.monospacedDigit()).foregroundStyle(Palette.textSecondary)
-            Text(hint).font(.system(size: 11.5)).foregroundStyle(Palette.textTertiary)
-        }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 9)
-        .frame(minWidth: 170, alignment: .leading)
-        .background(Palette.surfaceRaised, in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.separatorStrong))
-        .shadow(color: .black.opacity(0.4), radius: 14, y: 8)
-    }
-
-    private var hint: String {
-        if node.isLocked { return "Grant Full Disk Access to see inside" }
-        if let note = node.note { return note }
-        if !node.children.isEmpty { return "Click to open" }
-        if let parent { return "In " + parent.name }
-        return "File"
     }
 }
