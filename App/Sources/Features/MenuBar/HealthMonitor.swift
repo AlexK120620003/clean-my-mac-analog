@@ -1,5 +1,6 @@
 import CleanCoreKit
 import CleanMacKit
+import CleanUI
 import Foundation
 import Observation
 
