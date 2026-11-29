@@ -19,6 +19,9 @@ struct AppEnvironment: Sendable {
     let processes: ProcessService
     /// WP3: app inventory, Homebrew, quitting apps.
     let apps: AppsServices
+    /// Root commands from the fixed list in `PrivilegedCommand` (WP6). WP1/WP3/WP4 use this too.
+    let privileged: PrivilegedRunner
+    let maintenance: MaintenanceService
     /// Startup items: launchd, Background Task Management, signatures. WP4.
     let launchItems: LaunchItemService
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
@@ -26,18 +29,33 @@ struct AppEnvironment: Sendable {
 
     static func live() -> AppEnvironment {
         let home = FileManager.default.homeDirectoryForCurrentUser
+        let fileSystem = MacFileSystem(homeDirectory: home)
+        let operations = MacFileOperations()
+        let log = JSONLOperationLog(fileURL: JSONLOperationLog.defaultURL(home: home))
+        let privileged = OsascriptPrivilegedRunner()
         return AppEnvironment(
-            fileSystem: MacFileSystem(homeDirectory: home),
-            operations: MacFileOperations(),
+            fileSystem: fileSystem,
+            operations: operations,
             permissions: MacPermissionService(),
             volumes: MacVolumeInfo(),
-            log: JSONLOperationLog(fileURL: JSONLOperationLog.defaultURL(home: home)),
+            log: log,
             rules: (try? JunkRules.bundled()) ?? [],
             junkDetails: MacJunkDetails(),
             disk: MacDiskServices.live(home: home),
             systemStats: MacSystemStats(),
             processes: MacProcessService(),
             apps: .live(),
+            privileged: privileged,
+            maintenance: DefaultMaintenanceService(
+                runner: privileged,
+                processRunner: FoundationProcessRunner(),
+                fileSystem: fileSystem,
+                operations: operations,
+                log: log,
+                store: JSONMaintenanceRunStore(fileURL: JSONMaintenanceRunStore.defaultURL(home: home)),
+                userID: UInt32(getuid()),
+                isAppRunning: { id in await MainActor.run { RunningApps.bundleIdentifiers().contains(id) } }
+            ),
             launchItems: MacLaunchItemService(fileSystem: MacFileSystem(homeDirectory: home)),
             isDemo: false
         )
@@ -46,12 +64,15 @@ struct AppEnvironment: Sendable {
     /// Fake home folder with the sample data from the design brief. Nothing real is touched.
     static func demo() -> AppEnvironment {
         let fake = FakeHome.makeWithJunk()
+        let log = InMemoryOperationLog(records: SampleData.historyRecords)
+        // Never executes anything: answers with "[demo] ... (not executed)".
+        let privileged = SimulatedPrivilegedRunner(delay: .milliseconds(700))
         return AppEnvironment(
             fileSystem: fake,
             operations: fake,
             permissions: DemoPermissions(),
             volumes: DemoVolumes(),
-            log: InMemoryOperationLog(records: SampleData.historyRecords),
+            log: log,
             rules: (try? JunkRules.bundled(variables: FakeHome.junkVariables)) ?? [],
             junkDetails: FakeHome.demoJunkDetails(),
             disk: .inMemory(fake),
@@ -59,6 +80,17 @@ struct AppEnvironment: Sendable {
             systemStats: MacSystemStats(),
             processes: MacProcessService(),
             apps: .demo(fake),
+            privileged: privileged,
+            maintenance: DefaultMaintenanceService(
+                runner: privileged,
+                processRunner: SimulatedProcessRunner(),
+                fileSystem: fake,
+                operations: fake,
+                log: log,
+                store: InMemoryMaintenanceRunStore(runs: [.flushDNS: Date().addingTimeInterval(-21 * 86_400)]),
+                userID: 501,
+                isAppRunning: { _ in false }
+            ),
             launchItems: DemoLaunchItemService(home: fake.homeDirectory.path),
             isDemo: true
         )

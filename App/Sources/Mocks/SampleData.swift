@@ -12,7 +12,7 @@ private func daysAgo(_ d: Double) -> Date { Date().addingTimeInterval(-d * 86_40
 enum SampleData {
     static let sidebarBadges: [SidebarItem: String] = [
         .duplicates: "1.8 GB", .downloads: "7.4 GB",
-        .updates: "4", .leftovers: "1.1 GB", .startupItems: "3 new", .maintenance: "1",
+        .updates: "4", .leftovers: "1.1 GB", .startupItems: "3 new",
     ]
 
     // MARK: Duplicates (WP7)
@@ -123,32 +123,6 @@ enum SampleData {
     // MARK: Startup items (WP4)
 
     enum Signature: String { case notarized = "Signed and notarized", signed = "Signed", unsigned = "Unsigned" }
-
-    // MARK: Maintenance (WP6)
-
-    struct MaintenanceTask: Identifiable {
-        let id: String
-        let title: String
-        let symbol: String
-        let description: String
-        let whenToUse: String
-        let requiresAdmin: Bool
-        let lastRun: String
-        let recommended: Bool
-        let note: String?
-        let command: String
-    }
-
-    static let maintenance: [MaintenanceTask] = [
-        .init(id: "snapshots", title: "Thin Time Machine snapshots", symbol: "clock.arrow.2.circlepath", description: "Removes local Time Machine snapshots. 6 snapshots, about 21 GB.", whenToUse: "Disk is almost full and purgeable space is large.", requiresAdmin: true, lastRun: "Never", recommended: true, note: nil, command: "tmutil thinlocalsnapshots / 21000000000 4"),
-        .init(id: "dns", title: "Flush DNS cache", symbol: "network", description: "Clears cached DNS lookups.", whenToUse: "A site does not open after a DNS change.", requiresAdmin: true, lastRun: "3 weeks ago", recommended: false, note: nil, command: "dscacheutil -flushcache; killall -HUP mDNSResponder"),
-        .init(id: "spotlight", title: "Reindex Spotlight", symbol: "magnifyingglass", description: "Rebuilds the Spotlight index for the startup disk.", whenToUse: "Search misses files you know exist.", requiresAdmin: true, lastRun: "Never", recommended: false, note: "Indexing takes a while and uses CPU.", command: "mdutil -E /"),
-        .init(id: "purgeable", title: "Free up purgeable space", symbol: "internaldrive", description: "Thins snapshots and evicts downloaded iCloud files.", whenToUse: "Apps say the disk is full but Finder shows free space.", requiresAdmin: true, lastRun: "Never", recommended: false, note: nil, command: "tmutil thinlocalsnapshots / 999999999999 4"),
-        .init(id: "ram", title: "Free up RAM", symbol: "memorychip", description: "Purges the file cache.", whenToUse: "Rarely useful on modern macOS.", requiresAdmin: true, lastRun: "Never", recommended: false, note: "Honest note: the cache refills, and apps may get slower for a bit.", command: "purge"),
-        .init(id: "mail", title: "Speed up Mail", symbol: "envelope", description: "Rebuilds the Mail envelope index. Mail must be closed.", whenToUse: "Mail search is slow or broken.", requiresAdmin: false, lastRun: "Never", recommended: false, note: nil, command: "rm ~/Library/Mail/V10/MailData/Envelope Index*"),
-        .init(id: "permissions", title: "Reset home folder permissions", symbol: "person.badge.key", description: "Resets ownership and permissions in your home folder.", whenToUse: "Files in your home folder say you have no access.", requiresAdmin: true, lastRun: "Never", recommended: false, note: nil, command: "diskutil resetUserPermissions / $(id -u)"),
-        .init(id: "periodic", title: "Run periodic scripts", symbol: "calendar.badge.clock", description: "Runs the daily, weekly and monthly maintenance scripts.", whenToUse: "Kept for parity; macOS runs these itself.", requiresAdmin: true, lastRun: "Never", recommended: false, note: nil, command: "periodic daily weekly monthly"),
-    ]
 
     // MARK: Privacy (WP8)
 
