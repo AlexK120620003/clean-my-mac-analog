@@ -211,39 +211,6 @@ enum SampleData {
 
     enum Signature: String { case notarized = "Signed and notarized", signed = "Signed", unsigned = "Unsigned" }
 
-    struct StartupItem: Identifiable {
-        let id = UUID()
-        let name: String
-        let developer: String
-        let label: String
-        let symbol: String
-        let signature: Signature
-        let runsAt: String
-        var enabled: Bool
-        let broken: Bool
-        let isNew: Bool
-        let managedBySystemSettings: Bool
-        let plistPath: String
-        let executable: String
-        let arguments: [String]
-    }
-
-    static let loginItems: [StartupItem] = [
-        .init(name: "Docker Desktop", developer: "Docker Inc", label: "com.docker.helper", symbol: "shippingbox", signature: .notarized, runsAt: "At login", enabled: true, broken: false, isNew: false, managedBySystemSettings: true, plistPath: "Background Task Management", executable: "/Applications/Docker.app/Contents/MacOS/Docker", arguments: []),
-        .init(name: "Telegram", developer: "Telegram FZ-LLC", label: "ru.keepcoder.Telegram", symbol: "paperplane", signature: .notarized, runsAt: "At login", enabled: true, broken: false, isNew: false, managedBySystemSettings: true, plistPath: "Background Task Management", executable: "/Applications/Telegram.app", arguments: []),
-    ]
-
-    static let backgroundItems: [StartupItem] = [
-        .init(name: "Google Updater", developer: "Google LLC", label: "com.google.GoogleUpdater.wake", symbol: "arrow.triangle.2.circlepath", signature: .signed, runsAt: "Every hour", enabled: true, broken: false, isNew: true, managedBySystemSettings: false, plistPath: "~/Library/LaunchAgents/com.google.GoogleUpdater.wake.plist", executable: "~/Library/Application Support/Google/GoogleUpdater/Current/GoogleUpdater.app", arguments: ["--wake-all"]),
-        .init(name: "com.example.updater", developer: "Unknown", label: "com.example.updater", symbol: "questionmark.app", signature: .unsigned, runsAt: "Always", enabled: true, broken: true, isNew: true, managedBySystemSettings: false, plistPath: "~/Library/LaunchAgents/com.example.updater.plist", executable: "~/Library/Application Support/ExampleUpdater/updater (missing)", arguments: ["--daemon"]),
-        .init(name: "Figma Agent", developer: "Figma, Inc.", label: "com.figma.agent", symbol: "pencil.and.outline", signature: .notarized, runsAt: "At login", enabled: false, broken: false, isNew: true, managedBySystemSettings: false, plistPath: "~/Library/LaunchAgents/com.figma.agent.plist", executable: "~/Library/Application Support/Figma/FigmaAgent.app", arguments: []),
-    ]
-
-    static let systemItems: [StartupItem] = [
-        .init(name: "Docker vmnetd", developer: "Docker Inc", label: "com.docker.vmnetd", symbol: "network", signature: .notarized, runsAt: "Always", enabled: true, broken: false, isNew: false, managedBySystemSettings: false, plistPath: "/Library/LaunchDaemons/com.docker.vmnetd.plist", executable: "/Library/PrivilegedHelperTools/com.docker.vmnetd", arguments: []),
-        .init(name: "Parallels service", developer: "Parallels International", label: "com.parallels.desktop.launchdaemon", symbol: "pause.rectangle", signature: .notarized, runsAt: "Always", enabled: true, broken: false, isNew: false, managedBySystemSettings: false, plistPath: "/Library/LaunchDaemons/com.parallels.desktop.launchdaemon.plist", executable: "/Library/PrivilegedHelperTools/com.parallels.desktop.launchdaemon", arguments: ["--launchd"]),
-    ]
-
     // MARK: Maintenance (WP6)
 
     struct MaintenanceTask: Identifiable {

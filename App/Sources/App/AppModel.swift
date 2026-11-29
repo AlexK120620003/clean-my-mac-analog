@@ -70,6 +70,7 @@ final class AppModel {
 
     /// Feature models that outlive their views (scan results survive navigation).
     let junk: JunkModel
+    let startup: StartupModel
     let stats = MockStatsModel()
 
     init() {
@@ -77,6 +78,7 @@ final class AppModel {
         let env = settings.demoData ? AppEnvironment.demo() : AppEnvironment.live()
         self.env = env
         self.junk = JunkModel(env: env)
+        self.startup = StartupModel(env: env)
         self.showOnboarding = !settings.onboardingDone
         // Debug/screenshot helper: `open CleanAnalog.app --args -startScreen junk -autoScan YES`.
         if let start = UserDefaults.standard.string(forKey: "startScreen"), let item = SidebarItem(rawValue: start) {
@@ -98,6 +100,7 @@ final class AppModel {
     func reloadEnvironment() {
         env = settings.demoData ? .demo() : .live()
         junk.reset(env: env)
+        startup.reset(env: env)
         refreshSystemState()
     }
 

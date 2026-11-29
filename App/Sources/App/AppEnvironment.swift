@@ -11,6 +11,7 @@ struct AppEnvironment: Sendable {
     let volumes: VolumeInfoService
     let log: OperationLogging
     let rules: [CleanupRule]
+    let launchItems: LaunchItemService
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -23,6 +24,7 @@ struct AppEnvironment: Sendable {
             volumes: MacVolumeInfo(),
             log: JSONLOperationLog(fileURL: JSONLOperationLog.defaultURL(home: home)),
             rules: (try? RuleLoader.bundled().rules) ?? [],
+            launchItems: MacLaunchItemService(fileSystem: MacFileSystem(homeDirectory: home)),
             isDemo: false
         )
     }
@@ -37,6 +39,7 @@ struct AppEnvironment: Sendable {
             volumes: DemoVolumes(),
             log: InMemoryOperationLog(records: SampleData.historyRecords),
             rules: (try? RuleLoader.bundled().rules) ?? [],
+            launchItems: DemoLaunchItemService(home: fake.homeDirectory.path),
             isDemo: true
         )
     }
