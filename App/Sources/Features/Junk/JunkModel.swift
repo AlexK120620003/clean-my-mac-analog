@@ -4,8 +4,9 @@ import CleanUI
 import Foundation
 import Observation
 
-/// System Junk: the WP0 reference module. Real scan with the JSON rules, review, then removal
-/// through SafeRemover (dry run by default). WP1 extends the rules and special cases.
+/// System Junk (WP1). Real scan with the JSON rules plus `JunkScanner` special cases, review,
+/// then removal through SafeRemover (dry run by default). Items already in the Trash are
+/// deleted, everything else follows the user's Trash preference (`JunkRemovalPlan`).
 @MainActor
 @Observable
 final class JunkModel {
@@ -16,16 +17,8 @@ final class JunkModel {
         case failed(String)
     }
 
-    struct Category: Identifiable {
-        let id: String              // display group
-        let title: String
-        let symbol: String
-        let reason: String
-        let risk: Risk
-        let requiresAdmin: Bool
-        var items: [ScanItem]
-        var size: Int64 { items.reduce(0) { $0 + $1.sizeBytes } }
-    }
+    /// Category column row. Grouping lives in CleanCoreKit (`JunkCatalog`) so it is unit tested.
+    typealias Category = JunkGroup
 
     private(set) var env: AppEnvironment
     private(set) var phase: Phase = .idle
@@ -40,6 +33,8 @@ final class JunkModel {
     /// Set when "Run safe actions" is pressed while a scan is still running:
     /// the confirmation opens as soon as results arrive.
     var pendingConfirm = false
+    /// Readable names for iOS backups, keyed by item id. Filled after each scan.
+    private(set) var backupNames: [ScanItem.ID: IOSBackupInfo] = [:]
     private var scanTask: Task<Void, Never>?
 
     init(env: AppEnvironment) {
@@ -54,6 +49,7 @@ final class JunkModel {
         categories = []
         selection = []
         lastReport = nil
+        backupNames = [:]
     }
 
     var activeCategory: Category? {
@@ -76,7 +72,7 @@ final class JunkModel {
         scanTask?.cancel()
         phase = .scanning(nil)
         lastReport = nil
-        let scanner = RuleScanner(moduleID: .junk, rules: env.rules, fileSystem: env.fileSystem)
+        let scanner = JunkScanner(rules: env.rules, fileSystem: env.fileSystem)
         let options = ScanOptions(exclusions: settings.exclusions, runningBundleIDs: RunningApps.bundleIdentifiers())
         scanTask = Task { [weak self] in
             do {
@@ -104,29 +100,11 @@ final class JunkModel {
 
     private func apply(_ result: ScanResult) {
         self.result = result
-        let rulesByID = Dictionary(uniqueKeysWithValues: env.rules.map { ($0.id, $0) })
-        var order: [String] = []
-        var groups: [String: Category] = [:]
-        for rule in env.rules where rule.module == .junk {
-            let key = rule.displayGroup
-            if groups[key] == nil {
-                order.append(key)
-                groups[key] = Category(id: key, title: key, symbol: rule.symbol ?? "folder", reason: rule.reason,
-                                       risk: rule.risk, requiresAdmin: rule.needsAdmin, items: [])
-            }
-        }
-        for item in result.items {
-            guard let rule = rulesByID[item.categoryID] else { continue }
-            groups[rule.displayGroup]?.items.append(item)
-        }
-        categories = order.compactMap { key in
-            guard var cat = groups[key], !cat.items.isEmpty else { return nil }
-            cat.items.sort { $0.sizeBytes > $1.sizeBytes }
-            // Conservative category badge: the highest risk among its items.
-            let risk = cat.items.map(\.risk).max() ?? cat.risk
-            return Category(id: cat.id, title: cat.title, symbol: cat.symbol, reason: cat.reason, risk: risk,
-                            requiresAdmin: cat.requiresAdmin, items: cat.items)
-        }
+        categories = JunkCatalog.group(result.items, rules: env.rules)
+        let details = env.junkDetails
+        backupNames = Dictionary(uniqueKeysWithValues: result.items
+            .filter { $0.categoryID == "ios-backups" }
+            .compactMap { item in details.backupInfo(at: item.url).map { (item.id, $0) } })
         selection = Set(result.items.filter(\.selectedByDefault).map(\.id))
         if activeCategoryID == nil || !categories.contains(where: { $0.id == activeCategoryID }) {
             activeCategoryID = categories.first?.id
@@ -173,11 +151,19 @@ final class JunkModel {
     }
 
     func displayName(for item: ScanItem) -> String {
-        if let rule = env.rules.first(where: { $0.id == item.categoryID }),
-           rule.paths.contains(where: { !Glob.hasWildcard($0) }) {
-            return rule.title
-        }
-        return item.url.lastPathComponent
+        JunkCatalog.displayName(for: item, rule: env.rules.first { $0.id == item.categoryID }, backup: backupNames[item.id])
+    }
+
+    /// "Trash and iOS Backups were skipped." for the Full Disk Access callout.
+    var skippedLocationsSentence: String? {
+        guard let result else { return nil }
+        let titles = JunkCatalog.inaccessibleTitles(result.inaccessible, rules: env.rules, home: env.fileSystem.homeDirectory.path)
+        return JunkCatalog.skippedSentence(titles)
+    }
+
+    /// True when the current selection includes something that is deleted rather than trashed.
+    func selectionDeletesPermanently(settings: AppSettings) -> Bool {
+        JunkRemovalPlan.deletesPermanently(selectedItems, preferTrash: !settings.safeItemsDeletePermanently)
     }
 
     // MARK: Remove
@@ -189,18 +175,20 @@ final class JunkModel {
         defer { isRemoving = false }
         let settings = app.settings
         let remover = env.remover(module: .junk, exclusions: settings.exclusions)
-        let request = RemoveRequest(items: items, modeOverride: settings.safeItemsDeletePermanently ? nil : .trash, dryRun: settings.dryRun)
-        let report = await remover.remove(request)
+        let report = await JunkRemovalPlan.run(items, preferTrash: !settings.safeItemsDeletePermanently,
+                                               dryRun: settings.dryRun, remover: remover)
         lastReport = report
 
         let count = CountFormat.items(report.succeeded.count)
         let size = ByteFormat.about(report.freedBytesEstimated)
+        let adminNote = report.skippedNeedsAdmin.isEmpty ? ""
+            : ", \(CountFormat.items(report.skippedNeedsAdmin.count)) skipped (need admin rights)"
         if report.dryRun {
-            app.showToast("Dry run: \(count) would go to Trash, \(size). Nothing changed.",
+            app.showToast("Dry run: \(count) would be removed, \(size)\(adminNote). Nothing changed.",
                           secondaryTitle: "Turn off dry run", secondary: { app.selection = .settings })
             return
         }
-        // Drop removed items from the results so the screen reflects reality.
+        // Drop removed items from the results so the screen and the sidebar reflect reality.
         let removed = Set(report.succeeded)
         selection.subtract(removed)
         categories = categories.compactMap { cat in
@@ -208,11 +196,20 @@ final class JunkModel {
             c.items.removeAll { removed.contains($0.id) }
             return c.items.isEmpty ? nil : c
         }
-        let verb = report.mode == .delete ? "Deleted" : "Moved"
-        let tail = report.mode == .delete ? "" : " to Trash"
+        if let old = result {
+            result = ScanResult(moduleID: old.moduleID, startedAt: old.startedAt, finishedAt: old.finishedAt,
+                                items: old.items.filter { !removed.contains($0.id) }, inaccessible: old.inaccessible)
+        }
         let trashed = report.trashed
+        let verb: String
+        switch (report.mode, trashed.isEmpty) {
+        case (.delete, _): verb = "Deleted \(count)"
+        case (.trash, false) where trashed.count == report.succeeded.count: verb = "Moved \(count) to Trash"
+        default: verb = "Removed \(count)"
+        }
+        let failures = report.failed.isEmpty ? "" : ", \(report.failed.count) failed"
         app.showToast(
-            "\(verb) \(count)\(tail), \(size)" + (report.failed.isEmpty ? "" : ", \(report.failed.count) failed"),
+            "\(verb), \(size)\(failures)\(adminNote)",
             undo: report.canUndo ? { [weak self] in self?.undo(trashed, app: app) } : nil,
             secondaryTitle: report.canUndo ? "Reveal in Trash" : nil,
             secondary: report.canUndo ? { Finder.revealTrash() } : nil
