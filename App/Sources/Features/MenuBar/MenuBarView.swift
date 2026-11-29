@@ -102,7 +102,7 @@ struct MenuBarView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            IconTile("sparkles", size: 22)
+            BrandTile(size: 22)
             Text("CleanAnalog").font(Typo.bodyMedium).frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 5) {
                 Circle().fill(health.score.grade.color).frame(width: 7, height: 7)

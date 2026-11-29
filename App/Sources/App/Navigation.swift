@@ -185,7 +185,9 @@ struct SidebarView: View {
             let n = model.startup.newIDs.count
             return model.startup.hasLoaded && n > 0 ? "\(n) new" : nil
         }
-        return SampleData.sidebarBadges[item]
+        // Downloads, Cloud and Security still show sample data (WP10/WP13), so they get no badge:
+        // a fake size in the sidebar would look like a real reading.
+        return nil
     }
 
     private var diskMeter: some View {
