@@ -11,6 +11,8 @@ struct AppEnvironment: Sendable {
     let volumes: VolumeInfoService
     let log: OperationLogging
     let rules: [CleanupRule]
+    /// System Junk item details that need file contents (iOS backup names). WP1.
+    let junkDetails: JunkDetailsProvider
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -22,21 +24,23 @@ struct AppEnvironment: Sendable {
             permissions: MacPermissionService(),
             volumes: MacVolumeInfo(),
             log: JSONLOperationLog(fileURL: JSONLOperationLog.defaultURL(home: home)),
-            rules: (try? RuleLoader.bundled().rules) ?? [],
+            rules: (try? JunkRules.bundled()) ?? [],
+            junkDetails: MacJunkDetails(),
             isDemo: false
         )
     }
 
     /// Fake home folder with the sample data from the design brief. Nothing real is touched.
     static func demo() -> AppEnvironment {
-        let fake = FakeHome.make()
+        let fake = FakeHome.makeWithJunk()
         return AppEnvironment(
             fileSystem: fake,
             operations: fake,
             permissions: DemoPermissions(),
             volumes: DemoVolumes(),
             log: InMemoryOperationLog(records: SampleData.historyRecords),
-            rules: (try? RuleLoader.bundled().rules) ?? [],
+            rules: (try? JunkRules.bundled(variables: FakeHome.junkVariables)) ?? [],
+            junkDetails: FakeHome.demoJunkDetails(),
             isDemo: true
         )
     }

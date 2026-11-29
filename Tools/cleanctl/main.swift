@@ -13,7 +13,8 @@ commands:
   scan [--demo] [--json]    Scan for junk and print what was found
   clean [--demo] [--all] [--category <id>] [--execute]
                             Remove Safe items (or --all) via SafeRemover.
-                            Dry run unless --execute; --execute always uses the Trash.
+                            Dry run unless --execute; --execute uses the Trash
+                            (Trash contents themselves are deleted permanently).
   history [--limit N]       Show the operation log
 
 options:
@@ -41,7 +42,7 @@ args.removeFirst()
 let demo = flag("--demo")
 let rules: [CleanupRule]
 do {
-    rules = try RuleLoader.bundled().rules
+    rules = try JunkRules.bundled(variables: demo ? FakeHome.junkVariables : JunkRules.liveVariables())
 } catch {
     FileHandle.standardError.write(Data("Could not load rules: \(error)\n".utf8))
     exit(2)
@@ -51,7 +52,7 @@ let home = FileManager.default.homeDirectoryForCurrentUser
 let fileSystem: FileSystem
 let operations: FileOperations
 if demo {
-    let fake = FakeHome.make()
+    let fake = FakeHome.makeWithJunk()
     fileSystem = fake
     operations = fake
 } else {
@@ -65,7 +66,7 @@ func lpad(_ s: String, _ n: Int) -> String { s.count >= n ? s : String(repeating
 
 @MainActor func scan() async throws -> ScanResult {
     let running = await MainActor.run { RunningApps.bundleIdentifiers() }
-    return try await RuleScanner(rules: rules, fileSystem: fileSystem).scanToCompletion(options: ScanOptions(runningBundleIDs: running))
+    return try await JunkScanner(rules: rules, fileSystem: fileSystem).scanToCompletion(options: ScanOptions(runningBundleIDs: running))
 }
 
 switch command {
@@ -102,11 +103,11 @@ case "clean":
     let items = result.items.filter { (all || $0.risk == .safe) && (category == nil || $0.categoryID == category) }
     let remover = SafeRemover(fileSystem: fileSystem, operations: operations,
                               policy: .forRules(rules, home: fileSystem.homeDirectory.path), log: log)
-    let report = await remover.remove(RemoveRequest(items: items, modeOverride: .trash, dryRun: !execute))
-    print("\(report.dryRun ? "Dry run: would move" : "Moved") \(CountFormat.items(report.succeeded.count)) to Trash, \(ByteFormat.about(report.freedBytesEstimated)).")
+    let report = await JunkRemovalPlan.run(items, preferTrash: true, dryRun: !execute, remover: remover)
+    print("\(report.dryRun ? "Dry run: would remove" : "Removed") \(CountFormat.items(report.succeeded.count)), \(ByteFormat.about(report.freedBytesEstimated)).")
     for failure in report.failed { print("  failed: \(failure.path): \(failure.message)") }
     if !report.skippedNeedsAdmin.isEmpty { print("  skipped \(report.skippedNeedsAdmin.count) items that need admin rights") }
-    if report.dryRun { print("Nothing changed. Add --execute to move these items to the Trash.") }
+    if report.dryRun { print("Nothing changed. Add --execute to remove these items (to the Trash, except Trash contents).") }
 
 case "history":
     let limit = Int(option("--limit") ?? "20") ?? 20
