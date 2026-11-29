@@ -15,6 +15,8 @@ struct AppEnvironment: Sendable {
     let junkDetails: JunkDetailsProvider
     let systemStats: SystemStatsService
     let processes: ProcessService
+    /// WP3: app inventory, Homebrew, quitting apps.
+    let apps: AppsServices
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -30,6 +32,7 @@ struct AppEnvironment: Sendable {
             junkDetails: MacJunkDetails(),
             systemStats: MacSystemStats(),
             processes: MacProcessService(),
+            apps: .live(),
             isDemo: false
         )
     }
@@ -48,6 +51,7 @@ struct AppEnvironment: Sendable {
             // Demo data only fakes the file system; system readings stay live.
             systemStats: MacSystemStats(),
             processes: MacProcessService(),
+            apps: .demo(fake),
             isDemo: true
         )
     }

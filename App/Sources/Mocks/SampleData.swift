@@ -119,61 +119,7 @@ enum SampleData {
         ("Team handbook videos", "OneDrive", gb(1.1)),
     ]
 
-    // MARK: Applications (WP3)
-
-    enum AppSource: String { case appStore = "App Store", homebrew = "Homebrew", direct = "Direct", apple = "Apple" }
-
-    struct Leftover: Identifiable {
-        let id = UUID()
-        let location: String
-        let path: String
-        let size: Int64
-        let highConfidence: Bool
-    }
-
-    struct InstalledApp: Identifiable {
-        let id = UUID()
-        let name: String
-        let bundleID: String
-        let version: String
-        let source: AppSource
-        let appSize: Int64
-        let dataSize: Int64
-        let lastUsed: Date
-        let symbol: String
-        let leftovers: [Leftover]
-        var isSystem: Bool { source == .apple }
-    }
-
-    static let apps: [InstalledApp] = [
-        .init(name: "Visual Studio Code", bundleID: "com.microsoft.VSCode", version: "1.106", source: .homebrew, appSize: 612 * M, dataSize: 380 * M, lastUsed: Date(), symbol: "chevron.left.forwardslash.chevron.right", leftovers: [
-            .init(location: "Application Support", path: "~/Library/Application Support/Code", size: 310 * M, highConfidence: true),
-            .init(location: "Caches", path: "~/Library/Caches/com.microsoft.VSCode.ShipIt", size: 52 * M, highConfidence: true),
-            .init(location: "Preferences", path: "~/Library/Preferences/com.microsoft.VSCode.plist", size: 1 * M, highConfidence: true),
-            .init(location: "Saved Application State", path: "~/Library/Saved Application State/com.microsoft.VSCode.savedState", size: 17 * M, highConfidence: true),
-        ]),
-        .init(name: "Docker", bundleID: "com.docker.docker", version: "4.50", source: .direct, appSize: gb(2.1), dataSize: gb(18), lastUsed: daysAgo(1), symbol: "shippingbox", leftovers: [
-            .init(location: "Containers", path: "~/Library/Containers/com.docker.docker", size: gb(17.6), highConfidence: true),
-            .init(location: "Group Containers", path: "~/Library/Group Containers/group.com.docker", size: 380 * M, highConfidence: true),
-            .init(location: "Launch Agents", path: "/Library/LaunchDaemons/com.docker.vmnetd.plist", size: 1 * M, highConfidence: true),
-            .init(location: "Helpers", path: "/Library/PrivilegedHelperTools/com.docker.vmnetd", size: 4 * M, highConfidence: true),
-            .init(location: "Application Support", path: "~/Library/Application Support/Docker Desktop", size: 22 * M, highConfidence: false),
-        ]),
-        .init(name: "Figma", bundleID: "com.figma.Desktop", version: "125.10", source: .direct, appSize: 410 * M, dataSize: 260 * M, lastUsed: daysAgo(3), symbol: "pencil.and.outline", leftovers: [
-            .init(location: "Application Support", path: "~/Library/Application Support/Figma", size: 240 * M, highConfidence: true),
-            .init(location: "Caches", path: "~/Library/Caches/com.figma.Desktop", size: 20 * M, highConfidence: true),
-        ]),
-        .init(name: "Telegram", bundleID: "ru.keepcoder.Telegram", version: "12.1", source: .appStore, appSize: 180 * M, dataSize: gb(1.4), lastUsed: Date(), symbol: "paperplane", leftovers: [
-            .init(location: "Group Containers", path: "~/Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram", size: gb(1.4), highConfidence: true),
-        ]),
-        .init(name: "Parallels Desktop", bundleID: "com.parallels.desktop.console", version: "26", source: .direct, appSize: gb(1.2), dataSize: gb(64), lastUsed: daysAgo(200), symbol: "pause.rectangle", leftovers: [
-            .init(location: "Virtual machines", path: "~/Parallels/Windows 11.pvm", size: gb(64), highConfidence: false),
-            .init(location: "Preferences", path: "~/Library/Preferences/com.parallels.desktop.console.plist", size: 1 * M, highConfidence: true),
-        ]),
-        .init(name: "Power BI Tools", bundleID: "com.example.powerbi-tools", version: "2.3", source: .direct, appSize: 240 * M, dataSize: 90 * M, lastUsed: daysAgo(230), symbol: "chart.bar", leftovers: []),
-        .init(name: "Safari", bundleID: "com.apple.Safari", version: "27.2", source: .apple, appSize: 18 * M, dataSize: 0, lastUsed: Date(), symbol: "safari", leftovers: []),
-        .init(name: "Mail", bundleID: "com.apple.mail", version: "17.0", source: .apple, appSize: 32 * M, dataSize: 0, lastUsed: daysAgo(2), symbol: "envelope", leftovers: []),
-    ]
+    // MARK: Updates and Leftovers (WP9)
 
     struct AppUpdate: Identifiable {
         let id = UUID()
