@@ -31,6 +31,7 @@ struct CleanAnalogApp: App {
         )) {
             MenuBarView()
                 .environment(model)
+                .environment(model.menuBarDetails)
                 .preferredColorScheme(model.settings.theme.colorScheme)
         } label: {
             MenuBarLabel().environment(model)

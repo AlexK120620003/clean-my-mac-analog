@@ -239,3 +239,68 @@ public struct MeterBar: View {
         .frame(height: height)
     }
 }
+
+// MARK: - Ring gauge
+
+/// One arc of a `RingGauge`.
+public struct RingSegment: Identifiable, Sendable {
+    public let id: String
+    public let value: Double
+    public let color: Color
+    /// Lighter arc for "can be freed" style values (purgeable space).
+    public let faded: Bool
+
+    public init(_ id: String, value: Double, color: Color, faded: Bool = false) {
+        self.id = id
+        self.value = value
+        self.color = color
+        self.faded = faded
+    }
+}
+
+/// Donut chart for the menu bar detail panels: segments start at 12 o'clock and run clockwise
+/// over a track; whatever the segments leave of `total` shows as track. Center content is free.
+public struct RingGauge<Center: View>: View {
+    let segments: [RingSegment]
+    let total: Double
+    let lineWidth: CGFloat
+    let center: Center
+
+    public init(_ segments: [RingSegment], total: Double, lineWidth: CGFloat = 14, @ViewBuilder center: () -> Center) {
+        self.segments = segments
+        self.total = total
+        self.lineWidth = lineWidth
+        self.center = center()
+    }
+
+    public var body: some View {
+        ZStack {
+            Circle().stroke(Palette.fillTrack, lineWidth: lineWidth)
+            ForEach(Array(arcs.enumerated()), id: \.offset) { _, arc in
+                Circle()
+                    .trim(from: arc.start, to: arc.end)
+                    .stroke(arc.segment.color.opacity(arc.segment.faded ? 0.45 : 1),
+                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
+                    .rotationEffect(.degrees(-90))
+            }
+            center
+        }
+        .padding(lineWidth / 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Fractions of the circle per segment, with a hairline gap between neighbours.
+    private var arcs: [(segment: RingSegment, start: CGFloat, end: CGFloat)] {
+        guard total > 0 else { return [] }
+        let gap: CGFloat = segments.count > 1 ? 0.004 : 0
+        var start: CGFloat = 0
+        var result: [(segment: RingSegment, start: CGFloat, end: CGFloat)] = []
+        for segment in segments where segment.value > 0 {
+            let length = CGFloat(min(segment.value / total, 1))
+            let end = min(1, start + length)
+            if end - start > gap * 2 { result.append((segment: segment, start: start, end: end - gap)) }
+            start = end
+        }
+        return result
+    }
+}
