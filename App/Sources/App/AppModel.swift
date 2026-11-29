@@ -74,6 +74,7 @@ final class AppModel {
     let largeFiles: LargeFilesModel
     let uninstaller: UninstallerModel
     let stats: StatsModel
+    let maintenance: MaintenanceModel
 
     init() {
         let settings = self.settings
@@ -84,12 +85,14 @@ final class AppModel {
         self.largeFiles = LargeFilesModel(env: env)
         self.uninstaller = UninstallerModel(env: env)
         self.stats = StatsModel(service: env.systemStats, processes: env.processes)
+        self.maintenance = MaintenanceModel(env: env)
         self.showOnboarding = !settings.onboardingDone
         // Debug/screenshot helper: `open CleanAnalog.app --args -startScreen junk -autoScan YES`.
         if let start = UserDefaults.standard.string(forKey: "startScreen"), let item = SidebarItem(rawValue: start) {
             selection = item
         }
         refreshSystemState()
+        refreshMaintenance()
         if UserDefaults.standard.bool(forKey: "autoScan") {
             junk.startScan(settings: settings)
             junk.pendingConfirm = UserDefaults.standard.bool(forKey: "openConfirm")
@@ -108,7 +111,14 @@ final class AppModel {
         spaceMap.reset(env: env)
         largeFiles.reset(env: env)
         uninstaller.reset(env: env)
+        maintenance.reset(env: env)
         refreshSystemState()
+        refreshMaintenance()
+    }
+
+    /// Snapshot list and recommendations behind the Maintenance badge.
+    func refreshMaintenance() {
+        Task { await maintenance.refresh(volume: volume) }
     }
 
     func showToast(_ text: String, undo: (() -> Void)? = nil, secondaryTitle: String? = nil, secondary: (() -> Void)? = nil) {

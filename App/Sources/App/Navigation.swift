@@ -174,6 +174,7 @@ struct SidebarView: View {
         if item == .junk, let result = model.junk.result {
             return ByteFormat.string(result.totalBytes)
         }
+        if item == .maintenance { return model.maintenance.sidebarBadge }
         return SampleData.sidebarBadges[item]
     }
 
