@@ -76,6 +76,7 @@ final class AppModel {
     let stats: StatsModel
     let maintenance: MaintenanceModel
     let startup: StartupModel
+    let duplicates: DuplicatesModel
     /// WP-I1: runs the module scans above together for the Overview.
     let smartScan: SmartScanModel
 
@@ -90,6 +91,7 @@ final class AppModel {
         self.stats = StatsModel(service: env.systemStats, processes: env.processes, devices: env.devices)
         self.maintenance = MaintenanceModel(env: env)
         self.startup = StartupModel(env: env)
+        self.duplicates = DuplicatesModel(env: env)
         self.smartScan = SmartScanModel(junk: junk, largeFiles: largeFiles, uninstaller: uninstaller,
                                         startup: startup, maintenance: maintenance, persists: !env.isDemo)
         self.showOnboarding = !settings.onboardingDone
@@ -120,6 +122,7 @@ final class AppModel {
         uninstaller.reset(env: env)
         maintenance.reset(env: env)
         startup.reset(env: env)
+        duplicates.reset(env: env)
         smartScan.reset(persists: !env.isDemo)
         refreshSystemState()
         refreshMaintenance()
