@@ -81,6 +81,9 @@ final class AppModel {
     let duplicates: DuplicatesModel
     /// WP-I1: runs the module scans above together for the Overview.
     let smartScan: SmartScanModel
+    /// WP11: health score, alerts and notifications; scheduled cleanup and launch at login.
+    let health = HealthMonitor()
+    let schedule = ScheduleModel()
 
     init() {
         let settings = self.settings
@@ -110,6 +113,7 @@ final class AppModel {
             junk.pendingConfirm = UserDefaults.standard.bool(forKey: "openConfirm")
         }
         if UserDefaults.standard.bool(forKey: "autoSmartScan") { smartScan.start(app: self) }
+        health.start(app: self)
     }
 
     func refreshSystemState() {

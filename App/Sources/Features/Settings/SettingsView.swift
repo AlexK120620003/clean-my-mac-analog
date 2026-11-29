@@ -7,8 +7,6 @@ import SwiftUI
 /// Brief 5.18. General, Cleanup, Exclusions, Permissions, Schedule, Advanced.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
-    @State private var launchAtLogin = false
-    @State private var weeklyCleanup = false
     @State private var largeFileThreshold: Int64 = 100_000_000
 
     var body: some View {
@@ -18,7 +16,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
                     group("General") {
-                        ToggleRow("Launch at login", detail: "Arrives with the scheduler (WP11)", symbol: "power", isOn: $launchAtLogin).disabled(true)
+                        LaunchAtLoginRow()
                         ToggleRow("Show menu bar icon", detail: "CPU, memory, disk and quick actions", symbol: "menubar.rectangle", isOn: $settings.showMenuBarIcon)
                         HStack {
                             Image(systemName: "circle.lefthalf.filled").foregroundStyle(Palette.textSecondary).frame(width: 20)
@@ -69,9 +67,8 @@ struct SettingsView: View {
                         Button("Show onboarding again") { app.showOnboarding = true }
                             .buttonStyle(CAButtonStyle(.plain, size: .small)).padding(.vertical, 6)
                     }
-                    group("Schedule") {
-                        ToggleRow("Weekly safe cleanup", detail: "Moves Safe junk to Trash every Monday at 10:00. Arrives with WP11.", symbol: "calendar", isOn: $weeklyCleanup).disabled(true)
-                    }
+                    group("Schedule") { ScheduleSettingsRows() }
+                    group("Notifications", detail: "Low disk, memory pressure, busy CPU, startup items and junk.") { NotificationSettingsRows() }
                     group("Advanced") {
                         ToggleRow("Demo data", detail: "Use a fake home folder with the design's sample data. Nothing real is scanned or touched.",
                                   symbol: "theatermasks", isOn: Binding(get: { settings.demoData }, set: { settings.demoData = $0; app.reloadEnvironment() }))
