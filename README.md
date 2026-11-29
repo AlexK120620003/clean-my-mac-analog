@@ -17,6 +17,8 @@
 | Все экраны из брифа | Готово. System Junk и Uninstaller работают по-настоящему, остальные на sample data (метка "Sample data") |
 | WP3 Uninstaller: инвентарь, остатки с уверенностью High/Low, Quit, Reset, Homebrew | Готово, `CleanCoreKit/Apps`, `CleanMacKit/Apps`, `Features/Apps` |
 | WP8 Privacy: браузеры (Chromium, Firefox, Safari), недавние объекты, Wi-Fi, разрешения TCC (чтение и `tccutil reset`) | Готово, `CleanCoreKit/Privacy`, `CleanMacKit/Privacy`, `Features/Privacy`. Файлы в Корзину через `SafeRemover`, правки баз SQLite на месте, dry run соблюдается |
+| WP-I1 Overview и Smart Scan: одна кнопка запускает Junk, Large & Old Files, Applications, Startup Items и Maintenance вместе, карточки на реальных данных, "Run safe actions" чистит только Safe-мусор без админ-прав (dry run уважается) | Готово, `CleanCoreKit/SmartScan`, `Features/Overview/SmartScanModel.swift` |
+| History: фильтр по модулю, скрытие dry run, Reveal / Copy path, итоги через `OperationHistory` | Готово, `CleanCoreKit/History` |
 | CLI `cleanctl` | Готово: `rules`, `scan`, `clean` (dry-run по умолчанию), `history`, `apps` |
 | XcodeGen `project.yml`, CI для GitHub Actions | Готово (CI заработает, когда появится репозиторий) |
 
@@ -78,6 +80,7 @@ design/mockups/   исходники макетов из Claude Design
 - UI берёт цвета и шрифты только из `CleanUI` (`Palette.*`, `Typo.*`), иконки из `Symbol.*` (карта SF Symbols из макета 1a).
 - Новый сервис: протокол в `CleanCoreKit/Services`, реализация в `CleanMacKit`, одна строка в `AppEnvironment`.
 - Изменения общих типов в `Models.swift` отдельным маленьким PR.
+- Новая область Smart Scan (например Updates от WP9): кейс в `SmartScanArea`, своя `...Finding` с `card` в `CleanCoreKit/SmartScan`, статус и находка в `SmartScanModel`. Safe actions по-прежнему только `SmartScanSafeActions`.
 - Когда экран переходит с sample data на настоящие данные, убрать `SampleDataTag()` из его заголовка и его часть из `SampleData.swift`.
 
 ### Что на sample data и какой пакет это заменит

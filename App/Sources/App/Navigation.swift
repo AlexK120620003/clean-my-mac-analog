@@ -175,6 +175,11 @@ struct SidebarView: View {
             return ByteFormat.string(result.totalBytes)
         }
         if item == .maintenance { return model.maintenance.sidebarBadge }
+        if item == .startupItems {
+            // Real "new since last visit" count once the items were read (Smart Scan or the screen).
+            let n = model.startup.newIDs.count
+            return model.startup.hasLoaded && n > 0 ? "\(n) new" : nil
+        }
         return SampleData.sidebarBadges[item]
     }
 

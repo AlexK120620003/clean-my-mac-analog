@@ -19,28 +19,35 @@ struct CleanAnalogApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandMenu("Scan") {
-                Button("Smart Scan") { model.selection = .overview; model.junk.startScan(settings: model.settings) }
+                Button("Smart Scan") { model.selection = .overview; model.smartScan.start(app: model) }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
             }
         }
 
-        MenuBarExtra("CleanAnalog", systemImage: "sparkles", isInserted: Binding(
+        MenuBarExtra(isInserted: Binding(
             get: { model.settings.showMenuBarIcon },
             set: { model.settings.showMenuBarIcon = $0 }
         )) {
             MenuBarView()
                 .environment(model)
                 .preferredColorScheme(model.settings.theme.colorScheme)
+        } label: {
+            Image(nsImage: MenuBarIcon.image)
         }
         .menuBarExtraStyle(.window)
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let dockPresence = DockPresence()
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Built as a plain SwiftPM executable, so make sure we behave like a regular app.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        // Hide the Dock icon when the window closes; the app stays in the menu bar.
+        dockPresence.start()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
