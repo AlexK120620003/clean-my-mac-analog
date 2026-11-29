@@ -22,6 +22,8 @@ struct AppEnvironment: Sendable {
     /// Root commands from the fixed list in `PrivilegedCommand` (WP6). WP1/WP3/WP4 use this too.
     let privileged: PrivilegedRunner
     let maintenance: MaintenanceService
+    /// Startup items: launchd, Background Task Management, signatures. WP4.
+    let launchItems: LaunchItemService
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -54,6 +56,7 @@ struct AppEnvironment: Sendable {
                 userID: UInt32(getuid()),
                 isAppRunning: { id in await MainActor.run { RunningApps.bundleIdentifiers().contains(id) } }
             ),
+            launchItems: MacLaunchItemService(fileSystem: MacFileSystem(homeDirectory: home)),
             isDemo: false
         )
     }
@@ -88,6 +91,7 @@ struct AppEnvironment: Sendable {
                 userID: 501,
                 isAppRunning: { _ in false }
             ),
+            launchItems: DemoLaunchItemService(home: fake.homeDirectory.path),
             isDemo: true
         )
     }
