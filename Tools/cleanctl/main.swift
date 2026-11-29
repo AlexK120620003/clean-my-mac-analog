@@ -15,6 +15,10 @@ commands:
                             Remove Safe items (or --all) via SafeRemover.
                             Dry run unless --execute; --execute always uses the Trash.
   history [--limit N]       Show the operation log
+  diskmap [path] [--posix] [--depth N]
+                            Walk a folder (default: home) like Space Map and print the biggest
+                            folders with timings. --posix uses readdir instead of getattrlistbulk.
+  large [--min MB]          List Large & Old Files candidates in your home folder
 
 options:
   --demo    Use the fake home folder from the fixtures instead of your real one
@@ -116,6 +120,41 @@ case "history":
         print("\(pad(when, 22)) \(pad(r.module.rawValue, 12)) \(r.dryRun ? "dry-run" : r.mode.rawValue) \(lpad("\(r.succeededCount)", 6)) items \(lpad(ByteFormat.string(r.bytesMeasured ?? r.bytesEstimated), 9))")
     }
     if records.isEmpty { print("No operations logged yet.") }
+
+case "diskmap":
+    let posix = flag("--posix")
+    let depth = Int(option("--depth") ?? "2") ?? 2
+    let services = demo ? DiskServices.inMemory(fileSystem) : MacDiskServices.live(home: home)
+    let root = args.first.map { ($0 as NSString).expandingTildeInPath } ?? fileSystem.homeDirectory.path
+    let reader: DirectoryReader = posix && !demo ? PosixDirectoryReader() : services.reader
+    let started = Date()
+    let summary = try await DiskWalker(reader: reader, options: services.walkOptions(root)).walk(root)
+    let tree = DiskTree(summary: summary)
+    func printLevel(_ index: Int, _ level: Int) {
+        for child in tree.children(of: index).prefix(level == 0 ? 15 : 5) {
+            let node = tree[child]
+            let indent = String(repeating: "  ", count: level)
+            let mark = node.kind == .noAccess ? " (no access)" : node.kind == .package ? " (bundle)" : ""
+            print("\(lpad(ByteFormat.string(node.size), 9))  \(indent)\(node.name)\(mark)")
+            if level + 1 < depth, node.kind == .directory { printLevel(child, level + 1) }
+        }
+    }
+    printLevel(0, 0)
+    let seconds = Date().timeIntervalSince(started)
+    print("\n\(ByteFormat.string(tree.totalSize)) in \(tree.root.itemCount) files, \(tree.nodes.count) tree nodes, "
+          + "\(String(format: "%.1f", seconds)) s (\(posix ? "readdir" : "getattrlistbulk")).")
+    if !tree.inaccessible.isEmpty { print("\(tree.inaccessible.count) folders without access, e.g. \(tree.inaccessible.prefix(3).joined(separator: ", "))") }
+
+case "large":
+    let minimum = Int64(option("--min") ?? "50") ?? 50
+    let services = demo ? DiskServices.inMemory(fileSystem) : MacDiskServices.live(home: home)
+    let result = try await LargeFilesScanner(services: services, home: fileSystem.homeDirectory.path, minimumSize: minimum * 1_000_000)
+        .scanToCompletion()
+    let homePath = fileSystem.homeDirectory.path
+    for item in result.items {
+        print("\(lpad(ByteFormat.string(item.sizeBytes), 9))  \(pad(item.categoryID, 10)) \(pad(item.reason, 44)) \(PathFormat.abbreviated(item.url.path, home: homePath))")
+    }
+    print("\n\(CountFormat.items(result.items.count)), \(ByteFormat.about(result.totalBytes)).")
 
 default:
     print(usage)
