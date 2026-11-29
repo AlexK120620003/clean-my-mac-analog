@@ -18,7 +18,7 @@ struct PrivacyView: View {
                         .disabled(model.isLoading)
                 }
                 if needsFullDiskAccess {
-                    PermissionCallout(message: "Safari data and app permissions are hidden until CleanAnalog has it.", action: app.openFullDiskAccess)
+                    PermissionCallout(message: "Browser data, recent items and app permissions stay hidden until CleanAnalog has it.", action: app.openFullDiskAccess)
                         .padding(.horizontal, Space.gutter)
                         .padding(.bottom, 14)
                 }
@@ -56,7 +56,7 @@ struct PrivacyView: View {
     }
 
     private var needsFullDiskAccess: Bool {
-        model.hasLoaded && (model.tcc?.needsFullDiskAccess == true || model.browsers.contains { !$0.isAccessible })
+        model.hasLoaded && (model.tcc?.needsFullDiskAccess == true || !model.recent.isAccessible || model.browsers.contains { !$0.isAccessible })
     }
 
     private var content: some View {
@@ -220,7 +220,7 @@ private struct RecentItemsCard: View {
                 Spacer()
                 Button(model.busy.contains("recent") ? "Clearing…" : "Clear") { Task { await model.clearRecent(app: app) } }
                     .buttonStyle(CAButtonStyle(.secondary, size: .small))
-                    .disabled(model.recent.isEmpty || model.busy.contains("recent"))
+                    .disabled(model.recent.isEmpty || !model.recent.isAccessible || model.busy.contains("recent"))
             }
             Text(summary).font(Typo.caption).foregroundStyle(Palette.textTertiary).fixedSize(horizontal: false, vertical: true)
         }
@@ -229,6 +229,7 @@ private struct RecentItemsCard: View {
 
     private var summary: String {
         let recent = model.recent
+        if !recent.isAccessible { return "macOS hides the recent items lists without Full Disk Access." }
         if recent.isEmpty { return "No recent items lists. The Apple menu and Finder start empty." }
         let count = recent.totalCount.map { "\(CountFormat.grouped($0)) recent documents, apps and servers" } ?? "Recent documents, apps and servers"
         let apps = recent.appListCount > 0 ? ", plus Open Recent lists of \(recent.appListCount) apps" : ""

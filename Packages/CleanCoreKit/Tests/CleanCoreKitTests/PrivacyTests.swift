@@ -104,6 +104,20 @@ struct BrowserLocatorTests {
         #expect(safari.count(.downloads) == 312)
     }
 
+    @Test func supportFolderWithoutProfilesIsNotABrowser() {
+        let fs = InMemoryFileSystem(home: "/Users/t")
+        fs.addFile("/Users/t/Library/Application Support/Vivaldi/NativeMessagingHosts/x.json", size: 1)
+        #expect(BrowserLocator(fileSystem: fs, reader: NullPrivacyDataReader()).scan().isEmpty)
+    }
+
+    @Test func lockedChromiumFolderNeedsFullDiskAccess() throws {
+        let fs = InMemoryFileSystem(home: "/Users/t")
+        fs.addDirectory("/Users/t/Library/Application Support/Google/Chrome", readable: false)
+        let reports = BrowserLocator(fileSystem: fs, reader: NullPrivacyDataReader()).scan()
+        #expect(reports.map(\.id) == ["chrome"])
+        #expect(reports.first?.isAccessible == false)
+    }
+
     @Test func missingBrowsersAreSkipped() {
         let fs = InMemoryFileSystem(home: "/Users/t")
         #expect(BrowserLocator(fileSystem: fs, reader: NullPrivacyDataReader()).scan().isEmpty)
@@ -373,6 +387,13 @@ struct RecentItemsTests {
         #expect(report.failed.isEmpty)
         #expect(fs.trashed.count == 6)
         #expect(fs.trashed.allSatisfy { $0.hasSuffix(".sfl3") })
+    }
+
+    @Test func lockedFolderIsReported() {
+        let fs = InMemoryFileSystem(home: "/Users/t")
+        fs.addDirectory("/Users/t/Library/Application Support/com.apple.sharedfilelist", readable: false)
+        let summary = RecentItemsLocator(fileSystem: fs, reader: NullPrivacyDataReader()).scan()
+        #expect(!summary.isAccessible)
     }
 
     @Test func emptyWhenNothingIsThere() {

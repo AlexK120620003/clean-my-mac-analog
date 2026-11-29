@@ -50,7 +50,13 @@ public struct MacPrivacyData: PrivacyDataReader, SQLiteCleaning, TCCDatabaseRead
         let fd = open(database.path, O_RDONLY)
         if fd < 0 {
             if errno == EPERM || errno == EACCES { throw TCCReadError.noAccess }
-            if errno == ENOENT { return [] }
+            if errno == ENOENT {
+                // macOS hides com.apple.TCC itself from processes without Full Disk Access, so a
+                // missing file only means "no decisions" when its folder is visible.
+                var info = stat()
+                if stat(database.deletingLastPathComponent().path, &info) == 0 { return [] }
+                throw TCCReadError.noAccess
+            }
             throw TCCReadError.unreadable(String(cString: strerror(errno)))
         }
         close(fd)

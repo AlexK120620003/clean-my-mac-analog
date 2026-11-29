@@ -243,7 +243,7 @@ case "privacy":
     }
     print("\nRecent items")
     let recent = RecentItemsLocator(fileSystem: fileSystem, reader: reader).scan()
-    if recent.isEmpty { print("  no lists") }
+    if !recent.isAccessible { print("  no access, needs Full Disk Access") } else if recent.isEmpty { print("  no lists") }
     for list in recent.lists {
         print("  \(pad(list.title, 40)) \(lpad(list.count.map { CountFormat.grouped($0) } ?? "?", 6)) items")
     }

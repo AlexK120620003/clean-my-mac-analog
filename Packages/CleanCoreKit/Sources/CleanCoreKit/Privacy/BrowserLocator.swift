@@ -100,30 +100,31 @@ public struct BrowserLocator: Sendable {
     public func report(for browser: BrowserDefinition) -> BrowserReport? {
         let root = url(browser.supportPath)
         guard let rootInfo = try? fileSystem.info(at: root), rootInfo.isDirectory else { return nil }
+        // Without Full Disk Access macOS shows the folder but refuses to list it (Safari always,
+        // other browsers' Application Support folders on recent macOS versions).
+        guard (try? fileSystem.contentsOfDirectory(at: root)) != nil else {
+            return BrowserReport(definition: browser, profiles: [], isAccessible: false)
+        }
+        let profiles: [BrowserProfile]
         switch browser.engine {
         case .safari:
-            // Without Full Disk Access the folder exists but cannot be listed.
-            do {
-                _ = try fileSystem.contentsOfDirectory(at: root)
-            } catch {
-                return BrowserReport(definition: browser, profiles: [], isAccessible: false)
-            }
             let items = safariItems(browser, root: root)
-            let profile = BrowserProfile(folderName: "Safari", displayName: "Safari", url: root, items: items)
-            return BrowserReport(definition: browser, profiles: items.isEmpty ? [] : [profile], isAccessible: true)
+            profiles = items.isEmpty ? [] : [BrowserProfile(folderName: "Safari", displayName: "Safari", url: root, items: items)]
+            return BrowserReport(definition: browser, profiles: profiles, isAccessible: true)
         case .chromium:
-            let profiles = chromiumProfiles(root).map { folder, url in
+            profiles = chromiumProfiles(root).map { folder, url in
                 BrowserProfile(folderName: folder, displayName: folder, url: url,
                                items: chromiumItems(browser, profile: url, folder: folder, cacheRoot: browser.cachePath.map(self.url)))
             }
-            return BrowserReport(definition: browser, profiles: profiles.filter { !$0.items.isEmpty }, isAccessible: true)
         case .firefox:
-            let profiles = firefoxProfiles(root).map { folder, url in
+            profiles = firefoxProfiles(root).map { folder, url in
                 BrowserProfile(folderName: folder, displayName: Self.firefoxDisplayName(folder), url: url,
                                items: firefoxItems(browser, profile: url, folder: folder))
             }
-            return BrowserReport(definition: browser, profiles: profiles.filter { !$0.items.isEmpty }, isAccessible: true)
         }
+        // A support folder without profiles (only NativeMessagingHosts, say) is not a browser in use.
+        let used = profiles.filter { !$0.items.isEmpty }
+        return used.isEmpty ? nil : BrowserReport(definition: browser, profiles: used, isAccessible: true)
     }
 
     // MARK: Chromium

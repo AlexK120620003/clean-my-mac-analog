@@ -32,9 +32,12 @@ public struct RecentItemsList: Sendable, Hashable, Identifiable {
 
 public struct RecentItemsSummary: Sendable {
     public let lists: [RecentItemsList]
+    /// False when macOS refuses to list the folder (Full Disk Access is off).
+    public let isAccessible: Bool
 
-    public init(lists: [RecentItemsList]) {
+    public init(lists: [RecentItemsList], isAccessible: Bool = true) {
         self.lists = lists
+        self.isAccessible = isAccessible
     }
 
     public var totalCount: Int? {
@@ -79,6 +82,9 @@ public struct RecentItemsLocator: Sendable {
 
     public func scan() -> RecentItemsSummary {
         let root = URL(fileURLWithPath: fileSystem.expandTilde(Self.folder))
+        if fileSystem.exists(root), (try? fileSystem.contentsOfDirectory(at: root)) == nil {
+            return RecentItemsSummary(lists: [], isAccessible: false)
+        }
         var lists: [RecentItemsList] = []
         for (name, kind) in Self.globalLists {
             for ext in ["sfl3", "sfl2"] {
