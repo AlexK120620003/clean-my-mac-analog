@@ -341,28 +341,6 @@ enum SampleData {
             n("Music", 4, 2_210),
         ])
     }()
-
-    // MARK: Monitor (WP5)
-
-    struct ProcessRow: Identifiable {
-        let id = UUID()
-        let name: String
-        let cpu: Double
-        let memory: Int64
-        let user: String
-        let symbol: String
-        var isOwn: Bool { user == "alex" }
-    }
-
-    static let processes: [ProcessRow] = [
-        .init(name: "Docker Desktop", cpu: 9.2, memory: gb(3.1), user: "alex", symbol: "shippingbox.fill"),
-        .init(name: "WindowServer", cpu: 3.4, memory: 640 * M, user: "_windowserver", symbol: "display"),
-        .init(name: "Xcode", cpu: 3.1, memory: gb(2.4), user: "alex", symbol: "hammer.fill"),
-        .init(name: "Safari", cpu: 2.8, memory: gb(1.6), user: "alex", symbol: "safari.fill"),
-        .init(name: "Figma", cpu: 2.2, memory: gb(1.2), user: "alex", symbol: "pencil.and.outline"),
-        .init(name: "kernel_task", cpu: 1.9, memory: gb(3.2), user: "root", symbol: "gearshape.fill"),
-        .init(name: "Telegram", cpu: 0.8, memory: 420 * M, user: "alex", symbol: "paperplane.fill"),
-    ]
 }
 
 /// Space Map tree node. WP2 replaces the sample tree with `DiskTreeService` output.

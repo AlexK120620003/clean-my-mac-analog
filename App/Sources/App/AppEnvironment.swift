@@ -13,6 +13,8 @@ struct AppEnvironment: Sendable {
     let rules: [CleanupRule]
     /// System Junk item details that need file contents (iOS backup names). WP1.
     let junkDetails: JunkDetailsProvider
+    let systemStats: SystemStatsService
+    let processes: ProcessService
     /// Root commands from the fixed list in `PrivilegedCommand` (WP6). WP1/WP3/WP4 use this too.
     let privileged: PrivilegedRunner
     let maintenance: MaintenanceService
@@ -33,6 +35,8 @@ struct AppEnvironment: Sendable {
             log: log,
             rules: (try? JunkRules.bundled()) ?? [],
             junkDetails: MacJunkDetails(),
+            systemStats: MacSystemStats(),
+            processes: MacProcessService(),
             privileged: privileged,
             maintenance: DefaultMaintenanceService(
                 runner: privileged,
@@ -62,6 +66,9 @@ struct AppEnvironment: Sendable {
             log: log,
             rules: (try? JunkRules.bundled(variables: FakeHome.junkVariables)) ?? [],
             junkDetails: FakeHome.demoJunkDetails(),
+            // Demo data only fakes the file system; system readings stay live.
+            systemStats: MacSystemStats(),
+            processes: MacProcessService(),
             privileged: privileged,
             maintenance: DefaultMaintenanceService(
                 runner: privileged,
