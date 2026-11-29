@@ -26,6 +26,8 @@ struct AppEnvironment: Sendable {
     let launchItems: LaunchItemService
     /// WP7: file contents for duplicate hashing, Vision features for Similar Photos.
     let duplicates: DuplicateServices
+    /// Battery, network throughput, Bluetooth devices. WP12.
+    let devices: DeviceServices
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -60,6 +62,7 @@ struct AppEnvironment: Sendable {
             ),
             launchItems: MacLaunchItemService(fileSystem: MacFileSystem(homeDirectory: home)),
             duplicates: MacDuplicateServices.live(),
+            devices: .live(),
             isDemo: false
         )
     }
@@ -97,6 +100,7 @@ struct AppEnvironment: Sendable {
             ),
             launchItems: DemoLaunchItemService(home: fake.homeDirectory.path),
             duplicates: DuplicateServices(contentReader: duplicateContents, imageFeatures: nil),
+            devices: .live(),
             isDemo: true
         )
     }
