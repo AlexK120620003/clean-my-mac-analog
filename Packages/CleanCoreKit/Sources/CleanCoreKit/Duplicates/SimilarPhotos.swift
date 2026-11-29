@@ -148,8 +148,10 @@ public enum SimilarPhotoGrouper {
     }
 
     /// "Keep best": first drop photos with clearly fewer pixels than the largest (a resized
-    /// export is never the best copy, whatever it scores on a thumbnail), then take the highest
-    /// aesthetics score when every photo has one, otherwise the sharpest. Ties: bigger file, newer.
+    /// export is never the best copy, whatever it scores on a thumbnail). Then keep the photos
+    /// that score close to the top, by aesthetics when every photo has it, otherwise sharpness.
+    /// Scores come from a small thumbnail and cannot see JPEG compression, so near-ties go to
+    /// more pixels, then the bigger (less compressed) file, then the newer one.
     public static func bestIndex(_ photos: [SimilarPhoto]) -> Int {
         guard photos.count > 1 else { return 0 }
         let maxPixels = photos.map(\.pixels).max() ?? 0
@@ -158,11 +160,14 @@ public enum SimilarPhotoGrouper {
         func score(_ i: Int) -> Double {
             useAesthetics ? photos[i].aesthetics ?? 0 : photos[i].sharpness ?? 0
         }
-        return eligible.max { a, b in
-            let sa = score(a), sb = score(b)
-            if abs(sa - sb) > 1e-9 { return sa < sb }
+        let top = eligible.map(score).max() ?? 0
+        let tolerance = useAesthetics ? 0.05 : abs(top) * 0.1
+        let contenders = eligible.filter { score($0) >= top - tolerance }
+        return contenders.max { a, b in
             if photos[a].pixels != photos[b].pixels { return photos[a].pixels < photos[b].pixels }
             if photos[a].allocatedSize != photos[b].allocatedSize { return photos[a].allocatedSize < photos[b].allocatedSize }
+            let sa = score(a), sb = score(b)
+            if abs(sa - sb) > 1e-9 { return sa < sb }
             return (photos[a].date ?? .distantPast) < (photos[b].date ?? .distantPast)
         } ?? 0
     }

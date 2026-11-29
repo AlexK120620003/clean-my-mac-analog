@@ -103,19 +103,22 @@ struct SimilarPhotosSection: View {
                 .overlay(RoundedRectangle(cornerRadius: Radius.button)
                     .strokeBorder(selected ? Palette.riskCaution : isBest ? Palette.riskSafe : .clear, lineWidth: 2))
                 .overlay(alignment: .topLeading) {
-                    CACheckbox(isOn: selected) { toggle(photo, group) }
-                        .padding(6)
-                        .opacity(blocked ? 0.35 : 1)
-                        .allowsHitTesting(!blocked)
+                    if blocked {
+                        badge(Tag(text: "Protected", symbol: "lock"))
+                            .help("This location is protected from removal (outside your home folder, home folder root or an exclusion).")
+                    } else {
+                        CACheckbox(isOn: selected) { toggle(photo, group) }
+                            .padding(4)
+                            .background(Palette.surfaceCard.opacity(0.85), in: RoundedRectangle(cornerRadius: 6))
+                            .padding(6)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if isBest { badge(Tag(text: "Best", tint: Palette.riskSafe, background: Palette.riskSafeSoft)) }
                 }
                 .onTapGesture(count: 2) { preview(photo.url, group.photos.map(\.url)) }
                 .onTapGesture { toggle(photo, group) }
-            HStack(spacing: 6) {
-                Text(photo.name).font(Typo.caption).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 0)
-                if isBest { Tag(text: "Best", tint: Palette.riskSafe, background: Palette.riskSafeSoft) }
-                if blocked { Tag(text: "Protected", symbol: "lock") }
-            }
+            Text(photo.name).font(Typo.caption).lineLimit(1).truncationMode(.middle)
             Text("\(photo.pixelWidth) × \(photo.pixelHeight) · \(ByteFormat.string(photo.allocatedSize))")
                 .font(Typo.caption2).foregroundStyle(Palette.textTertiary)
             Text(PathFormat.abbreviated((photo.path as NSString).deletingLastPathComponent, home: model.home))
@@ -127,6 +130,11 @@ struct SimilarPhotosSection: View {
             Button("Reveal in Finder") { Finder.reveal([photo.url]) }
         }
         .help(photo.path)
+    }
+
+    /// Tags sit on top of photos, so they get an opaque card behind them.
+    private func badge(_ tag: Tag) -> some View {
+        tag.background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.row)).padding(6)
     }
 
     private func toggle(_ photo: SimilarPhoto, _ group: SimilarPhotoGroup) {

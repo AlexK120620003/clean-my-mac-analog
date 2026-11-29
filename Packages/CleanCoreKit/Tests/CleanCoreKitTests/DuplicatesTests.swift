@@ -351,8 +351,8 @@ struct SimilarPhotosTests {
     }
 
     @Test func aestheticsWinsWhenEveryPhotoHasIt() {
-        func photo(_ name: String, aesthetics: Double?, sharpness: Double, side: Int = 10) -> SimilarPhoto {
-            SimilarPhoto(path: "/p/\(name)", allocatedSize: 1, modified: nil, pixelWidth: side, pixelHeight: side,
+        func photo(_ name: String, aesthetics: Double?, sharpness: Double, side: Int = 10, bytes: Int64 = 1) -> SimilarPhoto {
+            SimilarPhoto(path: "/p/\(name)", allocatedSize: bytes, modified: nil, pixelWidth: side, pixelHeight: side,
                          sharpness: sharpness, aesthetics: aesthetics, captureDate: nil, distance: 0)
         }
         #expect(SimilarPhotoGrouper.bestIndex([photo("a", aesthetics: 0.2, sharpness: 900), photo("b", aesthetics: 0.6, sharpness: 10)]) == 1)
@@ -360,6 +360,9 @@ struct SimilarPhotosTests {
         // A resized export never wins, even with a better score on the thumbnail.
         #expect(SimilarPhotoGrouper.bestIndex([photo("big", aesthetics: 0.5, sharpness: 10, side: 2400),
                                                photo("small", aesthetics: 0.9, sharpness: 99, side: 800)]) == 0)
+        // Near-equal scores: the less compressed (bigger) file wins.
+        #expect(SimilarPhotoGrouper.bestIndex([photo("q35", aesthetics: 0.55, sharpness: 1, bytes: 684_000),
+                                               photo("orig", aesthetics: 0.53, sharpness: 1, bytes: 930_000)]) == 1)
     }
 
     @Test func removalNeverTakesAWholeGroup() {
