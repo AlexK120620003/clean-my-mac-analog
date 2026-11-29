@@ -115,14 +115,14 @@ public final class MacProcessService: ProcessService, @unchecked Sendable {
         var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
         guard length > 0 else { return nil }
-        return String(cString: buffer)
+        return String(nullTerminated: buffer)
     }
 
     private static func name(of pid: pid_t, comm: String, path: String?) -> String {
         // proc_name gives up to 32 characters, pbsi_comm only 16; the path has the full name.
         if let path, !path.isEmpty { return (path as NSString).lastPathComponent }
         var buffer = [CChar](repeating: 0, count: 2 * Int(MAXCOMLEN) + 1)
-        if proc_name(pid, &buffer, UInt32(buffer.count)) > 0 { return String(cString: buffer) }
+        if proc_name(pid, &buffer, UInt32(buffer.count)) > 0 { return String(nullTerminated: buffer) }
         return comm
     }
 

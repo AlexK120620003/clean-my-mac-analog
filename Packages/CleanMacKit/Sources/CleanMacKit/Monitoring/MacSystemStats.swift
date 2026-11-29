@@ -186,12 +186,19 @@ extension Sysctl {
         guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
         var buffer = [CChar](repeating: 0, count: size)
         guard sysctlbyname(name, &buffer, &size, nil, 0) == 0 else { return nil }
-        return String(cString: buffer)
+        return String(nullTerminated: buffer)
     }
 }
 
 enum MachTask {
     /// `mach_task_self()` is a C macro over a global variable that Swift 6 treats as shared
     /// mutable state. It is written once at process start and never changes.
-    nonisolated(unsafe) static let current: mach_port_t = mach_task_self_
+    static let current: mach_port_t = mach_task_self_
+}
+
+extension String {
+    /// Decodes a NUL-terminated C buffer filled in by a syscall.
+    init(nullTerminated buffer: [CChar]) {
+        self = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
 }
