@@ -26,6 +26,8 @@ struct AppEnvironment: Sendable {
     let launchItems: LaunchItemService
     /// Browser databases, TCC.db, Wi-Fi and recent items. WP8.
     let privacy: PrivacyServices
+    /// WP7: file contents for duplicate hashing, Vision features for Similar Photos.
+    let duplicates: DuplicateServices
     /// Battery, network throughput, Bluetooth devices. WP12.
     let devices: DeviceServices
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
@@ -62,6 +64,7 @@ struct AppEnvironment: Sendable {
             ),
             launchItems: MacLaunchItemService(fileSystem: MacFileSystem(homeDirectory: home)),
             privacy: .live(),
+            duplicates: MacDuplicateServices.live(),
             devices: .live(),
             isDemo: false
         )
@@ -70,6 +73,7 @@ struct AppEnvironment: Sendable {
     /// Fake home folder with the sample data from the design brief. Nothing real is touched.
     static func demo() -> AppEnvironment {
         let fake = FakeHome.makeWithJunk()
+        let duplicateContents = FakeHome.addDuplicates(to: fake)
         let log = InMemoryOperationLog(records: SampleData.historyRecords)
         // Never executes anything: answers with "[demo] ... (not executed)".
         let privileged = SimulatedPrivilegedRunner(delay: .milliseconds(700))
@@ -99,6 +103,7 @@ struct AppEnvironment: Sendable {
             ),
             launchItems: DemoLaunchItemService(home: fake.homeDirectory.path),
             privacy: .demo(fake),
+            duplicates: DuplicateServices(contentReader: duplicateContents, imageFeatures: nil),
             devices: .live(),
             isDemo: true
         )

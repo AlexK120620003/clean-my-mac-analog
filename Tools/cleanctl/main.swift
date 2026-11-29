@@ -20,6 +20,9 @@ commands:
                             Walk a folder (default: home) like Space Map and print the biggest
                             folders with timings. --posix uses readdir instead of getattrlistbulk.
   large [--min MB]          List Large & Old Files candidates in your home folder
+  dupes [path] [--min KB]   Find identical files (default: home, 100 KB+). Read-only.
+  similar [path] [--level strict|balanced|loose]
+                            Group photos that look alike with Vision. Read-only.
   apps [--demo] [--leftovers <name>]
                             List installed apps by size (app + data). With --leftovers,
                             show the leftovers the Uninstaller finds for that app. Read-only.
@@ -163,6 +166,53 @@ case "large":
         print("\(lpad(ByteFormat.string(item.sizeBytes), 9))  \(pad(item.categoryID, 10)) \(pad(item.reason, 44)) \(PathFormat.abbreviated(item.url.path, home: homePath))")
     }
     print("\n\(CountFormat.items(result.items.count)), \(ByteFormat.about(result.totalBytes)).")
+
+case "dupes":
+    let minimum = Int64(option("--min") ?? "100") ?? 100
+    let services = demo ? DiskServices.inMemory(fileSystem) : MacDiskServices.live(home: home)
+    let homePath = fileSystem.homeDirectory.path
+    let reader: FileContentReader = demoHome.map { FakeHome.addDuplicates(to: $0) } ?? POSIXFileContentReader()
+    let root = args.first.map { ($0 as NSString).expandingTildeInPath } ?? homePath
+    let started = Date()
+    var result: DuplicateScanResult?
+    for try await event in DuplicateScanner(disk: services, reader: reader, home: homePath)
+        .scan(options: DuplicateScanOptions(root: root, minimumSize: minimum * 1000)) {
+        if case let .finished(r) = event { result = r }
+    }
+    guard let result else { exit(1) }
+    for group in result.groups.prefix(60) {
+        print("\(lpad(ByteFormat.string(group.wastedBytes), 9))  \(group.files.count)x \(group.displayName)")
+        let keeper = DuplicateSelection.keeperIndex(in: group, rule: .smart, home: homePath)
+        for (i, file) in group.files.enumerated() {
+            let tags = (i == keeper ? " [keep]" : "") + (file.inCodeProject ? " [code project]" : "")
+            print("             \(PathFormat.abbreviated(file.path, home: homePath))\(tags)")
+        }
+    }
+    let seconds = Date().timeIntervalSince(started)
+    print("\n\(result.groups.count) groups, \(ByteFormat.about(result.wastedBytes)) in extra copies, \(result.filesSeen) files seen, "
+          + "\(String(format: "%.1f", seconds)) s. \(result.unreadable.count) unreadable, \(result.inaccessible.count) folders without access.")
+
+case "similar":
+    let level = SimilarityLevel(rawValue: option("--level") ?? "balanced") ?? .balanced
+    let homePath = home.path
+    let root = args.first.map { ($0 as NSString).expandingTildeInPath } ?? homePath + "/Pictures"
+    let duplicates = DuplicateScanner(disk: MacDiskServices.live(home: home), reader: POSIXFileContentReader(), home: homePath)
+    let started = Date()
+    var result: SimilarPhotoResult?
+    for try await event in SimilarPhotoScanner(duplicates: duplicates, extractor: VisionImageFeatures())
+        .scan(options: DuplicateScanOptions(root: root, minimumSize: 50_000), level: level) {
+        if case let .finished(r) = event { result = r }
+    }
+    guard let result else { exit(1) }
+    for group in result.groups.prefix(40) {
+        print("\(lpad(ByteFormat.string(group.extraBytes), 9))  \(group.photos.count) photos")
+        for (i, photo) in group.photos.enumerated() {
+            let score = photo.aesthetics.map { String(format: "aesth %.2f", $0) } ?? photo.sharpness.map { String(format: "sharp %.0f", $0) } ?? ""
+            print("             \(String(format: "%.3f", photo.distance))  \(pad(score, 12)) \(PathFormat.abbreviated(photo.path, home: homePath))\(i == group.bestIndex ? " [best]" : "")")
+        }
+    }
+    print("\n\(result.groups.count) groups from \(result.photosAnalyzed) photos in \(String(format: "%.1f", Date().timeIntervalSince(started))) s, "
+          + "\(result.unreadable.count) unreadable.")
 
 case "apps":
     let target = option("--leftovers")?.lowercased()
