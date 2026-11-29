@@ -218,6 +218,7 @@ struct LargeFilesView: View {
             if hovered {
                 HStack(spacing: 6) {
                     Button { preview(item) } label: { Image(systemName: "eye") }
+                        .accessibilityLabel("Quick Look")
                         .buttonStyle(CAButtonStyle(.secondary, size: .small))
                         .help("Quick Look (Space)")
                     Button { Finder.reveal([item.url]) } label: { Label("Reveal in Finder", systemImage: Symbol.reveal) }

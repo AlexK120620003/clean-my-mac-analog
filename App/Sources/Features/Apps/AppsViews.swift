@@ -215,7 +215,8 @@ struct LeftoversView: View {
                 content
                 SelectionFooter(summary: Text("Selected ") + Text(CountFormat.items(model.selection.count)).fontWeight(.medium)
                                     + Text(model.selection.isEmpty ? "" : ", \(ByteFormat.string(model.selectedBytes))"),
-                                note: "Leftovers go to Trash.") {
+                                note: app.settings.dryRun ? "Dry run is on: nothing will be changed. Turn it off in Settings." : "Leftovers go to Trash.",
+                                noteSymbol: app.settings.dryRun ? "eye" : Symbol.trash) {
                     Button { model.isConfirming = true } label: { Label("Move to Trash", systemImage: Symbol.trash) }
                         .buttonStyle(CAButtonStyle(.primary, size: .large))
                         .disabled(model.selection.isEmpty)
@@ -326,6 +327,7 @@ private struct OrphanGroupCard: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         Button { Finder.reveal([item.url]) } label: { Image(systemName: Symbol.reveal) }
+                            .accessibilityLabel("Reveal in Finder")
                             .buttonStyle(.plain).foregroundStyle(Palette.textTertiary).help("Reveal in Finder")
                             .disabled(app.env.isDemo)
                         Text(ByteFormat.string(item.sizeBytes)).font(Typo.caption.monospacedDigit()).frame(width: 64, alignment: .trailing)

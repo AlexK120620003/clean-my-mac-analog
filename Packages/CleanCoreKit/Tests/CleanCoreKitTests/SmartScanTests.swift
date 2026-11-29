@@ -92,6 +92,9 @@ struct SmartScanFindingTests {
         #expect(finding.unusedCount == 1)
         #expect(finding.unusedBytes == 2_000_000_000)
         #expect(finding.card.value == "1 unused")
+        #expect(finding.unknownCount == 1)
+        let noneOld = ApplicationsFinding(apps: [apps[1], apps[2]], bytes: { _ in 0 }, now: now)
+        #expect(noneOld.card.detail == "None known to be unused. 1 app has no last-opened date.")
     }
 
     @Test func startupFindingCountsNewBrokenAndSuspicious() {

@@ -324,6 +324,8 @@ struct SpaceMapView: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { map.open(item, parent: nil) }
+            .accessibleRow { map.open(item, parent: nil) }
+            .accessibilityHint(item.kind == .file ? "" : "Opens the folder")
             if item.id >= 0 {
                 Button {
                     map.toggleBasket(item.id, exclusions: exclusions)
@@ -338,6 +340,7 @@ struct SpaceMapView: View {
                 .buttonStyle(.plain)
                 .disabled(blocked != nil)
                 .help(inBasket ? "Remove from basket" : blocked ?? "Add to basket")
+                .accessibilityLabel(inBasket ? "Remove \(item.name) from basket" : "Add \(item.name) to basket")
             }
         }
         .padding(.horizontal, 8)

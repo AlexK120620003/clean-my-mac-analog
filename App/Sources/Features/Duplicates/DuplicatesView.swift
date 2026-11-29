@@ -283,8 +283,10 @@ private struct DuplicateGroupsSection: View {
             if hovered == file.path {
                 HStack(spacing: 6) {
                     Button { preview(file.url, group.files.map(\.url)) } label: { Image(systemName: "eye") }
+                        .accessibilityLabel("Quick Look")
                         .buttonStyle(CAButtonStyle(.secondary, size: .small)).help("Quick Look")
                     Button { Finder.reveal([file.url]) } label: { Image(systemName: Symbol.reveal) }
+                        .accessibilityLabel("Reveal in Finder")
                         .buttonStyle(CAButtonStyle(.secondary, size: .small)).help("Reveal in Finder")
                 }
                 .fixedSize()

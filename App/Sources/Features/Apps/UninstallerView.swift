@@ -119,6 +119,7 @@ struct UninstallerView: View {
                             AppRow(app: a, report: model.reports[a.id], isSelected: a.id == model.selectedAppID,
                                    isRunning: model.isRunning(a), showRealIcon: !self.app.env.isDemo)
                                 .onTapGesture { model.select(a) }
+                                .accessibleRow(isSelected: a.id == model.selectedAppID) { model.select(a) }
                                 .contextMenu {
                                     Button("Reveal in Finder") { Finder.reveal([a.url]) }
                                 }

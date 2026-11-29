@@ -351,3 +351,30 @@ public struct FilterMenu<Value: Hashable>: View {
         .fixedSize()
     }
 }
+
+// MARK: - Accessible rows
+
+public extension View {
+    /// A tappable row that VoiceOver reads as one button and the keyboard can reach
+    /// (Tab to focus, Space or Return to act).
+    func accessibleRow(isSelected: Bool = false, action: @escaping () -> Void) -> some View {
+        modifier(AccessibleRow(isSelected: isSelected, action: action))
+    }
+}
+
+private struct AccessibleRow: ViewModifier {
+    let isSelected: Bool
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .focusable()
+            .onKeyPress(keys: [.space, .return]) { _ in
+                action()
+                return .handled
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(.default, action)
+    }
+}

@@ -117,20 +117,23 @@ struct StartupItemsView: View {
             StartupIcon(item: item, size: 30)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(item.name).lineLimit(1)
+                    Text(item.name).lineLimit(1).truncationMode(.middle).help(item.name)
                     if model.newIDs.contains(item.id) { Tag(text: "New", tint: Palette.accentText, background: Palette.accentSoft) }
                     if item.isBroken { Tag(text: "Broken", symbol: Symbol.riskCaution, tint: Palette.riskCaution, background: Palette.riskCautionSoft) }
                     if item.problem != nil { Tag(text: "Unreadable", symbol: Symbol.riskReview, tint: Palette.riskReview, background: Palette.riskReviewSoft) }
                 }
                 HStack(spacing: 8) {
-                    Text(item.developer ?? "Unknown developer").lineLimit(1)
-                    CodeSignatureLabel(signature: item.signature.signature)
+                    Text(item.developer ?? "Unknown developer").lineLimit(1).truncationMode(.tail)
+                    CodeSignatureLabel(signature: item.signature.signature).fixedSize()
                 }
+                .help("\(item.developer ?? "Unknown developer") · \(item.signature.signature.displayName)")
                 .font(Typo.caption)
                 .foregroundStyle(Palette.textTertiary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(item.runsAtText).font(Typo.caption).foregroundStyle(Palette.textSecondary).frame(width: 90, alignment: .leading)
+            Text(item.runsAtText).font(Typo.caption).foregroundStyle(Palette.textSecondary)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true).frame(width: 110, alignment: .leading)
+                .help(item.runsAtText)
             trailing(item).frame(width: 160, alignment: .trailing)
         }
         .font(Typo.body)
@@ -174,6 +177,7 @@ private struct StartupDrawer: View {
                 }
                 Spacer()
                 Button { model.selectedID = nil } label: { Image(systemName: "xmark").foregroundStyle(Palette.textTertiary) }.buttonStyle(.plain)
+                    .accessibilityLabel("Close")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s) {
@@ -261,7 +265,7 @@ private struct StartupIcon: View {
     let size: CGFloat
 
     var body: some View {
-        if let app = item.appURL, FileManager.default.fileExists(atPath: app.path) {
+        if let app = item.appURL, Self.hasIcon(app) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
                 .resizable()
                 .frame(width: size, height: size)
@@ -272,6 +276,19 @@ private struct StartupIcon: View {
                 .frame(width: size, height: size)
                 .background(Palette.fillTrack, in: RoundedRectangle(cornerRadius: size * 0.23))
         }
+    }
+
+    /// Helper apps often ship without an icon, and Finder then draws a blank square.
+    @MainActor private static var iconCache: [String: Bool] = [:]
+
+    @MainActor static func hasIcon(_ app: URL) -> Bool {
+        if let cached = iconCache[app.path] { return cached }
+        let info = Bundle(url: app)?.infoDictionary ?? [:]
+        let declared = ["CFBundleIconFile", "CFBundleIconName", "CFBundleIcons"].contains { key in
+            (info[key] as? String).map { !$0.isEmpty } ?? (info[key] != nil)
+        }
+        iconCache[app.path] = declared
+        return declared
     }
 
     private var symbol: String {

@@ -49,6 +49,7 @@ struct SettingsView: View {
                                 Text(path).font(Typo.mono)
                                 Spacer()
                                 Button { settings.exclusions.removeAll { $0 == path } } label: { Image(systemName: "minus.circle") }
+                                    .accessibilityLabel("Remove exclusion")
                                     .buttonStyle(.plain).foregroundStyle(Palette.textTertiary)
                             }
                             .padding(.vertical, 6)
