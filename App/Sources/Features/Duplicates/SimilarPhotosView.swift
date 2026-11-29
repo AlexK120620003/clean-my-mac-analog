@@ -82,15 +82,22 @@ struct SimilarPhotosSection: View {
                 Button("Select all but best") { model.selectAllButBest(group) }
                     .buttonStyle(CAButtonStyle(.secondary, size: .small))
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(Array(group.photos.enumerated()), id: \.element.path) { index, photo in
-                        tile(photo, group: group, isBest: index == group.bestIndex)
-                    }
+            // Wraps instead of scrolling sideways, so every photo is visible; best first,
+            // then the others from most to least alike.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 168, maximum: 168), spacing: 10, alignment: .top)],
+                      alignment: .leading, spacing: 12) {
+                ForEach(Self.displayOrder(group), id: \.self) { index in
+                    tile(group.photos[index], group: group, isBest: index == group.bestIndex)
                 }
             }
         }
         .card()
+    }
+
+    static func displayOrder(_ group: SimilarPhotoGroup) -> [Int] {
+        let others = group.photos.indices.filter { $0 != group.bestIndex }
+            .sorted { group.photos[$0].distance != group.photos[$1].distance ? group.photos[$0].distance < group.photos[$1].distance : $0 < $1 }
+        return [group.bestIndex] + others
     }
 
     private func tile(_ photo: SimilarPhoto, group: SimilarPhotoGroup, isBest: Bool) -> some View {

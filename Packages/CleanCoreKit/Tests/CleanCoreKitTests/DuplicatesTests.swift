@@ -335,6 +335,20 @@ struct SimilarPhotosTests {
         #expect(group.extraBytes == 6_000_000)
     }
 
+    @Test func screenshotsOnlyGroupWhenNearlyIdentical() {
+        let inputs = [
+            input("Screenshot 2026-11-01 at 10.00.png", vector(0), day: 1),
+            input("Screenshot 2026-11-01 at 10.05.png", vector(0, nudge: 0.3), day: 1),   // different code, d ≈ 0.29
+            input("Screenshot 2026-11-01 at 10.06.png", vector(0, nudge: 0.05), day: 1),  // re-save, d ≈ 0.05
+            input("IMG_0001.jpg", vector(0, nudge: 0.02), day: 1),                       // camera photo
+        ]
+        let groups = SimilarPhotoGrouper.group(inputs, threshold: SimilarityLevel.loose.threshold)
+        #expect(groups.count == 1)
+        #expect(Set(groups[0].photos.map(\.name)) == ["Screenshot 2026-11-01 at 10.00.png", "Screenshot 2026-11-01 at 10.06.png"])
+        #expect(SimilarPhotoGrouper.isScreenshot(path: "/x/diagram.png", features: ImageFeatures(vector: [], pixelWidth: 1, pixelHeight: 1)))
+        #expect(!SimilarPhotoGrouper.isScreenshot(path: "/x/IMG_1.HEIC", features: ImageFeatures(vector: [], pixelWidth: 1, pixelHeight: 1)))
+    }
+
     @Test func aChainOfSmallStepsDoesNotMergeEverything() {
         // Each photo is close to the previous one, but the ends are far apart.
         let inputs = (0..<6).map { i in input("p\(i).jpg", vector(0, nudge: Float(i) * 0.25), day: Double(i)) }
