@@ -28,9 +28,9 @@ public struct MacLaunchItemService: LaunchItemService {
                 return BTMDumpResult(status: .failed("sfltool is not available on this macOS version"), records: [])
             }
             let result = admin
-                ? CommandRunner.runAsAdmin("\(Self.sfltool) dumpbtm", prompt: "CleanAnalog wants to read the list of login and background items.", timeout: 180)
-                : CommandRunner.run(Self.sfltool, ["dumpbtm"], timeout: 30)
-            if admin, CommandRunner.isUserCancel(result) {
+                ? ToolRunner.runAsAdmin("\(Self.sfltool) dumpbtm", prompt: "CleanAnalog wants to read the list of login and background items.", timeout: 180)
+                : ToolRunner.run(Self.sfltool, ["dumpbtm"], timeout: 30)
+            if admin, ToolRunner.isUserCancel(result) {
                 return BTMDumpResult(status: .cancelled, records: [])
             }
             if result.timedOut {
@@ -54,8 +54,8 @@ public struct MacLaunchItemService: LaunchItemService {
         let fileSystem = self.fileSystem
         let signatures = self.signatures
         return await Task.detached(priority: .userInitiated) { () -> [StartupItem] in
-            let user = CommandRunner.run(Self.launchctl, ["print-disabled", domain], timeout: 10)
-            let system = CommandRunner.run(Self.launchctl, ["print-disabled", "system"], timeout: 10)
+            let user = ToolRunner.run(Self.launchctl, ["print-disabled", domain], timeout: 10)
+            let system = ToolRunner.run(Self.launchctl, ["print-disabled", "system"], timeout: 10)
             let scanner = StartupScanner(
                 fileSystem: fileSystem,
                 readFile: { try Data(contentsOf: $0) },
@@ -95,7 +95,7 @@ public struct MacLaunchItemService: LaunchItemService {
         }
         guard Self.isValidLabel(item.label) else { throw StartupItemError.invalidItem("Unexpected label") }
         let target = "\(userDomain)/\(item.label)"
-        await Task.detached { _ = CommandRunner.run(Self.launchctl, ["bootout", target], timeout: 15) }.value
+        await Task.detached { _ = ToolRunner.run(Self.launchctl, ["bootout", target], timeout: 15) }.value
     }
 
     /// Agents live in the user's GUI domain: no admin needed, even for /Library/LaunchAgents
@@ -103,15 +103,15 @@ public struct MacLaunchItemService: LaunchItemService {
     static func toggleAgent(_ enabled: Bool, label: String, plist: URL, domain: String) throws {
         let target = "\(domain)/\(label)"
         if enabled {
-            let enable = CommandRunner.run(launchctl, ["enable", target], timeout: 15)
+            let enable = ToolRunner.run(launchctl, ["enable", target], timeout: 15)
             guard enable.succeeded else { throw StartupItemError.commandFailed("launchctl enable failed: \(enable.message)") }
             // Load it now so RunAtLoad/KeepAlive agents start. Fails harmlessly when already loaded;
             // in any case launchd loads it at the next login.
-            _ = CommandRunner.run(launchctl, ["bootstrap", domain, plist.path], timeout: 15)
+            _ = ToolRunner.run(launchctl, ["bootstrap", domain, plist.path], timeout: 15)
         } else {
             // Stop it now (fails harmlessly when not loaded), then keep it from loading again.
-            _ = CommandRunner.run(launchctl, ["bootout", target], timeout: 15)
-            let disable = CommandRunner.run(launchctl, ["disable", target], timeout: 15)
+            _ = ToolRunner.run(launchctl, ["bootout", target], timeout: 15)
+            let disable = ToolRunner.run(launchctl, ["disable", target], timeout: 15)
             guard disable.succeeded else { throw StartupItemError.commandFailed("launchctl disable failed: \(disable.message)") }
         }
     }
@@ -123,8 +123,8 @@ public struct MacLaunchItemService: LaunchItemService {
             ? "\(launchctl) enable \(target) && { \(launchctl) bootstrap system '\(plist.path)' 2>/dev/null; true; }"
             : "\(launchctl) bootout \(target) 2>/dev/null; \(launchctl) disable \(target)"
         let verb = enabled ? "turn on" : "turn off"
-        let result = CommandRunner.runAsAdmin(command, prompt: "CleanAnalog wants to \(verb) the background service \(label).")
-        if CommandRunner.isUserCancel(result) { throw StartupItemError.cancelled }
+        let result = ToolRunner.runAsAdmin(command, prompt: "CleanAnalog wants to \(verb) the background service \(label).")
+        if ToolRunner.isUserCancel(result) { throw StartupItemError.cancelled }
         guard result.succeeded else { throw StartupItemError.commandFailed(result.message) }
     }
 

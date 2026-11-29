@@ -70,6 +70,7 @@ final class AppModel {
 
     /// Feature models that outlive their views (scan results survive navigation).
     let junk: JunkModel
+    let uninstaller: UninstallerModel
     let stats: StatsModel
     let startup: StartupModel
 
@@ -78,6 +79,7 @@ final class AppModel {
         let env = settings.demoData ? AppEnvironment.demo() : AppEnvironment.live()
         self.env = env
         self.junk = JunkModel(env: env)
+        self.uninstaller = UninstallerModel(env: env)
         self.stats = StatsModel(service: env.systemStats, processes: env.processes)
         self.startup = StartupModel(env: env)
         self.showOnboarding = !settings.onboardingDone
@@ -101,6 +103,7 @@ final class AppModel {
     func reloadEnvironment() {
         env = settings.demoData ? .demo() : .live()
         junk.reset(env: env)
+        uninstaller.reset(env: env)
         startup.reset(env: env)
         refreshSystemState()
     }
