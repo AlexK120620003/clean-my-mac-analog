@@ -71,7 +71,7 @@ final class AppModel {
     /// Feature models that outlive their views (scan results survive navigation).
     let junk: JunkModel
     let uninstaller: UninstallerModel
-    let stats = MockStatsModel()
+    let stats: StatsModel
 
     init() {
         let settings = self.settings
@@ -79,6 +79,7 @@ final class AppModel {
         self.env = env
         self.junk = JunkModel(env: env)
         self.uninstaller = UninstallerModel(env: env)
+        self.stats = StatsModel(service: env.systemStats, processes: env.processes)
         self.showOnboarding = !settings.onboardingDone
         // Debug/screenshot helper: `open CleanAnalog.app --args -startScreen junk -autoScan YES`.
         if let start = UserDefaults.standard.string(forKey: "startScreen"), let item = SidebarItem(rawValue: start) {
