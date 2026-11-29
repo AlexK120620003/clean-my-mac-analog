@@ -19,14 +19,16 @@ final class StatsModel {
     /// Per-core load in percent, in `topology.displayOrder` (fastest cluster first).
     private(set) var cores: [Double]
 
-    // Network and battery belong to WP12. Until then they stay simulated so the cards keep
-    // their layout; the UI marks them as sample data.
-    private(set) var down: [Double] = []   // MB/s
-    private(set) var up: [Double] = []
-    let batteryPercent = 82
-    let batteryHealth = 87
-    let batteryCycles = 412
-    @ObservationIgnored private var generator = SeededRandom(seed: 42)
+    // Battery, network and Bluetooth (WP12).
+    private(set) var battery: BatteryStatus?
+    /// False until the first battery reading, so the UI can tell "loading" from "no battery".
+    private(set) var batteryChecked = false
+    private(set) var batteryHistory = MetricHistory(capacity: 14)   // charge %, one point per minute
+    private(set) var network: NetworkSnapshot?
+    private(set) var downHistory = MetricHistory(capacity: historyLength)  // bytes/s
+    private(set) var upHistory = MetricHistory(capacity: historyLength)
+    private(set) var bluetoothDevices: [BluetoothDevice] = []
+    private(set) var bluetoothLoading = false
 
     // Processes
     private(set) var processes: [ProcessEntry] = []
@@ -36,32 +38,27 @@ final class StatsModel {
 
     private let service: SystemStatsService
     private let processService: ProcessService
+    private let devices: DeviceServices
     @ObservationIgnored private var samplingTask: Task<Void, Never>?
+    @ObservationIgnored private var networkTask: Task<Void, Never>?
+    @ObservationIgnored private var batteryTask: Task<Void, Never>?
+    @ObservationIgnored private var lastBatteryHistoryPoint: Date?
     @ObservationIgnored private var processTask: Task<Void, Never>?
     @ObservationIgnored private var processViewers = 0
     @ObservationIgnored private var icons: [String: NSImage] = [:]
 
-    init(service: SystemStatsService, processes: ProcessService) {
+    init(service: SystemStatsService, processes: ProcessService, devices: DeviceServices) {
         self.service = service
         self.processService = processes
+        self.devices = devices
         topology = service.cpuTopology()
         cores = Array(repeating: 0, count: topology.coreCount)
-        var seededDown: [Double] = []
-        var seededUp: [Double] = []
-        for i in 0..<40 {
-            let wave: Double = 2.2 + sin(Double(i) / 4)
-            let noiseDown: Double = (generator.next() - 0.5) * 1.6
-            let noiseUp: Double = (generator.next() - 0.5) * 0.15
-            seededDown.append(max(0.2, wave + noiseDown))
-            seededUp.append(max(0.02, 0.2 + noiseUp))
-        }
-        down = seededDown
-        up = seededUp
     }
 
     // MARK: Sampling
 
-    /// Starts the 1 s system sampler. Safe to call from every view's onAppear.
+    /// Starts the 1 s system and network samplers and the battery poll. Safe to call from
+    /// every view's onAppear.
     func start() {
         guard samplingTask == nil else { return }
         let stream = service.snapshots(interval: .seconds(1))
@@ -71,11 +68,32 @@ final class StatsModel {
                 self.apply(snapshot)
             }
         }
+        let networkStream = devices.network.snapshots(interval: .seconds(1))
+        networkTask = Task { [weak self] in
+            for await snapshot in networkStream {
+                guard let self else { return }
+                self.apply(snapshot)
+            }
+        }
+        let power = devices.power
+        batteryTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let reading = await Task.detached(priority: .utility) { power.battery() }.value
+                guard let self, !Task.isCancelled else { return }
+                self.apply(reading)
+                // Charge, time left and temperature change slowly.
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
     }
 
     func stop() {
         samplingTask?.cancel()
         samplingTask = nil
+        networkTask?.cancel()
+        networkTask = nil
+        batteryTask?.cancel()
+        batteryTask = nil
     }
 
     private func apply(_ s: SystemSnapshot) {
@@ -84,20 +102,36 @@ final class StatsModel {
         cpuSystemHistory.append(s.cpuSystem * 100)
         memoryHistory.append(s.memory.usedFraction * 100)
         cores = topology.displayOrder.map { $0 < s.perCore.count ? s.perCore[$0] * 100 : 0 }
-        tickSimulatedNetwork()
     }
 
-    private func tickSimulatedNetwork() {
-        func push(_ a: inout [Double], _ v: Double) {
-            if !a.isEmpty { a.removeFirst() }
-            a.append(v)
+    private func apply(_ n: NetworkSnapshot) {
+        network = n
+        downHistory.append(n.rates.down)
+        upHistory.append(n.rates.up)
+    }
+
+    private func apply(_ reading: BatteryStatus?) {
+        battery = reading
+        batteryChecked = true
+        guard let reading else { return }
+        let now = Date()
+        if lastBatteryHistoryPoint.map({ now.timeIntervalSince($0) >= 60 }) ?? true {
+            lastBatteryHistoryPoint = now
+            batteryHistory.append(Double(reading.chargePercent))
         }
-        let lastDown: Double = down.last ?? 2
-        let lastUp: Double = up.last ?? 0.2
-        let stepDown: Double = (generator.next() - 0.5) * 1.2
-        let stepUp: Double = (generator.next() - 0.5) * 0.12
-        push(&down, max(0.2, lastDown + stepDown))
-        push(&up, max(0.02, lastUp + stepUp))
+    }
+
+    /// Re-reads paired Bluetooth devices. Called when Monitor opens and from its devices popover.
+    func refreshBluetooth() {
+        guard !bluetoothLoading else { return }
+        bluetoothLoading = true
+        let service = devices.bluetooth
+        Task { [weak self] in
+            let list = await service.devices()
+            guard let self else { return }
+            self.bluetoothDevices = list
+            self.bluetoothLoading = false
+        }
     }
 
     // MARK: Readings used by Overview and the menu bar
@@ -124,8 +158,16 @@ final class StatsModel {
         "\(topology.coreCount) cores" + (loadAverage.map { String(format: ", load %.1f", $0) } ?? "")
     }
 
-    var downNow: Double { down.last ?? 0 }
-    var upNow: Double { up.last ?? 0 }
+    // Battery and network for Overview and the menu bar. The Int forms read 0 until the
+    // first reading (and on Macs without a battery); check `battery` for nil where it matters.
+    var batteryPercent: Int { battery?.chargePercent ?? 0 }
+    var batteryHealth: Int { battery?.healthPercent ?? 0 }
+    var batteryCycles: Int { battery?.cycleCount ?? 0 }
+    /// Download and upload speed in MB/s (callers multiply by 1e6 for `ByteFormat.rate`).
+    var downNow: Double { (network?.rates.down ?? 0) / 1e6 }
+    var upNow: Double { (network?.rates.up ?? 0) / 1e6 }
+    var down: [Double] { downHistory.values }
+    var up: [Double] { upHistory.values }
 
     // MARK: Processes
 
@@ -176,15 +218,5 @@ final class StatsModel {
         let image = NSWorkspace.shared.icon(forFile: path)
         icons[path] = image
         return image
-    }
-}
-
-/// Deterministic generator for the simulated network readings (stable screenshots).
-struct SeededRandom {
-    private var state: UInt64
-    init(seed: UInt64) { state = seed }
-    mutating func next() -> Double {
-        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-        return Double(state >> 11) / Double(1 << 53)
     }
 }
