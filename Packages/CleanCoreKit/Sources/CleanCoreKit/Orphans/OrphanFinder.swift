@@ -160,7 +160,8 @@ public struct OrphanFinder: Sendable {
             guard groupWords[key, default: []].isDisjoint(with: installedNameWords) else { return nil }
             return makeGroup(key: key, candidates: candidates, sameVendorApp: installedVendors[key])
         }
-        .sorted { ($0.confidence, $0.totalBytes, $1.name) > ($1.confidence, $1.totalBytes, $0.name) }
+        // Empty groups (nothing to free) go last, whatever their confidence.
+        .sorted { ($0.totalBytes > 0 ? 1 : 0, $0.confidence, $0.totalBytes, $1.name) > ($1.totalBytes > 0 ? 1 : 0, $1.confidence, $1.totalBytes, $0.name) }
     }
 
     /// Bundle ID candidate or plain name, or nil when the entry is not a leftover of a removed app.
@@ -229,7 +230,7 @@ public struct OrphanFinder: Sendable {
         } else if let loc = bundleOnly.first(where: idLocations.contains) {
             evidence = "Has \(loc.title) data, which only an app creates"
         } else if idLocations.count >= 2 {
-            evidence = "Same bundle ID in \(idLocations.count) places"
+            evidence = ids.count == 1 ? "Same bundle ID in \(idLocations.count) places" : "Bundle IDs of this developer in \(idLocations.count) places"
         }
         let newest = measured.compactMap(\.modified).max()
         let recentlyUsed = newest.map { $0 > now.addingTimeInterval(-recentDays * 86_400) } ?? false
@@ -380,6 +381,10 @@ public struct OrphanFinder: Sendable {
             return genericComponents.contains(word) || word.count < 3 ? nil : word
         })
         let word = appWords.count == 1 ? appWords.first! : vendor
+        // A short or generic word ("aiv", "storage") would read like a made-up app name: show the ID.
+        if word.count < 4 || LeftoverMatcher.genericNames.contains(word.lowercased()) {
+            return ids.count == 1 ? ids[0] : key
+        }
         return word.prefix(1).uppercased() + word.dropFirst()
     }
 }

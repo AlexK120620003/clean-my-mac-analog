@@ -140,6 +140,8 @@ public struct ApplicationsFinding: Sendable, Equatable, Codable {
     /// App plus its data, for the unused apps.
     public let unusedBytes: Int64
     public let totalBytes: Int64
+    /// Removable apps with no last-used date at all (nil in snapshots saved before it existed).
+    public let unknownCount: Int?
 
     /// - Parameter bytes: app plus data size, 0 while unknown.
     public init(apps: [InstalledApp], bytes: (InstalledApp) -> Int64, now: Date = Date()) {
@@ -149,11 +151,16 @@ public struct ApplicationsFinding: Sendable, Equatable, Codable {
         unusedCount = unused.count
         unusedBytes = unused.reduce(0) { $0 + bytes($1) }
         totalBytes = apps.reduce(0) { $0 + bytes($1) }
+        unknownCount = apps.filter { !$0.isProtected && $0.lastUsed == nil }.count
     }
 
     public var card: SmartScanCardText {
+        let unknown = unknownCount ?? 0
         if unusedCount == 0 {
-            return SmartScanCardText(value: "\(appCount) apps", detail: "Every app was opened in the last 6 months.")
+            let detail = unknown > 0
+                ? "None known to be unused. \(unknown) \(unknown == 1 ? "app has" : "apps have") no last-opened date."
+                : "Every app was opened in the last 6 months."
+            return SmartScanCardText(value: "\(appCount) apps", detail: detail)
         }
         let size = unusedBytes > 0 ? ", \(ByteFormat.about(unusedBytes)) with their data" : ""
         return SmartScanCardText(value: "\(unusedCount) unused",

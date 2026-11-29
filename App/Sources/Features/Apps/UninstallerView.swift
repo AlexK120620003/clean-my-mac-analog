@@ -119,6 +119,7 @@ struct UninstallerView: View {
                             AppRow(app: a, report: model.reports[a.id], isSelected: a.id == model.selectedAppID,
                                    isRunning: model.isRunning(a), showRealIcon: !self.app.env.isDemo)
                                 .onTapGesture { model.select(a) }
+                                .accessibleRow(isSelected: a.id == model.selectedAppID) { model.select(a) }
                                 .contextMenu {
                                     Button("Reveal in Finder") { Finder.reveal([a.url]) }
                                 }
@@ -458,7 +459,7 @@ private struct UninstallConfirmDialog: View {
                 .padding(.vertical, 4)
                 .background(Palette.fillTrack, in: RoundedRectangle(cornerRadius: Radius.callout))
             }
-            if isRunning {
+            if isRunning, !dryRun {
                 notice("\(name) is running. It will be asked to quit first; if it does not, nothing is removed.", symbol: "power")
             }
             if !adminItems.isEmpty, action != .homebrew {

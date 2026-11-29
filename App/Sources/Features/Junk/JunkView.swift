@@ -266,6 +266,7 @@ private struct CategoryRow: View {
         .background(isActive ? Palette.accentSoft : hovering ? Palette.fillTrack : .clear, in: RoundedRectangle(cornerRadius: Radius.button))
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)
+        .accessibleRow(isSelected: isActive, action: onSelect)
         .onHover { hovering = $0 }
     }
 }
@@ -330,6 +331,7 @@ private struct ItemRow: View {
         .bottomHairline()
         .contentShape(Rectangle())
         .onTapGesture(perform: onToggle)
+        .accessibleRow(isSelected: isSelected, action: onToggle)
         .contextMenu {
             Button("Reveal in Finder", action: onReveal)
             Button(isSelected ? "Deselect" : "Select", action: onToggle)

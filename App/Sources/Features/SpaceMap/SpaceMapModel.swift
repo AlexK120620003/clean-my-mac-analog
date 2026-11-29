@@ -124,6 +124,7 @@ final class SpaceMapModel {
             guard let self, self.root == wanted, self.phase == .loading else { return }
             if let cached {
                 self.apply(cached)
+                self.isFromCache = true
             } else {
                 self.startScan()
             }
@@ -131,6 +132,7 @@ final class SpaceMapModel {
     }
 
     func startScan() {
+        isFromCache = false
         scanTask?.cancel()
         let token = UUID()
         scanToken = token
@@ -447,4 +449,7 @@ final class SpaceMapModel {
     }
 
     var inaccessibleCount: Int { tree?.inaccessible.count ?? 0 }
+
+    /// The tree on screen was read from the cache, not scanned in this session.
+    private(set) var isFromCache = false
 }

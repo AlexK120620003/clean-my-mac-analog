@@ -182,7 +182,15 @@ public enum CodeLocation {
         return url
     }
 
-    /// The outermost `.app` bundle containing `url`, if any. Used for the icon and the app name.
+    /// The innermost `.app` bundle containing `url`: the program's own bundle, so an updater
+    /// nested inside its app ("X.app/Contents/Frameworks/X Updater.app") gets its own name.
+    public static func innermostApp(of url: URL) -> URL? {
+        let parts = url.standardizedFileURL.pathComponents
+        guard let index = parts.lastIndex(where: { $0.hasSuffix(".app") }) else { return nil }
+        return URL(fileURLWithPath: join(parts[...index]), isDirectory: true)
+    }
+
+    /// The outermost `.app` bundle containing `url`, if any. Used for the icon.
     public static func enclosingApp(of url: URL) -> URL? {
         let parts = url.standardizedFileURL.pathComponents
         guard let index = parts.firstIndex(where: { $0.hasSuffix(".app") }) else { return nil }

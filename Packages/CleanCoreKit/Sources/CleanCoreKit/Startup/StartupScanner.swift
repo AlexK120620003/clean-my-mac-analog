@@ -100,7 +100,7 @@ public struct StartupScanner: Sendable {
         let app = executable.flatMap(CodeLocation.enclosingApp)
 
         return StartupItem(
-            name: app.map(StartupScanner.appName) ?? label,
+            name: executable.flatMap(CodeLocation.innermostApp).map(StartupScanner.appName) ?? label,
             label: label,
             kind: kind,
             plistURL: plistURL,
@@ -171,16 +171,23 @@ public struct StartupScanner: Sendable {
         var plist: LaunchdPlist?
         if let plistURL { plist = try? LaunchdPlist.parse(readFile(plistURL)) }
         let app = plistURL.flatMap(CodeLocation.enclosingApp)
-        var path = record.executablePath ?? plist?.executablePath
-        if path == nil, let bundleProgram = plist?.bundleProgram, let app {
-            path = app.appendingPathComponent(bundleProgram).path
+        var plistPath = plist?.executablePath
+        if plistPath == nil, let bundleProgram = plist?.bundleProgram, let app {
+            plistPath = app.appendingPathComponent(bundleProgram).path
         }
-        let (executable, state) = resolve(path)
+        // The BTM record can keep a versioned path from an older install while the plist points
+        // through a stable link ("GoogleUpdater/Current/..."): the item is broken only when
+        // neither exists.
+        var (executable, state) = resolve(record.executablePath ?? plistPath)
+        if state != .present, let plistPath, plistPath != record.executablePath {
+            let alternative = resolve(plistPath)
+            if alternative.1 == .present || executable == nil { (executable, state) = alternative }
+        }
         let target = executable ?? app
         let signature: SignatureInfo = (state == .present || executable == nil) ? target.map { signatures.check(CodeLocation.signingTarget(for: $0)) } ?? .unknown : .unknown
         let label = plist?.label ?? record.identifier ?? record.name ?? "Unknown"
         return StartupItem(
-            name: app.map(StartupScanner.appName) ?? record.name ?? label,
+            name: (executable.flatMap(CodeLocation.innermostApp) ?? app).map(StartupScanner.appName) ?? record.name ?? label,
             label: label,
             kind: .appService,
             plistURL: plistURL,

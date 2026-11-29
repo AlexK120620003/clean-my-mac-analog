@@ -13,6 +13,10 @@ public final class MacProcessService: ProcessService, @unchecked Sendable {
     private let lock = NSLock()
     private var tracker = ProcessCPUTracker()
     private var userNames: [uid_t: String] = [:]
+    /// Path and display name per pid; reused while the short command name stays the same.
+    private var identities: [pid_t: (comm: String, path: String?, name: String)] = [:]
+    /// `ps` output reused for a few seconds: its %CPU is a decaying average anyway.
+    private var psCache: (time: TimeInterval, stats: [pid_t: (cpu: Double, rss: Int64)])?
     private let timebase: (numer: UInt64, denom: UInt64)
     private let currentUID = getuid()
     private let policy = ProcessTerminationPolicy(currentPID: getpid())
@@ -32,16 +36,25 @@ public final class MacProcessService: ProcessService, @unchecked Sendable {
         var times: [ProcessCPUTracker.Key: UInt64] = [:]
         var keys: [Int32: ProcessCPUTracker.Key] = [:]
         var needsFallback: [Int32] = []
+        var seen: [pid_t: (comm: String, path: String?, name: String)] = [:]
 
         for pid in Self.allPIDs() where pid > 0 {
             var info = proc_bsdshortinfo()
             let size = Int32(MemoryLayout<proc_bsdshortinfo>.size)
             guard proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &info, size) == size else { continue }
             let uid = info.pbsi_uid
-            let path = Self.path(of: pid)
             let app = apps[pid]
             let comm = withUnsafeBytes(of: info.pbsi_comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-            let name = app?.name ?? Self.name(of: pid, comm: comm, path: path)
+            let identity: (comm: String, path: String?, name: String)
+            if let cached = identities[pid], cached.comm == comm {
+                identity = cached
+            } else {
+                let path = Self.path(of: pid)
+                identity = (comm, path, Self.name(of: pid, comm: comm, path: path))
+            }
+            seen[pid] = identity
+            let path = identity.path
+            let name = app?.name ?? identity.name
 
             var memory: Int64?
             if let usage = Self.rusage(pid) {
@@ -59,8 +72,18 @@ public final class MacProcessService: ProcessService, @unchecked Sendable {
             ))
         }
 
-        let shares = tracker.update(times, now: ProcessInfo.processInfo.systemUptime)
-        let fallback = needsFallback.isEmpty ? [:] : Self.psStats()
+        identities = seen
+        let now = ProcessInfo.processInfo.systemUptime
+        let shares = tracker.update(times, now: now)
+        var fallback: [pid_t: (cpu: Double, rss: Int64)] = [:]
+        if !needsFallback.isEmpty {
+            if let cache = psCache, now - cache.time < 5 {
+                fallback = cache.stats
+            } else {
+                fallback = Self.psStats()
+                psCache = (now, fallback)
+            }
+        }
         for i in rows.indices {
             let pid = rows[i].pid
             if let key = keys[pid] {

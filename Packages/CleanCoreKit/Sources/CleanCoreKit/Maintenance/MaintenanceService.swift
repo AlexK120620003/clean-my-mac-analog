@@ -207,7 +207,8 @@ public struct DefaultMaintenanceService: MaintenanceService {
         } catch {
             return finish(id, commands: [], output: "", outcome: .failed(error.localizedDescription))
         }
-        return await execute(id, commands: commands, prompt: Self.prompt(for: id), dryRun: dryRun && task.removesData)
+        // Dry run means nothing runs at all, including tasks that delete nothing (DNS, Spotlight, RAM).
+        return await execute(id, commands: commands, prompt: Self.prompt(for: id), dryRun: dryRun)
     }
 
     public func deleteSnapshot(_ snapshot: LocalSnapshot, dryRun: Bool) async -> MaintenanceRun {

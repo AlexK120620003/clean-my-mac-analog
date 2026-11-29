@@ -273,6 +273,8 @@ struct LargeFilesTests {
     @Test func classifiesKinds() {
         #expect(LargeFileKind.classify("Screen Recording.MOV") == .video)
         #expect(LargeFileKind.classify("Xcode_26.1.xip") == .archive)
+        #expect(LargeFileKind.classify("Screenshot 2026-11-29.PNG") == .image)
+        #expect(LargeFileKind.classify("IMG_0001.heic") == .image)
         #expect(LargeFileKind.classify("ubuntu.iso") == .diskImage)
         #expect(LargeFileKind.classify("Windows 11.pvm") == .diskImage)
         #expect(LargeFileKind.classify("report.pbix") == .document)

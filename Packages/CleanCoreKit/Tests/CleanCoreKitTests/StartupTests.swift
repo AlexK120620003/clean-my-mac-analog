@@ -506,6 +506,13 @@ struct StartupScannerTests {
         #expect(vmnetd.schedule == .always)
     }
 
+    @Test func nestedUpdaterGetsItsOwnName() {
+        let url = URL(fileURLWithPath: "/Library/Application Support/Logi/agent.app/Contents/Frameworks/updater.app/Contents/MacOS/updater")
+        #expect(CodeLocation.innermostApp(of: url)?.lastPathComponent == "updater.app")
+        #expect(CodeLocation.enclosingApp(of: url)?.lastPathComponent == "agent.app")
+        #expect(CodeLocation.innermostApp(of: URL(fileURLWithPath: "/usr/local/bin/tool")) == nil)
+    }
+
     @Test func btmLoginItemAndAppService() throws {
         let items = StartupFixture.fullScan()
         let login = try StartupFixture.item("com.docker.docker", in: items)

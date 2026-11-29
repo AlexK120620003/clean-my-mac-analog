@@ -1,3 +1,4 @@
+import AppKit
 import CleanCoreKit
 import CleanMacKit
 import CleanUI
@@ -20,7 +21,7 @@ struct LaunchAtLoginRow: View {
     private func loginDetail(_ status: BackgroundServiceStatus) -> String {
         switch status {
         case .needsApproval: "Allow CleanAnalog in System Settings > General > Login Items"
-        case .unavailable: "Available in the app bundle built by scripts/build-app.sh"
+        case .unavailable: "Not available in this copy of CleanAnalog"
         case .on, .off: "Starts in the menu bar, without opening a window"
         }
     }
@@ -84,6 +85,12 @@ struct NotificationSettingsRows: View {
         @Bindable var health = app.health
         VStack(alignment: .leading, spacing: 0) {
             ToggleRow("Alerts as notifications", detail: authorizationDetail, symbol: "bell", isOn: $health.notificationsOn)
+            if isBlockedBySystem {
+                Button("Open Notification Settings…") { SystemSettings.open(.notifications) }
+                    .buttonStyle(CAButtonStyle(.secondary, size: .small))
+                    .padding(.leading, 30)
+                    .padding(.bottom, 8)
+            }
             if health.notificationsOn {
                 ForEach(HealthAlertKind.allCases, id: \.self) { kind in
                     ToggleRow(kind.title, symbol: kind.symbol,
@@ -92,11 +99,19 @@ struct NotificationSettingsRows: View {
                 }
             }
         }
-        .task { authorized = await SystemNotifications.isAuthorized() }
+        .task(id: health.notificationsOn) { authorized = await SystemNotifications.isAuthorized() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { authorized = await SystemNotifications.isAuthorized() }
+        }
+    }
+
+    /// The switch is on here, but macOS does not let CleanAnalog post notifications.
+    private var isBlockedBySystem: Bool {
+        app.health.notificationsOn && authorized == false && SystemNotifications.isAvailable
     }
 
     private var authorizationDetail: String {
-        if authorized == false, SystemNotifications.isAvailable {
+        if isBlockedBySystem {
             return "Notifications are off for CleanAnalog in System Settings > Notifications. Alerts still show in the menu bar."
         }
         return "Each alert is sent once, again only if it gets worse or after a quiet period. Always listed in the menu bar."

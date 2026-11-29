@@ -30,6 +30,15 @@ struct SpaceMapView: View {
                     .padding(.horizontal, Space.gutter)
                     .padding(.bottom, 12)
                 }
+                if showRescanCallout {
+                    HStack(spacing: 10) {
+                        InfoCallout("This map is from an earlier scan, when \(map.inaccessibleCount) \(map.inaccessibleCount == 1 ? "folder was" : "folders were") locked. Full Disk Access is on now, so a rescan can see inside.")
+                        Button { map.startScan() } label: { Label("Rescan", systemImage: Symbol.rescan) }
+                            .buttonStyle(CAButtonStyle(.primary))
+                    }
+                    .padding(.horizontal, Space.gutter)
+                    .padding(.bottom, 12)
+                }
                 if map.phase == .scanning {
                     progressStrip
                 } else {
@@ -63,8 +72,15 @@ struct SpaceMapView: View {
         }
         .animation(.easeOut(duration: 0.15), value: map.isConfirming)
         .animation(.easeOut(duration: 0.2), value: map.current)
-        .onAppear { map.appear() }
+        .onAppear {
+            app.refreshSystemState()
+            map.appear()
+        }
         .onChange(of: map.revision) { hover = nil }
+    }
+
+    private var showRescanCallout: Bool {
+        app.fullDiskAccess == .granted && map.isFromCache && map.inaccessibleCount > 0 && map.phase == .ready
     }
 
     private var showPermissionCallout: Bool {
@@ -308,6 +324,8 @@ struct SpaceMapView: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { map.open(item, parent: nil) }
+            .accessibleRow { map.open(item, parent: nil) }
+            .accessibilityHint(item.kind == .file ? "" : "Opens the folder")
             if item.id >= 0 {
                 Button {
                     map.toggleBasket(item.id, exclusions: exclusions)
@@ -322,6 +340,7 @@ struct SpaceMapView: View {
                 .buttonStyle(.plain)
                 .disabled(blocked != nil)
                 .help(inBasket ? "Remove from basket" : blocked ?? "Add to basket")
+                .accessibilityLabel(inBasket ? "Remove \(item.name) from basket" : "Add \(item.name) to basket")
             }
         }
         .padding(.horizontal, 8)

@@ -183,7 +183,7 @@ final class StatsModel {
                 guard let self, !Task.isCancelled else { return }
                 self.processes = self.processSort.sorted(list)
                 // CPU needs two readings, so the second one comes quickly.
-                try? await Task.sleep(for: .seconds(first ? 1 : 2))
+                try? await Task.sleep(for: .seconds(first ? 1 : 3))
                 first = false
             }
         }

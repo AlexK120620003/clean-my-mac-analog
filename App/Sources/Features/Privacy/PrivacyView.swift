@@ -13,7 +13,7 @@ struct PrivacyView: View {
         ZStack {
             VStack(spacing: 0) {
                 ModuleHeader("Privacy", subtitle: "Browsing traces, recent items, saved networks and what apps are allowed to access.", meta: meta) {
-                    Button { Task { await model.reload() } } label: { Label("Rescan", systemImage: Symbol.rescan) }
+                    Button { app.refreshSystemState(); Task { await model.reload() } } label: { Label("Rescan", systemImage: Symbol.rescan) }
                         .buttonStyle(CAButtonStyle(.secondary))
                         .disabled(model.isLoading)
                 }
@@ -39,7 +39,10 @@ struct PrivacyView: View {
             }
         }
         .animation(.easeOut(duration: 0.15), value: model.confirmation)
-        .task { await model.loadIfNeeded() }
+        .task {
+            app.refreshSystemState()
+            await model.loadIfNeeded()
+        }
         .task {
             // Keeps "Must be closed" honest while the screen is open.
             while !Task.isCancelled {
@@ -55,8 +58,12 @@ struct PrivacyView: View {
         return "Scanned \(date.formatted(.relative(presentation: .named)))" + (app.env.isDemo ? " · demo data" : "")
     }
 
+    /// The banner claims "Full Disk Access is off", so it trusts the same probe as Settings and
+    /// onboarding. A source that stays unreadable with access granted (the system TCC.db on recent
+    /// macOS, a root-owned browser folder) explains itself in its own card instead.
     private var needsFullDiskAccess: Bool {
-        model.hasLoaded && (model.tcc?.needsFullDiskAccess == true || !model.recent.isAccessible || model.browsers.contains { !$0.isAccessible })
+        guard model.hasLoaded, app.fullDiskAccess != .granted else { return false }
+        return model.tcc?.userError == .noAccess || !model.recent.isAccessible || model.browsers.contains { !$0.isAccessible }
     }
 
     private var content: some View {
@@ -115,7 +122,9 @@ private struct BrowserCard: View {
                 }
             }
             if !browser.isAccessible {
-                Text("macOS hides \(browser.definition.name) data without Full Disk Access.")
+                Text(app.fullDiskAccess == .granted
+                     ? "macOS did not let CleanAnalog read \(browser.definition.name) data. Quit \(browser.definition.name) and rescan."
+                     : "macOS hides \(browser.definition.name) data without Full Disk Access.")
                     .font(Typo.caption).foregroundStyle(Palette.textTertiary)
             } else if browser.kinds.isEmpty {
                 Text("Nothing to clear.").font(Typo.caption).foregroundStyle(Palette.textTertiary)
@@ -271,7 +280,9 @@ private struct PermissionsSection: View {
                         .bottomHairline()
                     }
                     if tcc.systemError == .noAccess, tcc.userError == nil {
-                        Text("Screen Recording, Full Disk Access and Accessibility need Full Disk Access to show.")
+                        Text(app.fullDiskAccess == .granted
+                             ? "macOS keeps the system permission list (Screen Recording, Full Disk Access, Accessibility) private. Check them in System Settings."
+                             : "Screen Recording, Full Disk Access and Accessibility need Full Disk Access to show.")
                             .font(Typo.caption).foregroundStyle(Palette.textTertiary)
                             .padding(.horizontal, 14).padding(.vertical, 10)
                     }

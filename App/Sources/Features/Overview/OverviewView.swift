@@ -165,7 +165,9 @@ struct OverviewView: View {
             Text(text)
                 .font(Typo.caption)
                 .foregroundStyle(Palette.textSecondary)
-                .frame(maxHeight: .infinity, alignment: .topLeading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            Spacer(minLength: 0)
             Button("Run safe actions") {
                 scan.requestSafeActions(app: app)
             }

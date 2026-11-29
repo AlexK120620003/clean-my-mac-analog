@@ -79,7 +79,7 @@ final class ScheduleModel {
 
     var statusText: String {
         switch agentStatus {
-        case .unavailable: "Needs the app bundle (scripts/build-app.sh). Not available from swift run."
+        case .unavailable: "Not available in this copy of CleanAnalog: its background helper is missing or not signed."
         case .needsApproval: "Allow CleanAnalog in System Settings > General > Login Items."
         case .on, .off:
             if let next = nextRun {

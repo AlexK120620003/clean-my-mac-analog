@@ -91,6 +91,21 @@ struct LeftoverMatcherTests {
         #expect(result.unowned.map(\.name).sorted() == ["Dockerfile Linter", "Electron"])
     }
 
+    @Test func folderNamedAfterTheAppIsHighConfidence() {
+        let claude = app("com.anthropic.claudefordesktop", "Claude")
+        let result = LeftoverMatcher(apps: [claude]).assign(index([
+            ("Claude", .applicationSupport),
+            ("Claude", .caches),
+            ("Claude Extras", .applicationSupport),
+            ("Claude", .preferences),
+        ]))
+        let matches = result.byApp[claude.id] ?? []
+        let high = matches.filter { $0.confidence == .high }.map(\.location)
+        #expect(Set(high) == [.applicationSupport, .caches])
+        #expect(matches.contains { $0.url.lastPathComponent == "Claude Extras" && $0.confidence == .low })
+        #expect(matches.contains { $0.location == .preferences && $0.confidence == .low })
+    }
+
     @Test func appleDataIsNeverALeftoverOfAThirdPartyApp() {
         let finderish = app("com.example.finder", "Finder Tools")
         let result = LeftoverMatcher(apps: [finderish]).assign(index([

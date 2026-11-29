@@ -111,15 +111,19 @@ public enum SimilarPhotoGrouper {
             let b = $1.features.captureDate ?? $1.modified ?? .distantPast
             return a != b ? a < b : $0.path < $1.path
         }
-        let limit = threshold * 1.25
+        let shots = ordered.map { isScreenshot(path: $0.path, features: $0.features) }
         var clusters: [[Int]] = []
         for (index, input) in ordered.enumerated() {
             if index % 256 == 0, isCancelled() { return [] }
             var bestCluster: Int?
             var bestDistance = Float.greatestFiniteMagnitude
-            for (c, members) in clusters.enumerated() {
+            // Screenshots of text or code all look alike to Vision, so they only group when
+            // nearly identical, and never with camera photos.
+            let t = shots[index] ? min(threshold, screenshotThreshold) : threshold
+            let limit = t * 1.25
+            for (c, members) in clusters.enumerated() where shots[members[0]] == shots[index] {
                 let d = distance(input.features.vector, ordered[members[0]].features.vector)
-                guard d < threshold, d < bestDistance else { continue }
+                guard d < t, d < bestDistance else { continue }
                 if members.dropFirst().allSatisfy({ distance(input.features.vector, ordered[$0].features.vector) <= limit }) {
                     bestCluster = c
                     bestDistance = d
@@ -145,6 +149,17 @@ public enum SimilarPhotoGrouper {
                                      photos: photos, bestIndex: best)
         }
         .sorted { $0.extraBytes != $1.extraBytes ? $0.extraBytes > $1.extraBytes : $0.id < $1.id }
+    }
+
+    /// Grouping threshold for screenshots, whatever the chosen level.
+    public static let screenshotThreshold: Float = 0.2
+
+    /// macOS, CleanShot and iOS screenshot names, or a PNG without a camera capture date.
+    public static func isScreenshot(path: String, features: ImageFeatures) -> Bool {
+        let name = (path as NSString).lastPathComponent.lowercased()
+        let prefixes = ["screenshot", "screen shot", "cleanshot", "снимок экрана", "bildschirmfoto", "capture d", "captura de pantalla"]
+        if prefixes.contains(where: name.hasPrefix) { return true }
+        return name.hasSuffix(".png") && features.captureDate == nil
     }
 
     /// "Keep best": first drop photos with clearly fewer pixels than the largest (a resized

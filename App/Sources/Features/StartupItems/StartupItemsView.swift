@@ -42,6 +42,23 @@ struct StartupItemsView: View {
             }
         }
         .task(id: app.env.isDemo) { await model.loadIfNeeded() }
+        .confirmationDialog(
+            model.pendingToggle.map { "Turn \($0.enabled ? "on" : "off") \($0.item.name)?" } ?? "",
+            isPresented: Binding(get: { model.pendingToggle != nil }, set: { if !$0 { model.pendingToggle = nil } }),
+            presenting: model.pendingToggle
+        ) { pending in
+            Button(pending.enabled ? "Turn On" : "Turn Off") { Task { await model.confirmPendingToggle(app: app) } }
+            Button("Cancel", role: .cancel) { model.pendingToggle = nil }
+        } message: { pending in
+            Text(toggleMessage(pending))
+        }
+    }
+
+    private func toggleMessage(_ pending: StartupModel.PendingToggle) -> String {
+        let command = pending.enabled ? "launchctl enable and load" : "launchctl disable and unload"
+        let effect = pending.enabled ? "It starts now and at every login." : "It stops now and does not start at login until you turn it back on."
+        let admin = pending.item.requiresAdmin ? " macOS asks for your password." : ""
+        return "\(effect) CleanAnalog runs \(command) for \(pending.item.label).\(admin)"
     }
 
     private var meta: String? {
@@ -100,20 +117,23 @@ struct StartupItemsView: View {
             StartupIcon(item: item, size: 30)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(item.name).lineLimit(1)
+                    Text(item.name).lineLimit(1).truncationMode(.middle).help(item.name)
                     if model.newIDs.contains(item.id) { Tag(text: "New", tint: Palette.accentText, background: Palette.accentSoft) }
                     if item.isBroken { Tag(text: "Broken", symbol: Symbol.riskCaution, tint: Palette.riskCaution, background: Palette.riskCautionSoft) }
                     if item.problem != nil { Tag(text: "Unreadable", symbol: Symbol.riskReview, tint: Palette.riskReview, background: Palette.riskReviewSoft) }
                 }
                 HStack(spacing: 8) {
-                    Text(item.developer ?? "Unknown developer").lineLimit(1)
-                    CodeSignatureLabel(signature: item.signature.signature)
+                    Text(item.developer ?? "Unknown developer").lineLimit(1).truncationMode(.tail)
+                    CodeSignatureLabel(signature: item.signature.signature).fixedSize()
                 }
+                .help("\(item.developer ?? "Unknown developer") · \(item.signature.signature.displayName)")
                 .font(Typo.caption)
                 .foregroundStyle(Palette.textTertiary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(item.runsAtText).font(Typo.caption).foregroundStyle(Palette.textSecondary).frame(width: 90, alignment: .leading)
+            Text(item.runsAtText).font(Typo.caption).foregroundStyle(Palette.textSecondary)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true).frame(width: 110, alignment: .leading)
+                .help(item.runsAtText)
             trailing(item).frame(width: 160, alignment: .trailing)
         }
         .font(Typo.body)
@@ -131,7 +151,7 @@ struct StartupItemsView: View {
         } else {
             Toggle("", isOn: Binding(
                 get: { item.isActive },
-                set: { newValue in Task { await model.setEnabled(newValue, item: item, app: app) } }
+                set: { newValue in model.requestToggle(newValue, item: item, app: app) }
             ))
             .toggleStyle(CAToggleStyle())
             .labelsHidden()
@@ -157,6 +177,7 @@ private struct StartupDrawer: View {
                 }
                 Spacer()
                 Button { model.selectedID = nil } label: { Image(systemName: "xmark").foregroundStyle(Palette.textTertiary) }.buttonStyle(.plain)
+                    .accessibilityLabel("Close")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s) {
@@ -244,7 +265,7 @@ private struct StartupIcon: View {
     let size: CGFloat
 
     var body: some View {
-        if let app = item.appURL, FileManager.default.fileExists(atPath: app.path) {
+        if let app = item.appURL, Self.hasIcon(app) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
                 .resizable()
                 .frame(width: size, height: size)
@@ -255,6 +276,19 @@ private struct StartupIcon: View {
                 .frame(width: size, height: size)
                 .background(Palette.fillTrack, in: RoundedRectangle(cornerRadius: size * 0.23))
         }
+    }
+
+    /// Helper apps often ship without an icon, and Finder then draws a blank square.
+    @MainActor private static var iconCache: [String: Bool] = [:]
+
+    @MainActor static func hasIcon(_ app: URL) -> Bool {
+        if let cached = iconCache[app.path] { return cached }
+        let info = Bundle(url: app)?.infoDictionary ?? [:]
+        let declared = ["CFBundleIconFile", "CFBundleIconName", "CFBundleIcons"].contains { key in
+            (info[key] as? String).map { !$0.isEmpty } ?? (info[key] != nil)
+        }
+        iconCache[app.path] = declared
+        return declared
     }
 
     private var symbol: String {

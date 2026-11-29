@@ -16,6 +16,14 @@ final class StartupModel {
     private(set) var busyIDs: Set<StartupItem.ID> = []
     var selectedID: StartupItem.ID?
 
+    /// A switch the user flipped, waiting for confirmation before launchctl runs.
+    struct PendingToggle: Identifiable {
+        let item: StartupItem
+        let enabled: Bool
+        var id: String { item.id + (enabled ? ":on" : ":off") }
+    }
+    var pendingToggle: PendingToggle?
+
     /// Items that appeared since the previous visit ("New" badge). Computed once per model.
     private(set) var newIDs: Set<StartupItem.ID> = []
     private var btmRecords: [BTMRecord] = []
@@ -98,8 +106,26 @@ final class StartupModel {
 
     // MARK: Actions
 
-    func setEnabled(_ enabled: Bool, item: StartupItem, app: AppModel) async {
+    /// Entry point for the row switch. Dry run never touches launchctl; otherwise the user confirms first.
+    func requestToggle(_ enabled: Bool, item: StartupItem, app: AppModel) {
         guard !busyIDs.contains(item.id) else { return }
+        if app.settings.dryRun {
+            app.showToast("Dry run: \(item.name) would be turned \(enabled ? "on" : "off"). Nothing changed.",
+                          secondaryTitle: "Turn off dry run", secondary: { app.selection = .settings })
+            return
+        }
+        pendingToggle = PendingToggle(item: item, enabled: enabled)
+    }
+
+    func confirmPendingToggle(app: AppModel) async {
+        guard let pending = pendingToggle else { return }
+        pendingToggle = nil
+        await setEnabled(pending.enabled, item: pending.item, app: app)
+    }
+
+    /// Runs launchctl. Call only after `requestToggle` was confirmed (or from that toggle's Undo).
+    func setEnabled(_ enabled: Bool, item: StartupItem, app: AppModel) async {
+        guard !busyIDs.contains(item.id), !app.settings.dryRun else { return }
         busyIDs.insert(item.id)
         defer { busyIDs.remove(item.id) }
         // Optimistic: flip the switch now, put it back if launchctl refuses.

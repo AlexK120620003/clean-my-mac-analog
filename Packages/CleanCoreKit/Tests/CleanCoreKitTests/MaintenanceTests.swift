@@ -171,13 +171,24 @@ struct MaintenanceServiceTests {
         let runner = SimulatedPrivilegedRunner()
         let store = InMemoryMaintenanceRunStore()
         let (service, _) = makeService(runner: runner, store: store)
-        // Flush DNS removes nothing, so dry run does not stop it.
-        let run = await service.run(.flushDNS, dryRun: true)
+        let run = await service.run(.flushDNS, dryRun: false)
         #expect(run.outcome == .succeeded)
         #expect(run.commands == ["dscacheutil -flushcache", "killall -HUP mDNSResponder"])
         #expect(runner.calls.count == 1)
         #expect(runner.calls[0].prompt.contains("DNS"))
         #expect(store.load()[.flushDNS] == Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    @Test func dryRunStopsEveryTask() async {
+        let runner = SimulatedPrivilegedRunner()
+        let store = InMemoryMaintenanceRunStore()
+        let (service, _) = makeService(runner: runner, store: store)
+        for id in [MaintenanceTaskID.flushDNS, .reindexSpotlight, .freeRAM, .freePurgeable, .resetPermissions, .periodic] {
+            let run = await service.run(id, dryRun: true)
+            #expect(run.outcome == .dryRun, "\(id)")
+        }
+        #expect(runner.calls.isEmpty)
+        #expect(store.load().isEmpty)
     }
 
     @Test func dryRunStopsDataRemovingTasks() async {
