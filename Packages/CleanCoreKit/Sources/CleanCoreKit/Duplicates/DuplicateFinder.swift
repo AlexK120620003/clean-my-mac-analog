@@ -152,11 +152,12 @@ public struct DuplicateFinder: Sendable {
 
         // Stage 2: logical size + edges.
         let counter = HashCounter()
+        let stage2Count = stage2.count
         let partialTotal = stage2.reduce(Int64(0)) { $0 + min($1.allocatedSize, Int64(edgeBytes * 2)) }
         let partials: [Hashed] = try await boundedMap(stage2) { candidate in
             let result = try? self.partialHash(candidate)
             let done = counter.add(files: 1, bytes: Int64(result?.bytesRead ?? 0))
-            onProgress?(DuplicateHashProgress(stage: .partial, filesDone: done.files, filesTotal: stage2.count,
+            onProgress?(DuplicateHashProgress(stage: .partial, filesDone: done.files, filesTotal: stage2Count,
                                               bytesDone: done.bytes, bytesTotal: partialTotal, currentPath: candidate.path))
             return result ?? Hashed(candidate: candidate, logicalSize: -1, modified: nil, key: nil, complete: false, bytesRead: 0)
         }
@@ -178,11 +179,13 @@ public struct DuplicateFinder: Sendable {
 
         // Stage 3: full content.
         let fullCounter = HashCounter()
-        let fullTotal = needFull.reduce(Int64(0)) { $0 + max(0, $1.logicalSize) }
-        let fulls: [Hashed] = try await boundedMap(needFull.sorted { $0.candidate.path < $1.candidate.path }) { item in
+        let fullInput = needFull.sorted { $0.candidate.path < $1.candidate.path }
+        let fullTotal = fullInput.reduce(Int64(0)) { $0 + max(0, $1.logicalSize) }
+        let fullCount = fullInput.count
+        let fulls: [Hashed] = try await boundedMap(fullInput) { item in
             let digest = try? self.fullHash(item)
             let done = fullCounter.add(files: 1, bytes: item.logicalSize)
-            onProgress?(DuplicateHashProgress(stage: .full, filesDone: done.files, filesTotal: needFull.count,
+            onProgress?(DuplicateHashProgress(stage: .full, filesDone: done.files, filesTotal: fullCount,
                                               bytesDone: done.bytes, bytesTotal: fullTotal, currentPath: item.candidate.path))
             return Hashed(candidate: item.candidate, logicalSize: item.logicalSize, modified: item.modified,
                           key: digest, complete: true, bytesRead: digest == nil ? 0 : Int(item.logicalSize))
