@@ -193,11 +193,9 @@ struct OverviewView: View {
                      series: Array(stats.memory.suffix(14)), color: stats.pressure.color)
             StatTile(symbol: Symbol.battery, label: "Battery", value: "\(stats.batteryPercent)%",
                      caption: "Health \(stats.batteryHealth)%, \(stats.batteryCycles) cycles",
-                     series: [96, 95, 93, 92, 91, 89, 88, 87, 86, 85, 84, 83, 83, 82], color: Palette.textSecondary)
+                     series: stats.batteryHistory.values, color: Palette.textSecondary)
             StatTile(symbol: Symbol.disk, label: "Disk free", value: free, caption: purgeable,
                      series: [118, 116, 115, 112, 113, 110, 108, 109, 106, 105, 104, 104, 103, 103], color: Palette.textSecondary)
-            Text("Battery is simulated until the battery module ships.")
-                .font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
         }
     }
 }

@@ -3,12 +3,13 @@ import CleanCoreKit
 import CleanUI
 import SwiftUI
 
-/// Mockups 1i / 1j. CPU, memory, disk and processes are live (WP5); battery and network stay
-/// simulated until WP12 and are tagged as sample data.
+/// Mockups 1i / 1j. CPU, memory, disk and processes are live (WP5); battery, network and
+/// Bluetooth devices come from WP12.
 struct MonitorView: View {
     @Environment(AppModel.self) private var app
     @State private var hoveredProcess: Int32?
     @State private var forceQuitCandidate: ProcessEntry?
+    @State private var showDevices = false
 
     private var stats: StatsModel { app.stats }
 
@@ -45,6 +46,7 @@ struct MonitorView: View {
         .onAppear {
             stats.start()
             stats.startProcesses()
+            stats.refreshBluetooth()
         }
         .onDisappear { stats.stopProcesses() }
         .task {
@@ -213,27 +215,52 @@ struct MonitorView: View {
             HStack {
                 cardLabel("Battery", Symbol.battery)
                 Spacer()
-                SampleDataTag()
+                devicesButton
             }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(stats.batteryPercent)%").font(Typo.number(24))
-                Text("On battery · 5:40 left").font(Typo.caption).foregroundStyle(Palette.textTertiary)
-            }
-            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
-                GridRow { kv("Health", "\(stats.batteryHealth)%"); kv("Cycles", "\(stats.batteryCycles)") }
-                GridRow {
-                    kv("Temperature", "31 °C")
-                    HStack {
-                        Text("Condition").foregroundStyle(Palette.textSecondary)
-                        Spacer(minLength: 4)
-                        Label("Normal", systemImage: "checkmark").labelStyle(TightLabelStyle()).foregroundStyle(Palette.riskSafe).fixedSize()
+            if let b = stats.battery {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(b.chargePercent)%").font(Typo.number(24))
+                    Text(b.statusLine).font(Typo.caption).foregroundStyle(Palette.textTertiary).lineLimit(1)
+                }
+                .help(b.adapterWatts.map { "\($0) W adapter connected" } ?? "")
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
+                    GridRow {
+                        kv("Health", b.healthPercent.map { "\($0)%" } ?? "n/a")
+                            .help(capacityHelp(b))
+                        kv("Cycles", b.cycleCount.map(String.init) ?? "n/a")
+                            .help(b.designCycleCount.map { "Rated for \($0) cycles" } ?? "")
+                    }
+                    GridRow {
+                        kv("Temperature", b.temperatureCelsius.map { String(format: "%.0f °C", $0) } ?? "n/a")
+                        HStack {
+                            Text("Condition").foregroundStyle(Palette.textSecondary)
+                            Spacer(minLength: 4)
+                            if b.condition == .normal {
+                                Label("Normal", systemImage: "checkmark").labelStyle(TightLabelStyle())
+                                    .foregroundStyle(Palette.riskSafe).fixedSize()
+                            } else {
+                                Label(b.conditionTitle, systemImage: Symbol.riskCaution).labelStyle(TightLabelStyle())
+                                    .foregroundStyle(Palette.riskCaution).lineLimit(1)
+                            }
+                        }
                     }
                 }
+                .font(Typo.caption)
+                .padding(.top, 4)
+            } else if stats.batteryChecked {
+                Spacer(minLength: 0)
+                Text("This Mac has no battery.").font(Typo.body).foregroundStyle(Palette.textTertiary)
+                Spacer(minLength: 0)
+            } else {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .font(Typo.caption)
-            .padding(.top, 4)
         }
         .monitorCard()
+    }
+
+    private func capacityHelp(_ b: BatteryStatus) -> String {
+        guard let full = b.fullChargeCapacityMAh, let design = b.designCapacityMAh else { return "" }
+        return "Full charge \(CountFormat.grouped(full)) mAh, design \(CountFormat.grouped(design)) mAh"
     }
 
     private func kv(_ k: String, _ v: String) -> some View {
@@ -244,25 +271,55 @@ struct MonitorView: View {
         }
     }
 
+    private var devicesButton: some View {
+        let connected = stats.bluetoothDevices.filter(\.isConnected)
+        let low = connected.contains { ($0.lowestBattery ?? 100) <= 20 }
+        return Button {
+            showDevices.toggle()
+            if showDevices { stats.refreshBluetooth() }
+        } label: {
+            HStack(spacing: 4) {
+                if low { Image(systemName: "battery.25percent").foregroundStyle(Palette.riskCaution) }
+                Text(connected.isEmpty ? "Devices" : "\(connected.count) \(connected.count == 1 ? "device" : "devices")")
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+            }
+            .font(Typo.caption)
+            .foregroundStyle(Palette.textTertiary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Bluetooth devices and their batteries")
+        .popover(isPresented: $showDevices, arrowEdge: .bottom) {
+            BluetoothDevicesPopover(devices: stats.bluetoothDevices, loading: stats.bluetoothLoading) {
+                stats.refreshBluetooth()
+            }
+        }
+    }
+
     private var networkCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let n = stats.network
+        let peak = max(stats.down.max() ?? 0, stats.up.max() ?? 0, 50_000)
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                cardLabel("Network", Symbol.network)
+                cardLabel("Network", n?.primary?.kind == .ethernet ? "cable.connector.horizontal" : Symbol.network)
                 Spacer()
-                SampleDataTag()
+                Text(n.map { $0.primary?.caption ?? "Offline" } ?? "")
+                    .font(Typo.caption).foregroundStyle(Palette.textTertiary).lineLimit(1)
+                    .help(n?.primary?.ipv4.map { "IPv4 \($0)" } ?? "")
             }
             HStack(spacing: Space.m) {
-                Label(ByteFormat.rate(stats.downNow * 1e6), systemImage: "arrow.down").labelStyle(TightLabelStyle())
+                Label(ByteFormat.rate(n?.rates.down ?? 0), systemImage: "arrow.down").labelStyle(TightLabelStyle())
                     .font(Typo.number(19)).foregroundStyle(Palette.textPrimary)
-                Label(ByteFormat.rate(stats.upNow * 1e6), systemImage: "arrow.up").labelStyle(TightLabelStyle())
+                Label(ByteFormat.rate(n?.rates.up ?? 0), systemImage: "arrow.up").labelStyle(TightLabelStyle())
                     .font(Typo.number(19)).foregroundStyle(Palette.textPrimary)
             }
             Spacer(minLength: 0)
             ZStack {
-                Sparkline(stats.down, color: Palette.accent, fillOpacity: 0, min: 0, max: 5)
-                Sparkline(stats.up.map { $0 * 6 }, color: Palette.textTertiary, fillOpacity: 0, lineWidth: 1.2, min: 0, max: 5, dashed: true)
+                Sparkline(stats.down, color: Palette.accent, fillOpacity: 0, min: 0, max: peak)
+                Sparkline(stats.up, color: Palette.textTertiary, fillOpacity: 0, lineWidth: 1.2, min: 0, max: peak, dashed: true)
             }
             .frame(height: 44)
+            .help(n.map { "Since the interfaces came up: \(ByteFormat.string(Int64(clamping: $0.totalReceived))) received, \(ByteFormat.string(Int64(clamping: $0.totalSent))) sent. Last 60 s, same scale for both lines." } ?? "")
         }
         .monitorCard()
     }
@@ -369,6 +426,76 @@ struct MonitorView: View {
             app.showToast(force ? "Force quit \(p.name)." : (p.isApp ? "Asked \(p.name) to quit." : "Sent quit to \(p.name)."))
         } catch {
             app.showToast(error.description)
+        }
+    }
+}
+
+/// Paired Bluetooth devices, connected first, with battery levels where the device reports them.
+private struct BluetoothDevicesPopover: View {
+    let devices: [BluetoothDevice]
+    let loading: Bool
+    let refresh: () -> Void
+
+    var body: some View {
+        let connected = devices.filter(\.isConnected)
+        let other = devices.filter { !$0.isConnected }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Bluetooth devices").font(Typo.bodyMedium)
+                Spacer()
+                if loading {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Button(action: refresh) { Image(systemName: Symbol.rescan) }
+                        .buttonStyle(.plain).foregroundStyle(Palette.textSecondary).help("Refresh")
+                }
+            }
+            if devices.isEmpty {
+                Text(loading ? "Reading devices…" : "No paired devices.")
+                    .font(Typo.caption).foregroundStyle(Palette.textTertiary)
+            }
+            if !connected.isEmpty {
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(connected) { row($0) }
+                }
+            }
+            if !other.isEmpty {
+                Text("Not connected").font(Typo.caption2).foregroundStyle(Palette.textTertiary).padding(.top, 2)
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(other) { row($0) }
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 320, alignment: .leading)
+    }
+
+    private func row(_ d: BluetoothDevice) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: Self.symbol(d.kind)).frame(width: 18)
+                .foregroundStyle(d.isConnected ? Palette.textSecondary : Palette.textTertiary)
+            Text(d.name).lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(d.isConnected ? Palette.textPrimary : Palette.textTertiary)
+            Spacer(minLength: 8)
+            if let summary = d.batterySummary {
+                Text(summary).monospacedDigit().lineLimit(1).fixedSize()
+                    .foregroundStyle((d.lowestBattery ?? 100) <= 20 ? Palette.riskCaution : Palette.textSecondary)
+            }
+        }
+        .font(Typo.body)
+    }
+
+    static func symbol(_ kind: BluetoothDevice.Kind) -> String {
+        switch kind {
+        case .headphones: "headphones"
+        case .keyboard: "keyboard"
+        case .mouse: "computermouse"
+        case .trackpad: "rectangle.and.hand.point.up.left"
+        case .gamepad: "gamecontroller"
+        case .speaker: "hifispeaker"
+        case .phone: "iphone"
+        case .watch: "applewatch"
+        case .other: "dot.radiowaves.left.and.right"
         }
     }
 }

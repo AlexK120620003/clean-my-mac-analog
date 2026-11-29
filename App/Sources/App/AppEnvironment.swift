@@ -26,6 +26,8 @@ struct AppEnvironment: Sendable {
     let launchItems: LaunchItemService
     /// WP9: update sources (Sparkle, Homebrew, App Store) and the orphan search helpers.
     let updates: UpdatesServices
+    /// Battery, network throughput, Bluetooth devices. WP12.
+    let devices: DeviceServices
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -60,6 +62,7 @@ struct AppEnvironment: Sendable {
             ),
             launchItems: MacLaunchItemService(fileSystem: MacFileSystem(homeDirectory: home)),
             updates: .live(),
+            devices: .live(),
             isDemo: false
         )
     }
@@ -96,6 +99,7 @@ struct AppEnvironment: Sendable {
             ),
             launchItems: DemoLaunchItemService(home: fake.homeDirectory.path),
             updates: .demo(fake),
+            devices: .live(),
             isDemo: true
         )
     }

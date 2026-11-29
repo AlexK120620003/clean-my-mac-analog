@@ -89,7 +89,7 @@ final class AppModel {
         self.spaceMap = SpaceMapModel(env: env)
         self.largeFiles = LargeFilesModel(env: env)
         self.uninstaller = UninstallerModel(env: env)
-        self.stats = StatsModel(service: env.systemStats, processes: env.processes)
+        self.stats = StatsModel(service: env.systemStats, processes: env.processes, devices: env.devices)
         self.maintenance = MaintenanceModel(env: env)
         self.startup = StartupModel(env: env)
         self.updates = UpdatesModel(env: env)
