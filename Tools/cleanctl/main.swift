@@ -15,6 +15,9 @@ commands:
                             Remove Safe items (or --all) via SafeRemover.
                             Dry run unless --execute; --execute always uses the Trash.
   history [--limit N]       Show the operation log
+  apps [--demo] [--leftovers <name>]
+                            List installed apps by size (app + data). With --leftovers,
+                            show the leftovers the Uninstaller finds for that app. Read-only.
 
 options:
   --demo    Use the fake home folder from the fixtures instead of your real one
@@ -50,8 +53,10 @@ do {
 let home = FileManager.default.homeDirectoryForCurrentUser
 let fileSystem: FileSystem
 let operations: FileOperations
+var demoHome: InMemoryFileSystem?
 if demo {
     let fake = FakeHome.make()
+    demoHome = fake
     fileSystem = fake
     operations = fake
 } else {
@@ -116,6 +121,53 @@ case "history":
         print("\(pad(when, 22)) \(pad(r.module.rawValue, 12)) \(r.dryRun ? "dry-run" : r.mode.rawValue) \(lpad("\(r.succeededCount)", 6)) items \(lpad(ByteFormat.string(r.bytesMeasured ?? r.bytesEstimated), 9))")
     }
     if records.isEmpty { print("No operations logged yet.") }
+
+case "apps":
+    let target = option("--leftovers")?.lowercased()
+    let scanner: AppScanner
+    if let demoHome {
+        AppDemo.install(into: demoHome)
+        scanner = AppScanner(fileSystem: demoHome, reader: AppDemo.reader(home: demoHome.homeDirectory.path),
+                             homebrew: DemoHomebrew(fileSystem: demoHome))
+    } else {
+        scanner = AppScanner(fileSystem: fileSystem, reader: MacAppMetadataReader(), homebrew: MacHomebrewService())
+    }
+    var reports: [AppReport] = []
+    var skipped: [URL] = []
+    for try await event in scanner.scan() {
+        switch event {
+        case let .report(report): reports.append(report)
+        case let .finished(inaccessible): skipped = inaccessible
+        case .listed: break
+        }
+    }
+    let homePath = fileSystem.homeDirectory.path
+    if let target {
+        let matches = reports.filter { $0.app.name.lowercased().contains(target) || $0.app.bundleID.lowercased() == target }
+        if matches.isEmpty { print("No installed app matches \"\(target)\".") }
+        for report in matches {
+            let a = report.app
+            print("\(a.name) \(a.version ?? "") (\(a.bundleID)), \(a.source.title)\(a.isProtected ? ", protected" : "")\(a.isDeletable ? "" : ", needs admin")")
+            print("  \(lpad(ByteFormat.string(report.appBytes), 9))  app     \(PathFormat.abbreviated(a.url.path, home: homePath))")
+            for l in report.leftovers {
+                let admin = l.item.requiresAdmin ? " [admin]" : ""
+                print("  \(lpad(ByteFormat.string(l.sizeBytes), 9))  \(pad(l.confidence.rawValue, 6))  \(PathFormat.abbreviated(l.url.path, home: homePath))\(admin)")
+                print("             \(l.item.reason)")
+            }
+            if let cask = a.homebrewCask { print("  Homebrew: \(HomebrewCommand.uninstall(cask: cask.token, zap: true))") }
+            print("")
+        }
+    } else {
+        for r in reports.sorted(by: { $0.totalBytes > $1.totalBytes }) {
+            let high = r.leftovers.filter { $0.confidence == .high }.count
+            let low = r.leftovers.count - high
+            print("\(lpad(ByteFormat.string(r.totalBytes), 9))  \(pad(r.app.source.title, 9)) \(pad(r.app.name, 32)) \(high) high, \(low) low\(r.app.isProtected ? "  (protected)" : "")")
+        }
+        print("\n\(reports.count) apps. Show details with: cleanctl apps --leftovers <name>")
+    }
+    if !skipped.isEmpty {
+        print("Skipped \(skipped.count) locations without permission (grant Full Disk Access to your terminal to include them).")
+    }
 
 default:
     print(usage)
