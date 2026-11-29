@@ -78,7 +78,9 @@ struct OrphanFinderTests {
         fake.addFile("/Users/alex/Library/Caches/com.vendor.tool/cache", size: 1_000, modified: old)
         fake.addFile("/Users/alex/Library/Preferences/com.vendor.tool.helper.plist", size: 1_000, modified: old)
         let finder = OrphanFinder(fileSystem: fake, locator: DemoBundleLocator(installed: ["com.vendor.Tool"]), now: now)
-        #expect(finder.find(installedApps: []).groups.isEmpty)
+        #expect(!finder.find(installedApps: []).groups.contains { $0.id == "com.vendor" })
+        // Without the locator the same data is reported.
+        #expect(OrphanFinder(fileSystem: fake, now: now).find(installedApps: []).groups.contains { $0.id == "com.vendor" })
     }
 
     @Test func plainFolderNamedAfterInstalledAppIsNeverOffered() async {
