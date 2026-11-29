@@ -132,7 +132,7 @@ case "history":
     let records = (try? log.readAll()) ?? []
     for r in records.suffix(limit).reversed() {
         let when = r.date.formatted(date: .abbreviated, time: .shortened)
-        print("\(pad(when, 22)) \(pad(r.module.rawValue, 12)) \(r.dryRun ? "dry-run" : r.mode.rawValue) \(lpad("\(r.succeededCount)", 6)) items \(lpad(ByteFormat.string(r.bytesMeasured ?? r.bytesEstimated), 9))")
+        print("\(pad(when, 22)) \(pad(r.module.rawValue, 12)) \(r.dryRun ? "dry-run" : r.mode.rawValue) \(lpad("\(r.succeededCount)", 6)) items \(lpad(ByteFormat.string(OperationHistory.freedBytes(r)), 9))")
     }
     if records.isEmpty { print("No operations logged yet.") }
 

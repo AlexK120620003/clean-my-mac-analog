@@ -251,11 +251,18 @@ public struct ResultSummaryView: View {
         self.onHistory = onHistory
     }
 
+    private var freedCaption: String {
+        if report.dryRun { return "would be freed (dry run)" }
+        if report.mode == .trash { return "moved to the Trash, freed when you empty it" }
+        if let m = report.freedBytesMeasured, m > 0 { return "freed, measured on the volume" }
+        return "freed (estimated)"
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(ByteFormat.string(report.freedBytesMeasured ?? report.freedBytesEstimated)).font(Typo.display)
-                Text(report.freedBytesMeasured == nil ? "estimated" : "freed, measured on the volume")
+                Text(ByteFormat.string(report.freedBytes)).font(Typo.display)
+                Text(freedCaption)
                     .font(Typo.body).foregroundStyle(Palette.textSecondary)
             }
             HStack(spacing: Space.l) {

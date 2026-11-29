@@ -59,9 +59,17 @@ swift run cleanctl similar ~/Pictures         # похожие фото (Vision)
 
 ### Full Disk Access и подпись
 
-FDA привязан к подписи приложения. Ad-hoc подписанная сборка теряет FDA после каждой пересборки.
-Чтобы этого не было: войди в Xcode со своим Apple ID (Settings > Accounts, бесплатная Personal Team), после этого
-`scripts/build-app.sh` сам найдёт сертификат "Apple Development", а в `project.yml` впиши свой `DEVELOPMENT_TEAM`.
+FDA привязан к подписи приложения. Ad-hoc подписанная сборка теряет FDA после каждой пересборки
+(TCC запоминает хеш конкретного бинарника). Со стабильным сертификатом TCC запоминает сертификат, и доступ переживает пересборки.
+
+Один раз сделай одно из двух:
+- Xcode > Settings > Accounts > выбери Apple ID > Manage Certificates > `+` > Apple Development
+  (просто войти в Apple ID мало, сертификат надо создать). Для Xcode-проекта ещё впиши `DEVELOPMENT_TEAM` в `project.yml`.
+- или `scripts/create-signing-identity.sh`: самоподписанный "CleanAnalog Local Signing" в login keychain на 10 лет.
+
+`scripts/build-app.sh` выбирает подпись так: `$CLEANANALOG_SIGN_IDENTITY`, потом Apple Development, потом CleanAnalog Local Signing,
+иначе ad-hoc. После первой сборки с новой подписью удали старую строку CleanAnalog в Full Disk Access (`-`) и добавь
+`dist/CleanAnalog.app` заново (`+`), дальше она сохраняется.
 
 ## Структура
 
