@@ -12,7 +12,7 @@ private func daysAgo(_ d: Double) -> Date { Date().addingTimeInterval(-d * 86_40
 enum SampleData {
     static let sidebarBadges: [SidebarItem: String] = [
         .duplicates: "1.8 GB", .downloads: "7.4 GB",
-        .updates: "4", .leftovers: "1.1 GB", .startupItems: "3 new",
+        .startupItems: "3 new",
     ]
 
     // MARK: Duplicates (WP7)
@@ -84,40 +84,6 @@ enum SampleData {
         ("Design archive 2024", "Google Drive", gb(3.2)),
         ("Photos export.zip", "iCloud Drive", gb(2.4)),
         ("Team handbook videos", "OneDrive", gb(1.1)),
-    ]
-
-    // MARK: Updates and Leftovers (WP9)
-
-    struct AppUpdate: Identifiable {
-        let id = UUID()
-        let name: String
-        let symbol: String
-        let installed: String
-        let available: String
-        let source: String
-        let notes: String
-    }
-
-    static let updates: [AppUpdate] = [
-        .init(name: "Visual Studio Code", symbol: "chevron.left.forwardslash.chevron.right", installed: "1.106.0", available: "1.107.1", source: "Homebrew", notes: "Agent sessions view, faster terminal rendering, bug fixes."),
-        .init(name: "Docker", symbol: "shippingbox", installed: "4.50.0", available: "4.52.0", source: "Homebrew", notes: "Compose watch improvements and security fixes."),
-        .init(name: "Figma", symbol: "pencil.and.outline", installed: "125.10", available: "126.2", source: "Sparkle", notes: "Variables in prototypes, performance improvements."),
-        .init(name: "Telegram", symbol: "paperplane", installed: "12.1", available: "12.2", source: "App Store", notes: "Shared folders and minor fixes."),
-    ]
-
-    struct OrphanGroup: Identifiable {
-        let id = UUID()
-        let app: String
-        let highConfidence: Bool
-        let items: [(path: String, size: Int64)]
-        var size: Int64 { items.reduce(0) { $0 + $1.size } }
-    }
-
-    static let orphans: [OrphanGroup] = [
-        .init(app: "Zoom", highConfidence: true, items: [("~/Library/Application Support/zoom.us", 520 * M), ("~/Library/Caches/us.zoom.xos", 140 * M), ("~/Library/Preferences/us.zoom.xos.plist", 1 * M)]),
-        .init(app: "Spotify (old install)", highConfidence: true, items: [("~/Library/Application Support/Spotify/PersistentCache", 260 * M)]),
-        .init(app: "Probably Sketch", highConfidence: false, items: [("~/Library/Application Support/com.bohemiancoding.sketch3", 120 * M), ("~/Library/Group Containers/sketch.shared", 40 * M)]),
-        .init(app: "Unknown (com.example.updater)", highConfidence: false, items: [("~/Library/Preferences/com.example.updater.plist", 2 * M)]),
     ]
 
     // MARK: Startup items (WP4)

@@ -24,6 +24,8 @@ struct AppEnvironment: Sendable {
     let maintenance: MaintenanceService
     /// Startup items: launchd, Background Task Management, signatures. WP4.
     let launchItems: LaunchItemService
+    /// WP9: update sources (Sparkle, Homebrew, App Store) and the orphan search helpers.
+    let updates: UpdatesServices
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -57,6 +59,7 @@ struct AppEnvironment: Sendable {
                 isAppRunning: { id in await MainActor.run { RunningApps.bundleIdentifiers().contains(id) } }
             ),
             launchItems: MacLaunchItemService(fileSystem: MacFileSystem(homeDirectory: home)),
+            updates: .live(),
             isDemo: false
         )
     }
@@ -92,6 +95,7 @@ struct AppEnvironment: Sendable {
                 isAppRunning: { _ in false }
             ),
             launchItems: DemoLaunchItemService(home: fake.homeDirectory.path),
+            updates: .demo(fake),
             isDemo: true
         )
     }
