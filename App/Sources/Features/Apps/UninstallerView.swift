@@ -458,7 +458,7 @@ private struct UninstallConfirmDialog: View {
                 .padding(.vertical, 4)
                 .background(Palette.fillTrack, in: RoundedRectangle(cornerRadius: Radius.callout))
             }
-            if isRunning {
+            if isRunning, !dryRun {
                 notice("\(name) is running. It will be asked to quit first; if it does not, nothing is removed.", symbol: "power")
             }
             if !adminItems.isEmpty, action != .homebrew {

@@ -14,7 +14,7 @@ struct MaintenanceView: View {
             ModuleHeader("Maintenance", subtitle: "Standard macOS maintenance commands, explained. Run them only when they help.") {
                 if app.settings.dryRun {
                     Tag(text: "Dry run on", symbol: "eye", tint: Palette.riskReview, background: Palette.riskReviewSoft)
-                        .help("Tasks that delete something only show their commands. Turn dry run off in Settings > Cleanup.")
+                        .help("Nothing runs: every task only shows its commands. Turn dry run off in Settings > Cleanup.")
                 }
             }
             HStack(alignment: .top, spacing: Space.l) {

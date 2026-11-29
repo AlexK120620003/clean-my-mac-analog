@@ -42,6 +42,23 @@ struct StartupItemsView: View {
             }
         }
         .task(id: app.env.isDemo) { await model.loadIfNeeded() }
+        .confirmationDialog(
+            model.pendingToggle.map { "Turn \($0.enabled ? "on" : "off") \($0.item.name)?" } ?? "",
+            isPresented: Binding(get: { model.pendingToggle != nil }, set: { if !$0 { model.pendingToggle = nil } }),
+            presenting: model.pendingToggle
+        ) { pending in
+            Button(pending.enabled ? "Turn On" : "Turn Off") { Task { await model.confirmPendingToggle(app: app) } }
+            Button("Cancel", role: .cancel) { model.pendingToggle = nil }
+        } message: { pending in
+            Text(toggleMessage(pending))
+        }
+    }
+
+    private func toggleMessage(_ pending: StartupModel.PendingToggle) -> String {
+        let command = pending.enabled ? "launchctl enable and load" : "launchctl disable and unload"
+        let effect = pending.enabled ? "It starts now and at every login." : "It stops now and does not start at login until you turn it back on."
+        let admin = pending.item.requiresAdmin ? " macOS asks for your password." : ""
+        return "\(effect) CleanAnalog runs \(command) for \(pending.item.label).\(admin)"
     }
 
     private var meta: String? {
@@ -131,7 +148,7 @@ struct StartupItemsView: View {
         } else {
             Toggle("", isOn: Binding(
                 get: { item.isActive },
-                set: { newValue in Task { await model.setEnabled(newValue, item: item, app: app) } }
+                set: { newValue in model.requestToggle(newValue, item: item, app: app) }
             ))
             .toggleStyle(CAToggleStyle())
             .labelsHidden()

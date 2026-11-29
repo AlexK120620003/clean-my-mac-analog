@@ -48,6 +48,9 @@ public struct LeftoverIndex: Sendable {
 /// ("group.com.x.app", "<TEAMID>.com.x.app"). When several installed apps match, the longest
 /// bundle ID wins, so "com.x.app.pro.plist" goes to "com.x.app.pro", not to "com.x.app".
 ///
+/// Also high: a folder in Application Support or Caches whose whole name is the app's own
+/// display name ("Claude" for Claude.app), when no other installed app could claim it.
+///
 /// Low confidence (never pre-selected): same name as the app ("Docker Desktop" for Docker),
 /// same vendor prefix ("com.docker.vmnetd" for "com.docker.docker"), or a group container of the
 /// same signing team. Low matches are dropped when the entry belongs to another installed app, or
@@ -113,7 +116,11 @@ public struct LeftoverMatcher: Sendable {
                 continue // Apple's own data is never a leftover of a third-party app.
             }
             if case let (owner, reason)? = lowOwner(name: entry.name, key: key) {
-                byApp[owner.id, default: []].append(match(entry, .low, reason))
+                if Self.isNamedAfter(owner, key: key, root: entry.root) {
+                    byApp[owner.id, default: []].append(match(entry, .high, "Folder named after the app"))
+                } else {
+                    byApp[owner.id, default: []].append(match(entry, .low, reason))
+                }
                 continue
             }
             unowned.append(entry)
@@ -193,6 +200,16 @@ public struct LeftoverMatcher: Sendable {
     }
 
     // MARK: Helpers
+
+    /// User locations where apps conventionally create a folder named exactly after themselves.
+    static let namedFolderLocations: Set<LeftoverLocation> = [.applicationSupport, .caches]
+
+    /// Whole-name match with the app's display name (not an alternate or executable name, not a prefix).
+    static func isNamedAfter(_ app: InstalledApp, key: String, root: LeftoverSearchRoot) -> Bool {
+        guard namedFolderLocations.contains(root.location), !root.requiresAdmin else { return false }
+        let name = app.name.trimmingCharacters(in: .whitespaces).lowercased()
+        return name.count >= 3 && !genericNames.contains(name) && key == name
+    }
 
     private func match(_ entry: LeftoverIndex.Entry, _ confidence: LeftoverConfidence, _ reason: String) -> LeftoverMatch {
         LeftoverMatch(url: entry.url, location: entry.root.location, confidence: confidence, reason: reason,
