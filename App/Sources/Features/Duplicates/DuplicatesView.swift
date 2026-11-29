@@ -16,7 +16,7 @@ struct DuplicatesView: View {
     var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                ModuleHeader("Duplicates", subtitle: "Identical files in more than one place, and photos that look alike.", meta: meta) {
+                ModuleHeader("Duplicates", subtitle: "Identical files, and photos that look alike.", meta: meta) {
                     headerActions
                     SegmentedPill([(DuplicatesModel.Tab.duplicates, "Duplicates", nil), (.similar, "Similar Photos", nil)], selection: $tab)
                 }
@@ -53,25 +53,24 @@ struct DuplicatesView: View {
     // MARK: Header
 
     private var meta: String? {
-        let place = model.rootTitle
         switch tab {
         case .duplicates:
             switch model.phase {
             case .results:
                 guard let result = model.result else { return nil }
                 let ago = result.finishedAt.formatted(.relative(presentation: .named))
-                return "\(place) · scanned \(ago) · \(CountFormat.items(result.filesSeen)) compared" + (app.env.isDemo ? " · demo data" : "")
-            case .scanning: return "\(place) · scanning…"
-            default: return place
+                return "Scanned \(ago)" + (app.env.isDemo ? " · demo data" : "")
+            case .scanning: return "Scanning…"
+            default: return nil
             }
         case .similar:
             switch model.photoPhase {
             case .results:
                 guard let result = model.photoResult else { return nil }
                 let ago = result.finishedAt.formatted(.relative(presentation: .named))
-                return "\(place) · scanned \(ago) · \(CountFormat.grouped(result.photosAnalyzed)) photos"
-            case .scanning: return "\(place) · analysing photos…"
-            default: return place
+                return "Scanned \(ago) · \(CountFormat.grouped(result.photosAnalyzed)) photos"
+            case .scanning: return "Analysing photos…"
+            default: return nil
             }
         }
     }
