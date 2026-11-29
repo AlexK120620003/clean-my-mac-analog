@@ -266,7 +266,7 @@ struct BluetoothTests {
     @Test func parsesConnectedFirst() {
         let devices = BluetoothProfileParser.parse(Data(Self.json.utf8))
         #expect(devices.map(\.name) == ["Keychron K4", "MX Master 4", "Alex’s AirPods Pro", "Alex’s Apple Watch", "iPhone (Alex)", "MAJOR IV"])
-        #expect(devices.prefix(3).allSatisfy(\.isConnected))
+        #expect(devices.prefix(3).allSatisfy { $0.isConnected })
         #expect(!devices[3].isConnected)
         #expect(devices.map(\.kind) == [.keyboard, .mouse, .headphones, .watch, .phone, .headphones])
     }
