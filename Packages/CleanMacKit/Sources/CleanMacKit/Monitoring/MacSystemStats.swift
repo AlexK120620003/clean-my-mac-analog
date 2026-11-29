@@ -27,15 +27,15 @@ public struct MacSystemStats: SystemStatsService {
     }
 
     public func cpuTopology() -> CPUTopology {
-        let levels = Sysctl.int("hw.nperflevels") ?? 1
         let total = Sysctl.int("hw.logicalcpu") ?? ProcessInfo.processInfo.activeProcessorCount
-        guard levels >= 2,
-              let performance = Sysctl.int("hw.perflevel0.logicalcpu"),
-              let efficiency = Sysctl.int("hw.perflevel1.logicalcpu"),
-              performance + efficiency == total
-        else { return .uniform(total) }
-        // Apple Silicon numbers the efficiency cluster first (cpu0 is an E core on M1 to M4).
-        return CPUTopology(performanceCores: performance, efficiencyCores: efficiency, efficiencyFirst: true)
+        let levels = Sysctl.int("hw.nperflevels") ?? 1
+        guard levels >= 2 else { return .uniform(total) }
+        let clusters = (0..<levels).compactMap { level -> CPUTopology.Cluster? in
+            guard let cores = Sysctl.int("hw.perflevel\(level).logicalcpu") else { return nil }
+            return CPUTopology.Cluster(name: Sysctl.string("hw.perflevel\(level).name") ?? "", cores: cores)
+        }
+        guard clusters.reduce(0, { $0 + $1.cores }) == total else { return .uniform(total) }
+        return CPUTopology(clusters: clusters, slowestFirst: true)
     }
 }
 
@@ -177,6 +177,16 @@ enum Sysctl {
         default:
             return nil
         }
+    }
+}
+
+extension Sysctl {
+    static func string(_ name: String) -> String? {
+        var size = 0
+        guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+        var buffer = [CChar](repeating: 0, count: size)
+        guard sysctlbyname(name, &buffer, &size, nil, 0) == 0 else { return nil }
+        return String(cString: buffer)
     }
 }
 

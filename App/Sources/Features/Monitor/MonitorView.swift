@@ -101,12 +101,12 @@ struct MonitorView: View {
                 Text("Per core").font(Typo.caption).foregroundStyle(Palette.textSecondary)
                 HStack(alignment: .bottom, spacing: stats.cores.count > 12 ? 2 : 5) {
                     ForEach(Array(stats.cores.enumerated()), id: \.offset) { i, value in
-                        let performance = i < stats.corePerformance.count ? stats.corePerformance[i] : true
+                        let fastest = i < stats.coreIsFastest.count ? stats.coreIsFastest[i] : true
                         VStack(spacing: 4) {
                             GeometryReader { g in
                                 ZStack(alignment: .bottom) {
                                     RoundedRectangle(cornerRadius: 4).fill(Palette.fillTrack)
-                                    RoundedRectangle(cornerRadius: 4).fill(performance ? Palette.accent : Palette.viz3)
+                                    RoundedRectangle(cornerRadius: 4).fill(fastest ? Palette.accent : Palette.viz3)
                                         .frame(height: g.size.height * min(value, 100) / 100)
                                 }
                             }

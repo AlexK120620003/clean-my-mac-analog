@@ -42,26 +42,34 @@ struct CPULoadTests {
 
 @Suite("CPU topology")
 struct CPUTopologyTests {
-    @Test func appleSiliconEfficiencyFirst() {
-        let t = CPUTopology(performanceCores: 4, efficiencyCores: 6, efficiencyFirst: true)
-        #expect(t.kind(ofCore: 0) == .efficiency)
-        #expect(t.kind(ofCore: 6) == .performance)
-        #expect(t.label(ofCore: 0) == "E1")
-        #expect(t.label(ofCore: 6) == "P1")
-        #expect(t.label(ofCore: 9) == "P4")
-        #expect(t.displayOrder == [6, 7, 8, 9, 0, 1, 2, 3, 4, 5])
+    private let m4 = CPUTopology(clusters: [.init(name: "Performance", cores: 4), .init(name: "Efficiency", cores: 6)], slowestFirst: true)
+    // M5 Pro as read on Alex's Mac: cpu0-11 are the 12 "Performance" cores, cpu12-17 the 6 "Super" cores.
+    private let m5Pro = CPUTopology(clusters: [.init(name: "Super", cores: 6), .init(name: "Performance", cores: 12)], slowestFirst: true)
+
+    @Test func slowestClusterComesFirstInKernelOrder() {
+        #expect(m4.label(ofCore: 0) == "E1")
+        #expect(m4.label(ofCore: 5) == "E6")
+        #expect(m4.label(ofCore: 6) == "P1")
+        #expect(m4.label(ofCore: 9) == "P4")
+        #expect(m4.isFastest(core: 6))
+        #expect(!m4.isFastest(core: 0))
+        #expect(m4.displayOrder == [6, 7, 8, 9, 0, 1, 2, 3, 4, 5])
     }
 
-    @Test func performanceFirst() {
-        let t = CPUTopology(performanceCores: 2, efficiencyCores: 2, efficiencyFirst: false)
-        #expect((0..<4).map(t.label(ofCore:)) == ["P1", "P2", "E1", "E2"])
-        #expect(t.displayOrder == [0, 1, 2, 3])
+    @Test func m5ProSuperCores() {
+        #expect(m5Pro.coreCount == 18)
+        #expect(m5Pro.label(ofCore: 0) == "P1")
+        #expect(m5Pro.label(ofCore: 12) == "S1")
+        #expect(m5Pro.label(ofCore: 17) == "S6")
+        #expect(m5Pro.displayOrder.prefix(6) == [12, 13, 14, 15, 16, 17])
+        #expect(m5Pro.summary == "6 super, 12 performance")
     }
 
     @Test func intelHasNoPrefix() {
         let t = CPUTopology.uniform(4)
         #expect(t.label(ofCore: 2) == "3")
         #expect(t.summary == "4 cores")
+        #expect(t.displayOrder == [0, 1, 2, 3])
     }
 }
 

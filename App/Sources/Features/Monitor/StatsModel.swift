@@ -16,7 +16,7 @@ final class StatsModel {
     private(set) var cpuHistory = MetricHistory(capacity: historyLength)        // total %, 0...100
     private(set) var cpuSystemHistory = MetricHistory(capacity: historyLength)  // system %, 0...100
     private(set) var memoryHistory = MetricHistory(capacity: historyLength)     // used %, 0...100
-    /// Per-core load in percent, in `topology.displayOrder` (performance cores first).
+    /// Per-core load in percent, in `topology.displayOrder` (fastest cluster first).
     private(set) var cores: [Double]
 
     // Network and battery belong to WP12. Until then they stay simulated so the cards keep
@@ -96,7 +96,7 @@ final class StatsModel {
     var cpuSystemNow: Double { cpuSystemHistory.last }
     var cpuUserNow: Double { max(0, cpuNow - cpuSystemNow) }
     var coreLabels: [String] { topology.displayOrder.map(topology.label(ofCore:)) }
-    var corePerformance: [Bool] { topology.displayOrder.map { topology.kind(ofCore: $0) == .performance } }
+    var coreIsFastest: [Bool] { topology.displayOrder.map { topology.isFastest(core: $0) } }
 
     var memoryBreakdown: MemoryBreakdown { snapshot?.memory ?? .empty }
     var pressure: SystemSnapshot.MemoryPressure { snapshot?.memoryPressure ?? .normal }

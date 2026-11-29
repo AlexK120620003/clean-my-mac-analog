@@ -62,55 +62,74 @@ public enum CPULoadCalculator {
     }
 }
 
-/// Core layout. On Apple Silicon `hw.perflevel0` is the performance cluster and `hw.perflevel1`
-/// the efficiency cluster. Intel Macs report a single level, so everything counts as performance.
+/// Core layout by cluster. `hw.perflevel0` is the fastest cluster, higher levels are slower.
+/// Names come from the kernel: "Performance" / "Efficiency" on M1 to M4, "Super" / "Performance"
+/// on M5 Pro. Apple Silicon numbers the slowest cluster first (cpu0 is in the last perflevel;
+/// checked in the IODeviceTree on an M5 Pro). Intel Macs report one level.
 public struct CPUTopology: Sendable, Equatable {
-    public var performanceCores: Int
-    public var efficiencyCores: Int
-    /// True when the kernel numbers efficiency cores first (Apple Silicon: cpu0... are E cores).
-    public var efficiencyFirst: Bool
-
-    public init(performanceCores: Int, efficiencyCores: Int, efficiencyFirst: Bool) {
-        self.performanceCores = performanceCores
-        self.efficiencyCores = efficiencyCores
-        self.efficiencyFirst = efficiencyFirst
+    public struct Cluster: Sendable, Equatable {
+        public var name: String
+        public var cores: Int
+        public init(name: String, cores: Int) {
+            self.name = name
+            self.cores = cores
+        }
+        /// One-letter prefix for core labels ("S1", "P3", "E2"); empty for an unnamed cluster.
+        public var letter: String { name.first.map { String($0).uppercased() } ?? "" }
     }
 
-    public var coreCount: Int { performanceCores + efficiencyCores }
+    /// Fastest first (perflevel0 first).
+    public var clusters: [Cluster]
+    /// True when kernel core indices start with the slowest cluster.
+    public var slowestFirst: Bool
+
+    public init(clusters: [Cluster], slowestFirst: Bool) {
+        self.clusters = clusters.filter { $0.cores > 0 }
+        self.slowestFirst = slowestFirst
+    }
 
     public static func uniform(_ cores: Int) -> CPUTopology {
-        CPUTopology(performanceCores: cores, efficiencyCores: 0, efficiencyFirst: false)
+        CPUTopology(clusters: [Cluster(name: "", cores: cores)], slowestFirst: false)
     }
 
-    public enum Kind: Sendable, Equatable { case performance, efficiency }
+    public var coreCount: Int { clusters.reduce(0) { $0 + $1.cores } }
 
-    /// Kind of the core at kernel index `index`.
-    public func kind(ofCore index: Int) -> Kind {
-        guard efficiencyCores > 0 else { return .performance }
-        if efficiencyFirst { return index < efficiencyCores ? .efficiency : .performance }
-        return index < performanceCores ? .performance : .efficiency
+    /// Clusters in kernel index order.
+    private var kernelOrder: [Int] {
+        let indices = Array(clusters.indices)
+        return slowestFirst ? indices.reversed() : indices
     }
 
-    /// Short label like "P1" or "E3", numbered within each cluster.
-    public func label(ofCore index: Int) -> String {
-        let kind = kind(ofCore: index)
-        let firstOfKind: Int
-        switch (kind, efficiencyFirst) {
-        case (.efficiency, true), (.performance, false): firstOfKind = 0
-        case (.performance, true): firstOfKind = efficiencyCores
-        case (.efficiency, false): firstOfKind = performanceCores
+    /// Index into `clusters` for the core at kernel index `core`, and its position inside the cluster.
+    public func cluster(ofCore core: Int) -> (cluster: Int, position: Int) {
+        var start = 0
+        for c in kernelOrder {
+            if core < start + clusters[c].cores { return (c, core - start) }
+            start += clusters[c].cores
         }
-        let prefix = efficiencyCores == 0 ? "" : (kind == .performance ? "P" : "E")
-        return "\(prefix)\(index - firstOfKind + 1)"
+        return (max(clusters.count - 1, 0), max(core - start, 0))
     }
 
-    /// Kernel indices ordered for display: performance cores first, then efficiency cores.
+    /// True for cores of the fastest cluster (drawn in the accent color).
+    public func isFastest(core: Int) -> Bool { cluster(ofCore: core).cluster == 0 }
+
+    /// Short label like "S1" or "E3", numbered within each cluster; plain numbers on Intel.
+    public func label(ofCore core: Int) -> String {
+        guard !clusters.isEmpty else { return "\(core + 1)" }
+        let (c, position) = cluster(ofCore: core)
+        let prefix = clusters.count > 1 ? clusters[c].letter : ""
+        return "\(prefix)\(position + 1)"
+    }
+
+    /// Kernel indices ordered for display: fastest cluster first.
     public var displayOrder: [Int] {
         let all = Array(0..<coreCount)
-        return all.filter { kind(ofCore: $0) == .performance } + all.filter { kind(ofCore: $0) == .efficiency }
+        return clusters.indices.flatMap { c in all.filter { cluster(ofCore: $0).cluster == c } }
     }
 
+    /// "6 Super, 12 Performance" or "8 cores".
     public var summary: String {
-        efficiencyCores == 0 ? "\(performanceCores) cores" : "\(performanceCores) performance, \(efficiencyCores) efficiency"
+        guard clusters.count > 1 else { return "\(coreCount) cores" }
+        return clusters.map { "\($0.cores) \($0.name.isEmpty ? "cores" : $0.name.lowercased())" }.joined(separator: ", ")
     }
 }
