@@ -200,7 +200,19 @@ private struct DuplicateGroupsSection: View {
             .padding(.horizontal, Space.gutter)
             .padding(.bottom, Space.s)
 
-            if model.groups.isEmpty {
+            if model.projectOnlyGroupCount > 0 {
+                HStack {
+                    Toggle(isOn: Binding(get: { model.showProjectGroups }, set: { model.showProjectGroups = $0 })) {
+                        Text("Show \(CountFormat.grouped(model.projectOnlyGroupCount)) groups found only inside project folders (git, databases)")
+                            .font(Typo.caption).foregroundStyle(Palette.textSecondary)
+                    }
+                    .toggleStyle(CAToggleStyle())
+                    Spacer()
+                }
+                .padding(.horizontal, Space.gutter)
+                .padding(.bottom, Space.s)
+            }
+            if model.visibleGroups.isEmpty {
                 EmptyStateView(title: "No duplicates found",
                                message: "No identical files of 100 KB or more in \(model.root == model.home ? "your home folder, outside Library" : model.rootTitle).")
                     .topHairline()
@@ -216,7 +228,7 @@ private struct DuplicateGroupsSection: View {
     private var list: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                ForEach(model.groups) { group in
+                ForEach(model.visibleGroups) { group in
                     groupRow(group)
                     if model.expanded.contains(group.id) {
                         let keeper = model.keeperIndex(group)
@@ -274,8 +286,8 @@ private struct DuplicateGroupsSection: View {
                 .fixedSize()
             }
             if file.inCodeProject {
-                Tag(text: "In a code project", symbol: "chevron.left.forwardslash.chevron.right")
-                    .help("This copy is inside a folder with a .git repository. It is never selected for you: removing it could break the project.")
+                Tag(text: "Project folder", symbol: "chevron.left.forwardslash.chevron.right")
+                    .help("This copy is inside a git, hg or svn working copy or a PostgreSQL data folder. It is never selected for you: removing it could break the project.")
             }
             if !selectable {
                 Tag(text: "Protected", symbol: "lock").help("This location is protected from removal (home folder root or an exclusion).")

@@ -144,8 +144,11 @@ public struct DuplicateScanner: Sendable {
     }
 }
 
-/// "Is this file inside a git working copy": looks for `.git` in each parent folder up to home.
+/// "Is this file inside a project folder": a parent folder up to home holds a version control
+/// folder (`.git`, `.hg`, `.svn`) or is a PostgreSQL data folder (`PG_VERSION`). Files there are
+/// part of something bigger; removing one copy can break a build or a database.
 final class CodeProjectDetector: @unchecked Sendable {
+    static let markers = [".git", ".hg", ".svn", "PG_VERSION"]
     private let reader: DirectoryReader
     private let stopAt: String
     private let lock = NSLock()
@@ -165,7 +168,7 @@ final class CodeProjectDetector: @unchecked Sendable {
         lock.lock()
         if let known = cache[folder] { lock.unlock(); return known }
         lock.unlock()
-        let here = (try? reader.entry(atPath: DiskPath.join(folder, ".git"))) != nil
+        let here = Self.markers.contains { (try? reader.entry(atPath: DiskPath.join(folder, $0))) != nil }
         let answer = here || isProjectFolder((folder as NSString).deletingLastPathComponent)
         lock.lock(); cache[folder] = answer; lock.unlock()
         return answer

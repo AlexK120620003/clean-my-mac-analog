@@ -54,6 +54,9 @@ final class DuplicatesModel {
     private(set) var blocked: Set<String> = []
     var selection: Set<String> = []
     var expanded: Set<String> = []
+    /// Groups where every copy is inside a project folder are hidden unless asked for: nothing
+    /// there is selected for you, and build outputs would bury everything else.
+    var showProjectGroups = false
     var rule: KeepRule = .smart {
         didSet { if rule != oldValue { applyRule() } }
     }
@@ -108,7 +111,13 @@ final class DuplicatesModel {
 
     // MARK: Derived (duplicates)
 
-    var wastedBytes: Int64 { groups.reduce(0) { $0 + $1.wastedBytes } }
+    var visibleGroups: [DuplicateGroup] {
+        showProjectGroups ? groups : groups.filter { !$0.files.allSatisfy(\.inCodeProject) }
+    }
+
+    var projectOnlyGroupCount: Int { groups.filter { $0.files.allSatisfy(\.inCodeProject) }.count }
+
+    var wastedBytes: Int64 { visibleGroups.reduce(0) { $0 + $1.wastedBytes } }
 
     var selectedFiles: [DuplicateFile] {
         groups.flatMap(\.files).filter { selection.contains($0.path) }

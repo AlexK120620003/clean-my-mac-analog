@@ -147,24 +147,21 @@ public enum SimilarPhotoGrouper {
         .sorted { $0.extraBytes != $1.extraBytes ? $0.extraBytes > $1.extraBytes : $0.id < $1.id }
     }
 
-    /// "Keep best": aesthetics when every photo has it, otherwise sharpness relative to the
-    /// sharpest photo (70%) and resolution relative to the largest (30%). Ties: bigger file, newer.
+    /// "Keep best": first drop photos with clearly fewer pixels than the largest (a resized
+    /// export is never the best copy, whatever it scores on a thumbnail), then take the highest
+    /// aesthetics score when every photo has one, otherwise the sharpest. Ties: bigger file, newer.
     public static func bestIndex(_ photos: [SimilarPhoto]) -> Int {
         guard photos.count > 1 else { return 0 }
-        let scores: [Double]
-        if photos.allSatisfy({ $0.aesthetics != nil }) {
-            scores = photos.map { $0.aesthetics ?? 0 }
-        } else {
-            let maxSharp = photos.compactMap(\.sharpness).max() ?? 0
-            let maxPixels = Double(photos.map(\.pixels).max() ?? 0)
-            scores = photos.map { p in
-                let s = maxSharp > 0 ? (p.sharpness ?? 0) / maxSharp : 0
-                let r = maxPixels > 0 ? Double(p.pixels) / maxPixels : 0
-                return 0.7 * s + 0.3 * r
-            }
+        let maxPixels = photos.map(\.pixels).max() ?? 0
+        let eligible = photos.indices.filter { Double(photos[$0].pixels) >= 0.75 * Double(maxPixels) }
+        let useAesthetics = eligible.allSatisfy { photos[$0].aesthetics != nil }
+        func score(_ i: Int) -> Double {
+            useAesthetics ? photos[i].aesthetics ?? 0 : photos[i].sharpness ?? 0
         }
-        return photos.indices.max { a, b in
-            if abs(scores[a] - scores[b]) > 1e-9 { return scores[a] < scores[b] }
+        return eligible.max { a, b in
+            let sa = score(a), sb = score(b)
+            if abs(sa - sb) > 1e-9 { return sa < sb }
+            if photos[a].pixels != photos[b].pixels { return photos[a].pixels < photos[b].pixels }
             if photos[a].allocatedSize != photos[b].allocatedSize { return photos[a].allocatedSize < photos[b].allocatedSize }
             return (photos[a].date ?? .distantPast) < (photos[b].date ?? .distantPast)
         } ?? 0

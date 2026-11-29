@@ -31,7 +31,8 @@ public struct DuplicateFile: Sendable, Hashable, Identifiable {
     /// Logical size and modification date at hashing time. Checked again before removal.
     public let logicalSize: Int64
     public let modified: Date?
-    /// Inside a folder with a `.git` (a code project): never auto-selected, removing it can break a build.
+    /// Inside a project folder (git/hg/svn working copy or a PostgreSQL data folder): never
+    /// auto-selected, removing it can break a build or a database.
     public var inCodeProject: Bool
 
     public var url: URL { URL(fileURLWithPath: path) }
