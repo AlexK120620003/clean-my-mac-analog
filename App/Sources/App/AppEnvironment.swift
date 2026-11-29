@@ -39,7 +39,7 @@ struct AppEnvironment: Sendable {
                 log: log,
                 store: JSONMaintenanceRunStore(fileURL: JSONMaintenanceRunStore.defaultURL(home: home)),
                 userID: UInt32(getuid()),
-                isAppRunning: { await RunningApps.isRunning(bundleID: $0) }
+                isAppRunning: { id in await MainActor.run { RunningApps.bundleIdentifiers().contains(id) } }
             ),
             isDemo: false
         )
