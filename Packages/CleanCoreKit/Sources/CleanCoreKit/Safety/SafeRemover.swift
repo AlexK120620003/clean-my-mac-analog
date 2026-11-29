@@ -73,12 +73,15 @@ public struct SafeRemover: Remover {
             estimated += item.sizeBytes
         }
 
-        var measured: Int64?
-        if let before = freeBefore, let after = operations.volumeAvailableCapacity(for: volume) {
-            measured = max(0, after - before)
-        }
         // Report "delete" only when every removed item was deleted permanently.
         let reportMode: RemoveMode = modesUsed == [.delete] ? .delete : .trash
+        // The free space delta only means something for permanent deletes: the Trash lives on the
+        // same volume, so moving items there frees nothing until it is emptied (the delta is ~0).
+        var measured: Int64?
+        if reportMode == .delete, let before = freeBefore,
+           let after = operations.volumeAvailableCapacity(for: volume) {
+            measured = max(0, after - before)
+        }
 
         let report = RemoveReport(
             freedBytesEstimated: estimated,

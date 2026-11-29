@@ -314,7 +314,10 @@ struct JunkRemovalPlanTests {
         let both = JunkRemovalPlan.merge([trashed, deleted], dryRun: false)
         #expect(both.mode == .trash)
         #expect(both.freedBytesEstimated == 15)
-        #expect(both.freedBytesMeasured == 10)
+        // Mixed Trash + delete: the volume delta covers only part of it, so no measured total.
+        #expect(both.freedBytesMeasured == nil)
+        #expect(both.freedBytes == 15)
+        #expect(JunkRemovalPlan.merge([deleted], dryRun: false).freedBytesMeasured == 10)
         #expect(both.succeeded == ["b", "a"])
         #expect(both.skippedNeedsAdmin == ["c"])
         #expect(JunkRemovalPlan.merge([deleted], dryRun: false).mode == .delete)
