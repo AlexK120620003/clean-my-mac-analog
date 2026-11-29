@@ -19,7 +19,7 @@ struct CleanAnalogApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandMenu("Scan") {
-                Button("Smart Scan") { model.selection = .overview; model.junk.startScan(settings: model.settings) }
+                Button("Smart Scan") { model.selection = .overview; model.smartScan.start(app: model) }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
             }
         }
