@@ -44,7 +44,8 @@ struct HealthScoreTests {
         #expect(DiskLevel.of(freeBytes: 12 * gb, totalBytes: 500 * gb) == .low)       // under 15 GB
         #expect(DiskLevel.of(freeBytes: 40 * gb, totalBytes: 500 * gb) == .low)       // 8 percent
         #expect(DiskLevel.of(freeBytes: 4 * gb, totalBytes: 500 * gb) == .critical)
-        #expect(DiskLevel.of(freeBytes: 20 * gb, totalBytes: 500 * gb) == .critical)  // 4 percent
+        #expect(DiskLevel.of(freeBytes: 20 * gb, totalBytes: 500 * gb) == .low)       // 4 percent
+        #expect(DiskLevel.of(freeBytes: 8 * gb, totalBytes: 500 * gb) == .critical)   // 1.6 percent
     }
 
     @Test func penaltiesAddUpAndSortBiggestFirst() {

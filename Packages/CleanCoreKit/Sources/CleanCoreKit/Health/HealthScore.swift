@@ -40,9 +40,9 @@ public struct HealthThresholds: Sendable, Equatable {
     /// Low disk: below this fraction of the volume or below `lowDiskBytes`, whichever comes first.
     public var lowDiskFraction = 0.10
     public var lowDiskBytes: Int64 = 15_000_000_000
-    /// Critical disk: below this many bytes or 5 percent.
+    /// Critical disk: below this many bytes or 2 percent.
     public var criticalDiskBytes: Int64 = 5_000_000_000
-    public var criticalDiskFraction = 0.05
+    public var criticalDiskFraction = 0.02
     /// Memory pressure has to stay at warning or above this long before it counts.
     public var pressureDuration: TimeInterval = 120
     /// CPU above this load for `cpuDuration` counts as high.
