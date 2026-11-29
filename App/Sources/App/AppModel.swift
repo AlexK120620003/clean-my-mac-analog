@@ -72,6 +72,7 @@ final class AppModel {
     let junk: JunkModel
     let spaceMap: SpaceMapModel
     let largeFiles: LargeFilesModel
+    let uninstaller: UninstallerModel
     let stats: StatsModel
 
     init() {
@@ -81,6 +82,7 @@ final class AppModel {
         self.junk = JunkModel(env: env)
         self.spaceMap = SpaceMapModel(env: env)
         self.largeFiles = LargeFilesModel(env: env)
+        self.uninstaller = UninstallerModel(env: env)
         self.stats = StatsModel(service: env.systemStats, processes: env.processes)
         self.showOnboarding = !settings.onboardingDone
         // Debug/screenshot helper: `open CleanAnalog.app --args -startScreen junk -autoScan YES`.
@@ -105,6 +107,7 @@ final class AppModel {
         junk.reset(env: env)
         spaceMap.reset(env: env)
         largeFiles.reset(env: env)
+        uninstaller.reset(env: env)
         refreshSystemState()
     }
 
