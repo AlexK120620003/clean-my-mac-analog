@@ -11,27 +11,8 @@ private func daysAgo(_ d: Double) -> Date { Date().addingTimeInterval(-d * 86_40
 
 enum SampleData {
     static let sidebarBadges: [SidebarItem: String] = [
-        .duplicates: "1.8 GB", .downloads: "7.4 GB",
+        .downloads: "7.4 GB",
         .startupItems: "3 new",
-    ]
-
-    // MARK: Duplicates (WP7)
-
-    struct DuplicateGroup: Identifiable {
-        let id = UUID()
-        let name: String
-        let symbol: String
-        let size: Int64
-        let copies: [(path: String, date: Date)]
-        var wasted: Int64 { size * Int64(copies.count - 1) }
-    }
-
-    static let duplicates: [DuplicateGroup] = [
-        .init(name: "IMG_4120.HEIC", symbol: "photo", size: 4 * M, copies: [("~/Pictures/Export", daysAgo(90)), ("~/Downloads", daysAgo(88)), ("~/Desktop/To sort", daysAgo(30))]),
-        .init(name: "ubuntu-24.04-desktop-arm64.iso", symbol: "opticaldiscdrive", size: gb(3.1) / 4, copies: [("~/Downloads", daysAgo(190)), ("~/Developer/vm-images", daysAgo(185))]),
-        .init(name: "Diploma_draft_final_v7.docx", symbol: "doc.text", size: 54 * M, copies: [("~/Documents/Diploma", daysAgo(40)), ("~/Desktop", daysAgo(41)), ("~/Downloads", daysAgo(41))]),
-        .init(name: "brand-assets.zip", symbol: "doc.zipper", size: 420 * M, copies: [("~/Downloads", daysAgo(200)), ("~/Documents/Archive", daysAgo(199))]),
-        .init(name: "invoice-2026-10.pdf", symbol: "doc.richtext", size: 2 * M, copies: [("~/Downloads", daysAgo(50)), ("~/Documents/Finance", daysAgo(49))]),
     ]
 
     // MARK: Downloads & Installers (WP2/WP13)

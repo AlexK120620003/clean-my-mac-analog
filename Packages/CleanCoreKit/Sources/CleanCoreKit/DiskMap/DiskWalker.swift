@@ -34,6 +34,8 @@ public struct WalkOptions: Sendable {
     public var parallelDepth: Int
     /// Expected total, if known (previous scan, volume used bytes). Enables a determinate progress bar.
     public var expectedBytes: Int64?
+    /// Directory names never entered anywhere (Duplicates skips `node_modules` and friends).
+    public var excludedDirectoryNames: Set<String> = []
 
     public init(
         stayOnDevice: Bool = true,
@@ -338,6 +340,7 @@ final class WalkContext: @unchecked Sendable {
     func shouldEnter(_ entry: DiskEntry, path: String) -> Bool {
         if entry.isMountTrigger { return false }
         if options.skipHiddenDirectories, entry.name.hasPrefix(".") { return false }
+        if options.excludedDirectoryNames.contains(entry.name) { return false }
         if options.stayOnDevice, !allowedDevices.contains(entry.device) { return false }
         if excluded.contains(where: { DiskPath.isInside(path, $0) }) { return false }
         lock.lock(); defer { lock.unlock() }
