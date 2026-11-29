@@ -98,8 +98,20 @@ struct OrphanFinderTests {
         let groups = OrphanFinder(fileSystem: fake, now: now).find(installedApps: [chrome, docs]).groups
         let paths = groups.flatMap(\.items).map(\.url.lastPathComponent)
         #expect(!paths.contains("Google"))
-        // Same developer as installed apps: offered, but only as low confidence.
-        #expect(groups.first { $0.bundleIDs == ["com.google.drivefs"] }?.confidence == .low)
+        // "google" is a word of the installed apps' names, so Drive's data is not offered either.
+        #expect(!groups.contains { $0.id == "com.google" })
+    }
+
+    @Test func sameVendorAsInstalledAppIsLowConfidence() async {
+        let now = Date()
+        let fake = FakeHome.make(now: now)
+        let old = now.addingTimeInterval(-90 * 86_400)
+        fake.addFile("/Users/alex/Library/Containers/com.acme.reports/Data/x", size: 1_000, modified: old)
+        let a = InstalledApp(url: URL(fileURLWithPath: "/Applications/Writer.app"), bundleID: "com.acme.writer", name: "Writer", source: .direct)
+        let b = InstalledApp(url: URL(fileURLWithPath: "/Applications/Sheets.app"), bundleID: "com.acme.sheets", name: "Sheets", source: .direct)
+        let group = OrphanFinder(fileSystem: fake, now: now).find(installedApps: [a, b]).groups.first { $0.id == "com.acme" }
+        #expect(group?.confidence == .low)
+        #expect(group?.reason.hasPrefix("Same developer as") == true)
     }
 
     @Test func helperNamedAfterInstalledAppIsDropped() async {
