@@ -24,6 +24,8 @@ struct AppEnvironment: Sendable {
     let maintenance: MaintenanceService
     /// Startup items: launchd, Background Task Management, signatures. WP4.
     let launchItems: LaunchItemService
+    /// Browser databases, TCC.db, Wi-Fi and recent items. WP8.
+    let privacy: PrivacyServices
     /// WP9: update sources (Sparkle, Homebrew, App Store) and the orphan search helpers.
     let updates: UpdatesServices
     /// WP7: file contents for duplicate hashing, Vision features for Similar Photos.
@@ -63,6 +65,7 @@ struct AppEnvironment: Sendable {
                 isAppRunning: { id in await MainActor.run { RunningApps.bundleIdentifiers().contains(id) } }
             ),
             launchItems: MacLaunchItemService(fileSystem: MacFileSystem(homeDirectory: home)),
+            privacy: .live(),
             updates: .live(),
             duplicates: MacDuplicateServices.live(),
             devices: .live(),
@@ -102,6 +105,7 @@ struct AppEnvironment: Sendable {
                 isAppRunning: { _ in false }
             ),
             launchItems: DemoLaunchItemService(home: fake.homeDirectory.path),
+            privacy: .demo(fake),
             updates: .demo(fake),
             duplicates: DuplicateServices(contentReader: duplicateContents, imageFeatures: nil),
             devices: .live(),

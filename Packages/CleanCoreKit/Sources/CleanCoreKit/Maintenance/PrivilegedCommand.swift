@@ -19,6 +19,9 @@ public struct PrivilegedCommand: Sendable, Hashable, CustomStringConvertible {
         case purge = "/usr/sbin/purge"
         case diskutil = "/usr/sbin/diskutil"
         case periodic = "/usr/sbin/periodic"
+        // WP8 (Privacy): forget Wi-Fi networks, reset TCC decisions stored in the system database.
+        case networksetup = "/usr/sbin/networksetup"
+        case tccutil = "/usr/bin/tccutil"
 
         public var name: String { rawValue.split(separator: "/").last.map(String.init) ?? rawValue }
     }

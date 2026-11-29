@@ -76,6 +76,7 @@ final class AppModel {
     let stats: StatsModel
     let maintenance: MaintenanceModel
     let startup: StartupModel
+    let privacy: PrivacyModel
     let updates: UpdatesModel
     let leftovers: LeftoversModel
     let duplicates: DuplicatesModel
@@ -96,6 +97,7 @@ final class AppModel {
         self.stats = StatsModel(service: env.systemStats, processes: env.processes, devices: env.devices)
         self.maintenance = MaintenanceModel(env: env)
         self.startup = StartupModel(env: env)
+        self.privacy = PrivacyModel(env: env)
         self.updates = UpdatesModel(env: env)
         self.leftovers = LeftoversModel(env: env)
         self.duplicates = DuplicatesModel(env: env)
@@ -130,6 +132,7 @@ final class AppModel {
         uninstaller.reset(env: env)
         maintenance.reset(env: env)
         startup.reset(env: env)
+        privacy.reset(env: env)
         updates.reset(env: env)
         leftovers.reset(env: env)
         duplicates.reset(env: env)

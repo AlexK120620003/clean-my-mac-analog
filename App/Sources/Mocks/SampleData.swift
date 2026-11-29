@@ -71,33 +71,6 @@ enum SampleData {
 
     enum Signature: String { case notarized = "Signed and notarized", signed = "Signed", unsigned = "Unsigned" }
 
-    // MARK: Privacy (WP8)
-
-    struct BrowserData: Identifiable {
-        let id = UUID()
-        let name: String
-        let symbol: String
-        let running: Bool
-        let types: [(name: String, detail: String)]
-    }
-
-    static let browsers: [BrowserData] = [
-        .init(name: "Safari", symbol: "safari", running: true, types: [("History", "18,402 visits"), ("Cookies", "1,214 sites"), ("Cache", "640 MB"), ("Downloads list", "312 entries"), ("Autofill", "88 entries")]),
-        .init(name: "Google Chrome", symbol: "globe", running: false, types: [("History", "42,118 visits"), ("Cookies", "2,906 sites"), ("Cache", "1.2 GB"), ("Downloads list", "640 entries"), ("Autofill", "214 entries")]),
-        .init(name: "Arc", symbol: "globe.europe.africa", running: false, types: [("History", "9,880 visits"), ("Cookies", "812 sites"), ("Cache", "410 MB"), ("Downloads list", "120 entries"), ("Autofill", "40 entries")]),
-        .init(name: "Firefox", symbol: "flame", running: false, types: [("History", "2,210 visits"), ("Cookies", "320 sites"), ("Cache", "96 MB"), ("Downloads list", "44 entries"), ("Autofill", "12 entries")]),
-    ]
-
-    static let wifiNetworks = ["Home-5G", "Dublin Airport Free WiFi", "Starbucks", "Hotel Riverside", "eduroam", "Office-Guest"]
-
-    static let appPermissions: [(type: String, symbol: String, apps: [String])] = [
-        ("Camera", "camera", ["Zoom", "Telegram", "Google Chrome"]),
-        ("Microphone", "mic", ["Zoom", "Telegram", "Google Chrome", "Docker"]),
-        ("Screen Recording", "rectangle.dashed.badge.record", ["Zoom", "Figma", "CleanShot X"]),
-        ("Full Disk Access", "externaldrive.badge.checkmark", ["Terminal", "Visual Studio Code"]),
-        ("Accessibility", "accessibility", ["Raycast", "Rectangle", "Docker"]),
-    ]
-
     // MARK: Security (WP10)
 
     struct ProtectionStatus: Identifiable {
