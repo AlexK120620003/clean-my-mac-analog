@@ -338,7 +338,7 @@ enum SampleData {
 }
 
 /// Space Map tree node. WP2 replaces the sample tree with `DiskTreeService` output.
-struct DiskNode: Identifiable, Hashable {
+struct DiskNode: Identifiable, Hashable, Sendable {
     var id: String { name }
     let name: String
     let size: Int64
