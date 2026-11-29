@@ -15,6 +15,8 @@ struct AppEnvironment: Sendable {
     let junkDetails: JunkDetailsProvider
     /// WP2: directory walker, Space Map tree service (with cache), Spotlight "last opened".
     let disk: DiskServices
+    let systemStats: SystemStatsService
+    let processes: ProcessService
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -29,6 +31,8 @@ struct AppEnvironment: Sendable {
             rules: (try? JunkRules.bundled()) ?? [],
             junkDetails: MacJunkDetails(),
             disk: MacDiskServices.live(home: home),
+            systemStats: MacSystemStats(),
+            processes: MacProcessService(),
             isDemo: false
         )
     }
@@ -45,6 +49,9 @@ struct AppEnvironment: Sendable {
             rules: (try? JunkRules.bundled(variables: FakeHome.junkVariables)) ?? [],
             junkDetails: FakeHome.demoJunkDetails(),
             disk: .inMemory(fake),
+            // Demo data only fakes the file system; system readings stay live.
+            systemStats: MacSystemStats(),
+            processes: MacProcessService(),
             isDemo: true
         )
     }

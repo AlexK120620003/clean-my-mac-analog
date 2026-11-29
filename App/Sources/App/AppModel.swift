@@ -72,7 +72,7 @@ final class AppModel {
     let junk: JunkModel
     let spaceMap: SpaceMapModel
     let largeFiles: LargeFilesModel
-    let stats = MockStatsModel()
+    let stats: StatsModel
 
     init() {
         let settings = self.settings
@@ -81,6 +81,7 @@ final class AppModel {
         self.junk = JunkModel(env: env)
         self.spaceMap = SpaceMapModel(env: env)
         self.largeFiles = LargeFilesModel(env: env)
+        self.stats = StatsModel(service: env.systemStats, processes: env.processes)
         self.showOnboarding = !settings.onboardingDone
         // Debug/screenshot helper: `open CleanAnalog.app --args -startScreen junk -autoScan YES`.
         if let start = UserDefaults.standard.string(forKey: "startScreen"), let item = SidebarItem(rawValue: start) {
