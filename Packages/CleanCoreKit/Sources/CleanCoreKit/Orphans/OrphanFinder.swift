@@ -48,7 +48,8 @@ public struct OrphanScanResult: Sendable {
 ///   found as a bundle ID. A plain name alone is too often a system or shared folder.
 ///
 /// Entries are dropped when LaunchServices knows an app with that bundle ID (it is installed
-/// somewhere else), or when a launch agent's program still exists (Homebrew services, updaters).
+/// somewhere else), when a launch agent's program still exists (Homebrew services, updaters),
+/// or when the vendor or app word is the name of an installed app (its helpers and updaters).
 ///
 /// High confidence needs evidence that an app bundle once lived here (a sandbox container,
 /// saved window state, or the same ID in two places, or a launch agent whose program is gone)
@@ -120,9 +121,11 @@ public struct OrphanFinder: Sendable {
         // Words and vendors of installed apps. A plain folder named after one ("Google" while
         // Chrome is installed) may hold that app's data, so it is never offered here.
         var installedWords = Set<String>()
+        var installedNameWords = Set<String>()
         var installedVendors: [String: String] = [:]
         for app in installedApps {
-            for name in [app.name] + app.alternateNames { installedWords.formUnion(Self.words(of: name)) }
+            for name in [app.name] + app.alternateNames { installedNameWords.formUnion(Self.words(of: name)) }
+            installedWords.formUnion(installedNameWords)
             let parts = app.bundleID.lowercased().split(separator: ".")
             if parts.count >= 3 {
                 installedWords.insert(String(parts[1]))
@@ -152,7 +155,10 @@ public struct OrphanFinder: Sendable {
         }
 
         return byKey.compactMap { key, candidates in
-            makeGroup(key: key, candidates: candidates, sameVendorApp: installedVendors[key])
+            // Named like an installed app ("com.discord.discord.ShipIt" while Discord is installed
+            // as "com.hnc.Discord"): probably that app's own helper, never offered.
+            guard groupWords[key, default: []].isDisjoint(with: installedNameWords) else { return nil }
+            return makeGroup(key: key, candidates: candidates, sameVendorApp: installedVendors[key])
         }
         .sorted { ($0.confidence, $0.totalBytes, $1.name) > ($1.confidence, $1.totalBytes, $0.name) }
     }

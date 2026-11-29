@@ -65,7 +65,7 @@ struct UpdatesView: View {
             if pending.isEmpty {
                 Text("macOS \(status?.currentVersion ?? "") is up to date").font(Typo.body)
             } else {
-                Text("macOS update available: \(pending.joined(separator: ", "))").font(Typo.body)
+                Text("Software Update has: \(pending.joined(separator: ", "))").font(Typo.body).lineLimit(2)
             }
             Spacer()
             if let date = status?.lastCheck {

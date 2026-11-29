@@ -102,6 +102,19 @@ struct OrphanFinderTests {
         #expect(groups.first { $0.bundleIDs == ["com.google.drivefs"] }?.confidence == .low)
     }
 
+    @Test func helperNamedAfterInstalledAppIsDropped() async {
+        let now = Date()
+        let fake = FakeHome.make(now: now)
+        let old = now.addingTimeInterval(-90 * 86_400)
+        fake.addFile("/Users/alex/Library/Caches/com.discord.discord.ShipIt/x", size: 1_000, modified: old)
+        fake.addFile("/Users/alex/Library/Preferences/com.discord.discord.ShipIt.plist", size: 1_000, modified: old)
+        let discord = InstalledApp(url: URL(fileURLWithPath: "/Applications/Discord.app"), bundleID: "com.hnc.Discord",
+                                   name: "Discord", source: .direct)
+        let finder = OrphanFinder(fileSystem: fake, now: now)
+        #expect(!finder.find(installedApps: [discord]).groups.contains { $0.id == "com.discord" })
+        #expect(finder.find(installedApps: []).groups.contains { $0.id == "com.discord" })
+    }
+
     @Test func bundleIDShapes() {
         #expect(OrphanFinder.bundleID(fromName: "us.zoom.xos.plist") == "us.zoom.xos")
         #expect(OrphanFinder.bundleID(fromName: "group.com.x.app") == "com.x.app")
