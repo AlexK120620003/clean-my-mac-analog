@@ -11,6 +11,8 @@ struct AppEnvironment: Sendable {
     let volumes: VolumeInfoService
     let log: OperationLogging
     let rules: [CleanupRule]
+    /// System Junk item details that need file contents (iOS backup names). WP1.
+    let junkDetails: JunkDetailsProvider
     /// Root commands from the fixed list in `PrivilegedCommand` (WP6). WP1/WP3/WP4 use this too.
     let privileged: PrivilegedRunner
     let maintenance: MaintenanceService
@@ -29,7 +31,8 @@ struct AppEnvironment: Sendable {
             permissions: MacPermissionService(),
             volumes: MacVolumeInfo(),
             log: log,
-            rules: (try? RuleLoader.bundled().rules) ?? [],
+            rules: (try? JunkRules.bundled()) ?? [],
+            junkDetails: MacJunkDetails(),
             privileged: privileged,
             maintenance: DefaultMaintenanceService(
                 runner: privileged,
@@ -47,7 +50,7 @@ struct AppEnvironment: Sendable {
 
     /// Fake home folder with the sample data from the design brief. Nothing real is touched.
     static func demo() -> AppEnvironment {
-        let fake = FakeHome.make()
+        let fake = FakeHome.makeWithJunk()
         let log = InMemoryOperationLog(records: SampleData.historyRecords)
         // Never executes anything: answers with "[demo] ... (not executed)".
         let privileged = SimulatedPrivilegedRunner(delay: .milliseconds(700))
@@ -57,7 +60,8 @@ struct AppEnvironment: Sendable {
             permissions: DemoPermissions(),
             volumes: DemoVolumes(),
             log: log,
-            rules: (try? RuleLoader.bundled().rules) ?? [],
+            rules: (try? JunkRules.bundled(variables: FakeHome.junkVariables)) ?? [],
+            junkDetails: FakeHome.demoJunkDetails(),
             privileged: privileged,
             maintenance: DefaultMaintenanceService(
                 runner: privileged,
