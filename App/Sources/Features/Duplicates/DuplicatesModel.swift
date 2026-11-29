@@ -84,7 +84,10 @@ final class DuplicatesModel {
 
     init(env: AppEnvironment) {
         self.env = env
-        self.root = env.fileSystem.homeDirectory.path
+        // Debug/screenshot helper: `--args -duplicatesRoot /some/folder`. Removal stays limited
+        // to home by the user-files policy whatever the scanned folder is.
+        self.root = UserDefaults.standard.string(forKey: "duplicatesRoot").map(DiskPath.normalize)
+            ?? env.fileSystem.homeDirectory.path
     }
 
     func reset(env: AppEnvironment) {

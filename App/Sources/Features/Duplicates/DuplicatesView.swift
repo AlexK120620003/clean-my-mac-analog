@@ -41,6 +41,11 @@ struct DuplicatesView: View {
         .animation(.easeOut(duration: 0.15), value: model.confirming)
         .quickLookPreview($previewURL, in: previewList)
         .onAppear {
+            // Debug/screenshot helper: `--args -startScreen duplicates -duplicatesTab similar`.
+            if UserDefaults.standard.string(forKey: "duplicatesTab") == "similar", model.photoPhase == .idle {
+                tab = .similar
+                model.startPhotoScan(settings: app.settings)
+            }
             if model.phase == .idle { model.startScan(settings: app.settings) }
         }
     }
