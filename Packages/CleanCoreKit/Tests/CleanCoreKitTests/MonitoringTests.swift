@@ -62,7 +62,7 @@ struct CPUTopologyTests {
         #expect(m5Pro.label(ofCore: 12) == "S1")
         #expect(m5Pro.label(ofCore: 17) == "S6")
         #expect(m5Pro.displayOrder.prefix(6) == [12, 13, 14, 15, 16, 17])
-        #expect(m5Pro.summary == "6 super, 12 performance")
+        #expect(m5Pro.summary == "6 Super, 12 Performance")
     }
 
     @Test func intelHasNoPrefix() {

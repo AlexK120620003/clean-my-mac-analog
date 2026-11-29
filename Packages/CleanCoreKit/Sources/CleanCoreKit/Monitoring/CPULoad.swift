@@ -130,6 +130,6 @@ public struct CPUTopology: Sendable, Equatable {
     /// "6 Super, 12 Performance" or "8 cores".
     public var summary: String {
         guard clusters.count > 1 else { return "\(coreCount) cores" }
-        return clusters.map { "\($0.cores) \($0.name.isEmpty ? "cores" : $0.name.lowercased())" }.joined(separator: ", ")
+        return clusters.map { "\($0.cores) \($0.name.isEmpty ? "cores" : $0.name)" }.joined(separator: ", ")
     }
 }
