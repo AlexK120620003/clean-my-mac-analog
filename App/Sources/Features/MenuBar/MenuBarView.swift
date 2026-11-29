@@ -7,7 +7,7 @@ struct MenuBarView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openWindow) private var openWindow
 
-    private var stats: MockStatsModel { app.stats }
+    private var stats: StatsModel { app.stats }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,8 +23,10 @@ struct MenuBarView: View {
             .frame(height: 44)
 
             HStack(spacing: 8) {
-                miniChart("CPU", value: Text("\(Int(stats.cpuNow))%"), series: Array(stats.cpu.suffix(18)), color: Palette.accent, range: (0, 40))
-                miniChart("Memory", value: Text("Normal").foregroundColor(Palette.riskSafe), series: Array(stats.memory.suffix(18)), color: Palette.riskSafe, range: (30, 60))
+                miniChart("CPU", value: Text("\(Int(stats.cpuNow))%"), series: Array(stats.cpu.suffix(18)), color: Palette.accent,
+                          range: (0, max(25, stats.cpu.suffix(18).max() ?? 0)))
+                miniChart("Memory", value: Text(stats.pressure.title).foregroundColor(stats.pressure.color),
+                          series: Array(stats.memory.suffix(18)), color: stats.pressure.color, range: (0, 100))
             }
             .padding(.horizontal, 12)
 

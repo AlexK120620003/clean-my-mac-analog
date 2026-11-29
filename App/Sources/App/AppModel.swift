@@ -70,14 +70,15 @@ final class AppModel {
 
     /// Feature models that outlive their views (scan results survive navigation).
     let junk: JunkModel
+    let stats: StatsModel
     let startup: StartupModel
-    let stats = MockStatsModel()
 
     init() {
         let settings = self.settings
         let env = settings.demoData ? AppEnvironment.demo() : AppEnvironment.live()
         self.env = env
         self.junk = JunkModel(env: env)
+        self.stats = StatsModel(service: env.systemStats, processes: env.processes)
         self.startup = StartupModel(env: env)
         self.showOnboarding = !settings.onboardingDone
         // Debug/screenshot helper: `open CleanAnalog.app --args -startScreen junk -autoScan YES`.
