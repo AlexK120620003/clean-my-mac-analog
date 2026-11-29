@@ -65,7 +65,7 @@ struct MenuBarView: View {
             HStack(spacing: 8) {
                 Button {
                     open(.overview)
-                    app.junk.startScan(settings: app.settings)
+                    app.smartScan.start(app: app)
                 } label: { Label("Smart Scan", systemImage: Symbol.smartScan) }
                 .buttonStyle(CAButtonStyle(.primary, size: .large, fullWidth: true))
                 Button("Open CleanAnalog") { open(nil) }
