@@ -69,6 +69,7 @@ design/mockups/   исходники макетов из Claude Design
 
 - Каждый пакет пишет в свои папки: `Packages/*/Sources/*/<Module>/`, `App/Sources/Features/<Module>/`, свои тесты.
 - Удаление файлов только через `SafeRemover`. Никаких `FileManager.removeItem` в фичах.
+- Команды от root только через `env.privileged` (`PrivilegedRunner`) и фабрики `PrivilegedCommand` (фиксированный список, `CleanCoreKit/Maintenance/PrivilegedCommand.swift`). Новая команда: своя фабрика в `extension PrivilegedCommand` и, если нужно, кейс в `Executable`, отдельным contract change.
 - UI берёт цвета и шрифты только из `CleanUI` (`Palette.*`, `Typo.*`), иконки из `Symbol.*` (карта SF Symbols из макета 1a).
 - Новый сервис: протокол в `CleanCoreKit/Services`, реализация в `CleanMacKit`, одна строка в `AppEnvironment`.
 - Изменения общих типов в `Models.swift` отдельным маленьким PR.
@@ -82,7 +83,6 @@ design/mockups/   исходники макетов из Claude Design
 | Uninstaller | WP3 |
 | Startup Items | WP4 |
 | Monitor, Live health, меню-бар (CPU, память, сеть, батарея) | WP5, WP12 |
-| Maintenance (кнопки показывают команду, но не выполняют) | WP6 |
 | Duplicates и Similar Photos | WP7 |
 | Privacy | WP8 |
 | Updates, Leftovers | WP9 |

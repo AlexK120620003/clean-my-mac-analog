@@ -70,6 +70,7 @@ final class AppModel {
 
     /// Feature models that outlive their views (scan results survive navigation).
     let junk: JunkModel
+    let maintenance: MaintenanceModel
     let stats = MockStatsModel()
 
     init() {
@@ -77,12 +78,14 @@ final class AppModel {
         let env = settings.demoData ? AppEnvironment.demo() : AppEnvironment.live()
         self.env = env
         self.junk = JunkModel(env: env)
+        self.maintenance = MaintenanceModel(env: env)
         self.showOnboarding = !settings.onboardingDone
         // Debug/screenshot helper: `open CleanAnalog.app --args -startScreen junk -autoScan YES`.
         if let start = UserDefaults.standard.string(forKey: "startScreen"), let item = SidebarItem(rawValue: start) {
             selection = item
         }
         refreshSystemState()
+        refreshMaintenance()
         if UserDefaults.standard.bool(forKey: "autoScan") {
             junk.startScan(settings: settings)
             junk.pendingConfirm = UserDefaults.standard.bool(forKey: "openConfirm")
@@ -98,7 +101,14 @@ final class AppModel {
     func reloadEnvironment() {
         env = settings.demoData ? .demo() : .live()
         junk.reset(env: env)
+        maintenance.reset(env: env)
         refreshSystemState()
+        refreshMaintenance()
+    }
+
+    /// Snapshot list and recommendations behind the Maintenance badge.
+    func refreshMaintenance() {
+        Task { await maintenance.refresh(volume: volume) }
     }
 
     func showToast(_ text: String, undo: (() -> Void)? = nil, secondaryTitle: String? = nil, secondary: (() -> Void)? = nil) {

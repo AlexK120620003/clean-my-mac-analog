@@ -11,18 +11,36 @@ struct AppEnvironment: Sendable {
     let volumes: VolumeInfoService
     let log: OperationLogging
     let rules: [CleanupRule]
+    /// Root commands from the fixed list in `PrivilegedCommand` (WP6). WP1/WP3/WP4 use this too.
+    let privileged: PrivilegedRunner
+    let maintenance: MaintenanceService
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
     static func live() -> AppEnvironment {
         let home = FileManager.default.homeDirectoryForCurrentUser
+        let fileSystem = MacFileSystem(homeDirectory: home)
+        let operations = MacFileOperations()
+        let log = JSONLOperationLog(fileURL: JSONLOperationLog.defaultURL(home: home))
+        let privileged = OsascriptPrivilegedRunner()
         return AppEnvironment(
-            fileSystem: MacFileSystem(homeDirectory: home),
-            operations: MacFileOperations(),
+            fileSystem: fileSystem,
+            operations: operations,
             permissions: MacPermissionService(),
             volumes: MacVolumeInfo(),
-            log: JSONLOperationLog(fileURL: JSONLOperationLog.defaultURL(home: home)),
+            log: log,
             rules: (try? RuleLoader.bundled().rules) ?? [],
+            privileged: privileged,
+            maintenance: DefaultMaintenanceService(
+                runner: privileged,
+                processRunner: FoundationProcessRunner(),
+                fileSystem: fileSystem,
+                operations: operations,
+                log: log,
+                store: JSONMaintenanceRunStore(fileURL: JSONMaintenanceRunStore.defaultURL(home: home)),
+                userID: UInt32(getuid()),
+                isAppRunning: { await RunningApps.isRunning(bundleID: $0) }
+            ),
             isDemo: false
         )
     }
@@ -30,13 +48,27 @@ struct AppEnvironment: Sendable {
     /// Fake home folder with the sample data from the design brief. Nothing real is touched.
     static func demo() -> AppEnvironment {
         let fake = FakeHome.make()
+        let log = InMemoryOperationLog(records: SampleData.historyRecords)
+        // Never executes anything: answers with "[demo] ... (not executed)".
+        let privileged = SimulatedPrivilegedRunner(delay: .milliseconds(700))
         return AppEnvironment(
             fileSystem: fake,
             operations: fake,
             permissions: DemoPermissions(),
             volumes: DemoVolumes(),
-            log: InMemoryOperationLog(records: SampleData.historyRecords),
+            log: log,
             rules: (try? RuleLoader.bundled().rules) ?? [],
+            privileged: privileged,
+            maintenance: DefaultMaintenanceService(
+                runner: privileged,
+                processRunner: SimulatedProcessRunner(),
+                fileSystem: fake,
+                operations: fake,
+                log: log,
+                store: InMemoryMaintenanceRunStore(runs: [.flushDNS: Date().addingTimeInterval(-21 * 86_400)]),
+                userID: 501,
+                isAppRunning: { _ in false }
+            ),
             isDemo: true
         )
     }
