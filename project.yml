@@ -1,0 +1,75 @@
+# XcodeGen spec. Generate the Xcode project with `xcodegen generate` (the .xcodeproj is not committed).
+# The same sources also build with plain SwiftPM (`swift build`, `scripts/build-app.sh`).
+name: CleanAnalog
+options:
+  bundleIdPrefix: dev.alex
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+packages:
+  CleanCoreKit:
+    path: Packages/CleanCoreKit
+  CleanMacKit:
+    path: Packages/CleanMacKit
+  CleanUI:
+    path: Packages/CleanUI
+targets:
+  CleanAnalog:
+    type: application
+    platform: macOS
+    sources:
+      - path: App/Sources
+    # XcodeGen writes App/Info.plist from these properties; scripts/build-app.sh fills in the $(VARS).
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: CleanAnalog
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        CFBundleIconFile: AppIcon
+        LSMinimumSystemVersion: "14.0"
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHighResolutionCapable: true
+        NSPrincipalClass: NSApplication
+        NSAppleEventsUsageDescription: CleanAnalog asks Finder and System Events to quit apps and manage legacy login items.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.alex.CleanAnalog
+        PRODUCT_NAME: CleanAnalog
+        GENERATE_INFOPLIST_FILE: NO
+        # No App Sandbox: a cleaner must read and move other apps' files (PLAN.md, section 5).
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        # Sign dev builds with your Personal Team so Full Disk Access survives rebuilds.
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_IDENTITY: "Apple Development"
+    dependencies:
+      - package: CleanCoreKit
+      - package: CleanMacKit
+      - package: CleanUI
+  cleanctl:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Tools/cleanctl
+    settings:
+      base:
+        PRODUCT_NAME: cleanctl
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - package: CleanCoreKit
+      - package: CleanMacKit
+schemes:
+  CleanAnalog:
+    build:
+      targets:
+        CleanAnalog: all
+        cleanctl: all
+    run:
+      config: Debug

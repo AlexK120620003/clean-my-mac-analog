@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/nocturne-6bf2a050-1e38-4780-9923-223756f85ff5/styles.css">
+<script src="_ds/nocturne-6bf2a050-1e38-4780-9923-223756f85ff5/_ds_bundle.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+</helmet>
+<div style="width:360px;height:480px;display:flex;flex-direction:column;background:var(--surface);border-radius:12px;box-shadow:var(--pop-shadow);overflow:hidden;font-family:var(--font-body);font-size:13px;line-height:1.4;color:var(--text);text-align:left">
+  <div style="flex:none;height:44px;display:flex;align-items:center;gap:8px;padding:0 14px">
+    <span style="width:22px;height:22px;border-radius:6px;background:var(--accent-soft);display:grid;place-items:center"><i class="ph-bold ph-broom" style="font-size:13px;color:var(--accent-text)"></i></span>
+    <span style="font-weight:500;flex:1">CleanAnalog</span>
+    <i class="ph ph-gear-six" style="font-size:16px;color:var(--text-3)"></i>
+  </div>
+  <div style="flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px">
+    <div style="background:var(--track);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:3px">
+      <div style="display:flex;align-items:baseline;gap:6px"><span style="font-size:12px;color:var(--text-2)">CPU</span><span style="margin-left:auto;font-weight:500;font-variant-numeric:tabular-nums">{{ cpu }}</span></div>
+      <svg width="100%" height="32" viewBox="0 0 150 32" preserveAspectRatio="none"><path d="{{ cpuArea }}" fill="var(--accent)" opacity="0.18"></path><path d="{{ cpuLine }}" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"></path></svg>
+    </div>
+    <div style="background:var(--track);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:3px">
+      <div style="display:flex;align-items:baseline;gap:6px"><span style="font-size:12px;color:var(--text-2)">Memory</span><span style="margin-left:auto;font-weight:500;color:var(--safe)">Normal</span></div>
+      <svg width="100%" height="32" viewBox="0 0 150 32" preserveAspectRatio="none"><path d="{{ memArea }}" fill="var(--safe)" opacity="0.18"></path><path d="{{ memLine }}" fill="none" stroke="var(--safe)" stroke-width="1.5" vector-effect="non-scaling-stroke"></path></svg>
+    </div>
+  </div>
+  <div style="flex:none;display:flex;flex-direction:column;padding:8px 12px 4px">
+    <div style="height:34px;display:flex;align-items:center;gap:10px;padding:0 4px"><i class="ph ph-hard-drives" style="font-size:16px;color:var(--text-2)"></i><span style="flex:1">Disk free</span><span style="width:70px;height:4px;border-radius:2px;background:var(--track);overflow:hidden"><span style="display:block;width:79%;height:100%;background:var(--accent)"></span></span><span style="width:56px;text-align:right;font-variant-numeric:tabular-nums">103 GB</span></div>
+    <div style="height:34px;display:flex;align-items:center;gap:10px;padding:0 4px;box-shadow:inset 0 1px 0 var(--line)"><i class="ph ph-trash" style="font-size:16px;color:var(--text-2)"></i><span style="flex:1">Trash</span><span style="font-variant-numeric:tabular-nums;color:var(--text-2)">2.3 GB</span><button style="height:22px;padding:0 9px;border-radius:6px;border:1px solid var(--line-2);background:transparent;color:var(--text);font:500 11.5px var(--font-body);cursor:pointer" style-hover="background:var(--track)">Empty…</button></div>
+    <div style="height:34px;display:flex;align-items:center;gap:10px;padding:0 4px;box-shadow:inset 0 1px 0 var(--line)"><i class="ph ph-battery-high" style="font-size:16px;color:var(--text-2)"></i><span style="flex:1">Battery</span><span style="font-variant-numeric:tabular-nums">82%</span><span style="font-size:12px;color:var(--text-3)">health 87%</span></div>
+    <div style="height:34px;display:flex;align-items:center;gap:10px;padding:0 4px;box-shadow:inset 0 1px 0 var(--line)"><i class="ph ph-wifi-high" style="font-size:16px;color:var(--text-2)"></i><span style="flex:1">Network</span><span style="font-variant-numeric:tabular-nums;display:inline-flex;gap:3px;align-items:center"><i class="ph-bold ph-arrow-down" style="font-size:11px;color:var(--accent-text)"></i>2.4 MB/s</span><span style="font-variant-numeric:tabular-nums;color:var(--text-3);display:inline-flex;gap:3px;align-items:center"><i class="ph-bold ph-arrow-up" style="font-size:11px"></i>180 KB/s</span></div>
+  </div>
+  <div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:8px 12px 0">
+    <div style="font-size:11px;font-weight:500;color:var(--text-3);letter-spacing:0.06em;text-transform:uppercase;padding:0 4px">Alerts</div>
+    <div style="display:flex;gap:10px;padding:9px 10px;border-radius:10px;background:var(--review-soft)">
+      <i class="ph ph-power" style="font-size:16px;color:var(--review);margin-top:1px"></i>
+      <div style="flex:1;min-width:0"><div style="font-weight:500">New startup item added</div><div style="font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">com.example.updater, unsigned · 2 h ago</div></div>
+      <i class="ph ph-caret-right" style="color:var(--text-3);align-self:center"></i>
+    </div>
+    <div style="display:flex;gap:10px;padding:9px 10px;border-radius:10px;background:var(--track)">
+      <i class="ph ph-cube" style="font-size:16px;color:var(--text-2);margin-top:1px"></i>
+      <div style="flex:1;min-width:0"><div style="font-weight:500">Docker data grew 6 GB this week</div><div style="font-size:12px;color:var(--text-2)">Now 18 GB in Containers</div></div>
+      <i class="ph ph-caret-right" style="color:var(--text-3);align-self:center"></i>
+    </div>
+  </div>
+  <div style="flex:none;display:flex;gap:8px;padding:12px;box-shadow:inset 0 1px 0 var(--line)">
+    <button style="flex:1;height:32px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent-text);font:500 13px var(--font-body);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer" style-hover="background:var(--accent-soft)"><i class="ph ph-sparkle"></i>Smart Scan</button>
+    <button style="flex:1;height:32px;border-radius:8px;border:1px solid var(--line-2);background:transparent;color:var(--text);font:500 13px var(--font-body);cursor:pointer" style-hover="background:var(--track)">Open CleanAnalog</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:360,&quot;height&quot;:480}}">
+const L = (a, w, h, mn, mx) => a.map((v, i) => (i ? 'L' : 'M') + (i / (a.length - 1) * w).toFixed(1) + ',' + (h - 2 - (v - mn) / (mx - mn) * (h - 4)).toFixed(1)).join(' ');
+class Component extends DCLogic {
+  renderVals() {
+    const cpu = [12, 16, 22, 30, 19, 14, 15, 24, 28, 20, 17, 13, 15, 21, 18, 16, 19, 18];
+    const mem = [41, 42, 42, 44, 46, 45, 45, 47, 48, 47, 46, 46, 47, 47, 48, 47, 46, 47];
+    const cl = L(cpu, 150, 32, 0, 40), ml = L(mem, 150, 32, 30, 60);
+    return { cpu: '18%', cpuLine: cl, cpuArea: cl + ' L150,32 L0,32 Z', memLine: ml, memArea: ml + ' L150,32 L0,32 Z' };
+  }
+}
+</script>
+</body>
+</html>

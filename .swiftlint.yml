@@ -1,0 +1,14 @@
+included:
+  - App
+  - Packages
+  - Tools
+excluded:
+  - .build
+  - Packages/*/.build
+disabled_rules:
+  - line_length
+  - identifier_name
+  - type_body_length
+  - file_length
+  - function_body_length
+  - multiple_closures_with_trailing_closure

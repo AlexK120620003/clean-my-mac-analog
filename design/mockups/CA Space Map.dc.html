@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/nocturne-6bf2a050-1e38-4780-9923-223756f85ff5/styles.css">
+<script src="_ds/nocturne-6bf2a050-1e38-4780-9923-223756f85ff5/_ds_bundle.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+</helmet>
+<div style="width:1200px;height:780px;display:flex;background:var(--bg);border-radius:12px;overflow:hidden;box-shadow:var(--win-shadow);position:relative;font-family:var(--font-body);font-size:13px;line-height:1.4;color:var(--text);text-align:left">
+  <dc-import name="CA Sidebar" active="spacemap" hint-size="228px,780px"></dc-import>
+  <main style="flex:1;min-width:0;display:flex;flex-direction:column">
+    <header style="flex:none;display:flex;align-items:flex-end;gap:16px;padding:22px 28px 14px">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:22px;font-weight:500;letter-spacing:-0.01em">Space Map</div>
+        <div style="color:var(--text-2);margin-top:3px">What takes up space on Macintosh HD. Click a block to go inside.</div>
+      </div>
+      <div style="display:flex;padding:2px;border-radius:8px;background:var(--track);gap:2px">
+        <button onClick="{{ setTree }}" style="height:26px;padding:0 10px;border-radius:6px;border:0;background:{{ tBg }};color:{{ tC }};box-shadow:{{ tSh }};font:500 12.5px var(--font-body);display:inline-flex;align-items:center;gap:5px;cursor:pointer"><i class="ph ph-squares-four"></i>Treemap</button>
+        <button onClick="{{ setSun }}" style="height:26px;padding:0 10px;border-radius:6px;border:0;background:{{ sBg }};color:{{ sC }};box-shadow:{{ sSh }};font:500 12.5px var(--font-body);display:inline-flex;align-items:center;gap:5px;cursor:pointer"><i class="ph ph-chart-donut"></i>Sunburst</button>
+      </div>
+    </header>
+    <div style="flex:none;display:flex;align-items:center;gap:6px;padding:0 28px 12px">
+      <button onClick="{{ back }}" style="width:28px;height:26px;border-radius:7px;border:1px solid var(--line-2);background:transparent;color:var(--text-2);display:grid;place-items:center;cursor:pointer"><i class="ph ph-caret-left"></i></button>
+      <sc-for list="{{ crumbs }}" as="c" hint-placeholder-count="3">
+        <span style="display:flex;align-items:center;gap:6px">
+          <i class="ph ph-caret-right" style="font-size:11px;color:var(--text-3);display:{{ c.sep }}"></i>
+          <span onClick="{{ c.go }}" style="display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px;border-radius:7px;color:{{ c.fg }};background:{{ c.bg }};cursor:pointer"><i class="ph {{ c.icon }}"></i>{{ c.name }}</span>
+        </span>
+      </sc-for>
+      <span style="flex:1"></span>
+      <span style="font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums">{{ curSummary }}</span>
+    </div>
+    <div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;box-shadow:inset 0 1px 0 var(--line)">
+      <div style="padding:16px 20px 20px 28px;min-width:0">
+        <div onMouseLeave="{{ clearHover }}" style="position:relative;width:616px;height:572px">
+          <sc-if value="{{ isTree }}" hint-placeholder-val="{{ true }}">
+            <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="12">
+              <div onMouseEnter="{{ t.onEnter }}" onClick="{{ t.onClick }}" style="position:absolute;left:{{ t.x }};top:{{ t.y }};width:{{ t.w }};height:{{ t.h }};border-radius:{{ t.r }};background:{{ t.bg }};box-shadow:{{ t.sh }};opacity:{{ t.op }};overflow:hidden;padding:5px 7px;cursor:pointer">
+                <div style="font-size:{{ t.fs }};font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:{{ t.fg }};display:{{ t.showL }}">{{ t.name }}</div>
+                <div style="font-size:11px;color:{{ t.fg2 }};font-variant-numeric:tabular-nums;white-space:nowrap;display:{{ t.showS }}">{{ t.size }}</div>
+              </div>
+            </sc-for>
+          </sc-if>
+          <sc-if value="{{ isSun }}" hint-placeholder-val="{{ false }}">
+            <svg width="616" height="572" viewBox="0 0 616 572" style="display:block">
+              <sc-for list="{{ arcs }}" as="a" hint-placeholder-count="12">
+                <path d="{{ a.d }}" fill="{{ a.fill }}" stroke="var(--bg)" stroke-width="1.5" opacity="{{ a.op }}" onMouseEnter="{{ a.onEnter }}" onClick="{{ a.onClick }}" style="cursor:pointer"></path>
+              </sc-for>
+              <text x="308" y="280" text-anchor="middle" fill="var(--text)" style="font:500 22px var(--font-body)">{{ cur.sizeLabel }}</text>
+              <text x="308" y="302" text-anchor="middle" fill="var(--text-3)" style="font:400 12px var(--font-body)">{{ cur.name }}</text>
+            </svg>
+          </sc-if>
+          <sc-if value="{{ hasTip }}" hint-placeholder-val="{{ false }}">
+            <div style="position:absolute;left:{{ tip.x }};top:{{ tip.y }};min-width:170px;padding:9px 11px;border-radius:9px;background:var(--surface-2);box-shadow:var(--pop-shadow);pointer-events:none;display:flex;flex-direction:column;gap:2px">
+              <div style="font-weight:500">{{ tip.name }}</div>
+              <div style="font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums">{{ tip.size }} · {{ tip.items }}</div>
+              <div style="font-size:11.5px;color:var(--text-3)">{{ tip.hint }}</div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+      <aside style="display:flex;flex-direction:column;min-width:0;background:var(--sidebar);box-shadow:inset 1px 0 0 var(--line)">
+        <div style="flex:none;padding:14px 16px 8px;display:flex;align-items:baseline;gap:8px">
+          <span style="font-weight:500">{{ cur.name }}</span><span style="font-size:12px;color:var(--text-3)">by size</span>
+        </div>
+        <div style="flex:1;min-height:0;overflow:hidden;padding:0 8px">
+          <sc-for list="{{ rows }}" as="r" hint-placeholder-count="9">
+            <div onMouseEnter="{{ r.onEnter }}" style="display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;background:{{ r.bg }}">
+              <div onClick="{{ r.onClick }}" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;cursor:pointer">
+                <div style="display:flex;gap:8px;align-items:baseline">
+                  <i class="ph {{ r.icon }}" style="color:var(--text-2)"></i>
+                  <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</span>
+                  <span style="font-size:12px;font-variant-numeric:tabular-nums;color:var(--text-2)">{{ r.size }}</span>
+                </div>
+                <div style="height:3px;border-radius:2px;background:var(--track)"><div style="height:100%;border-radius:2px;width:{{ r.w }};background:{{ r.bar }}"></div></div>
+              </div>
+              <button onClick="{{ r.onBasket }}" title="Add to basket" style="flex:none;width:24px;height:24px;border-radius:6px;border:1px solid {{ r.bBd }};background:{{ r.bBg }};color:{{ r.bC }};display:grid;place-items:center;cursor:pointer;font-size:12px"><i class="ph-bold {{ r.bIcon }}"></i></button>
+            </div>
+          </sc-for>
+        </div>
+        <div style="flex:none;margin:8px;padding:12px;border-radius:12px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;gap:7px"><i class="ph ph-basket" style="font-size:16px;color:var(--accent-text)"></i><span style="font-weight:500;flex:1">Basket</span><span style="font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums">{{ basketSummary }}</span></div>
+          <sc-if value="{{ basketEmpty }}" hint-placeholder-val="{{ false }}">
+            <div style="font-size:12px;color:var(--text-3);text-wrap:pretty">Add folders or files with + and remove them together.</div>
+          </sc-if>
+          <div style="display:flex;flex-wrap:wrap;gap:5px">
+            <sc-for list="{{ basket }}" as="b" hint-placeholder-count="2">
+              <span style="display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 4px 0 8px;border-radius:6px;background:var(--accent-soft);color:var(--text);font-size:11.5px">{{ b.name }}<span style="color:var(--text-3)">{{ b.size }}</span><i onClick="{{ b.remove }}" class="ph ph-x" style="cursor:pointer;color:var(--text-2)"></i></span>
+            </sc-for>
+          </div>
+          <button style="height:30px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent-text);font:500 13px var(--font-body);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;opacity:{{ basketOp }}" style-hover="background:var(--accent-soft)"><i class="ph ph-trash"></i>Move basket to Trash</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1200,&quot;height&quot;:780},&quot;view&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;treemap&quot;,&quot;sunburst&quot;],&quot;default&quot;:&quot;treemap&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;demoHover&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;},&quot;demoBasket&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;}}">
+const N = (name, gb, items, kids, extra) => ({ name, gb, items, kids, ...(extra || {}) });
+const ROOT = N('alex', 347, 1284112, [
+  N('Library', 142, 612400, [N('Application Support', 46, 98210), N('Containers', 38, 201338), N('Developer', 28, 188020), N('Group Containers', 11, 40221), N('Caches', 9, 62118), N('Mail', 6, 0, null, { locked: true }), N('Other', 4, 22493)]),
+  N('Parallels', 64, 3, [N('Windows 11.pvm', 64, 3, null, { file: true })]),
+  N('Developer', 48, 402331, [N('ml-sandbox', 21, 88120), N('telemetry-api', 14, 210554), N('cleananalog', 6, 61200), N('rust-cli', 4, 39012), N('Other', 3, 3445)]),
+  N('Documents', 31, 18233, [N('Archive', 14, 9120), N('Power BI', 9, 211), N('Diploma', 2, 88), N('Other', 6, 8814)]),
+  N('Movies', 22, 61, [N('Screen Recordings', 18, 42), N('Other', 4, 19)]),
+  N('Downloads', 18, 1320, [N('Other', 8.9, 1301), N('Installers', 6, 18), N('ubuntu-24.04-desktop-arm64.iso', 3.1, 1, null, { file: true })]),
+  N('Pictures', 12, 41200, [N('Photos Library', 11, 41012, null, { file: true, note: 'Managed by Photos' }), N('Other', 1, 188)]),
+  N('Desktop', 6, 512), N('Music', 4, 2210)
+]);
+const BASES = ['var(--viz-3)', 'var(--viz-1)', 'var(--viz-2)', 'var(--viz-4)'];
+const W = 616, H = 572;
+function squarify(items, x, y, w, h) {
+  const tot = items.reduce((a, b) => a + b.gb, 0), sc = w * h / tot, out = [];
+  let rest = items.map(it => ({ it, a: it.gb * sc })), row = [];
+  const worst = (r, len) => { const s = r.reduce((a, q) => a + q.a, 0), mx = Math.max(...r.map(q => q.a)), mn = Math.min(...r.map(q => q.a)); return Math.max(len * len * mx / (s * s), s * s / (len * len * mn)); };
+  const place = r => { const s = r.reduce((a, q) => a + q.a, 0);
+    if (w >= h) { const cw = s / h; let cy = y; r.forEach(q => { const rh = q.a / cw; out.push({ it: q.it, x, y: cy, w: cw, h: rh }); cy += rh; }); x += cw; w -= cw; }
+    else { const rh = s / w; let cx = x; r.forEach(q => { const rw = q.a / rh; out.push({ it: q.it, x: cx, y, w: rw, h: rh }); cx += rw; }); y += rh; h -= rh; } };
+  while (rest.length) { const len = Math.min(w, h); if (!row.length || worst([...row, rest[0]], len) <= worst(row, len)) row.push(rest.shift()); else { place(row); row = []; } }
+  if (row.length) place(row);
+  return out;
+}
+const fmtGB = g => g >= 1 ? (g % 1 ? g.toFixed(1) : g) + ' GB' : Math.round(g * 1000) + ' MB';
+const fmtN = n => n === 0 ? 'no access' : n.toLocaleString('en-US') + (n === 1 ? ' item' : ' items');
+const hatch = 'repeating-linear-gradient(135deg,var(--line-2) 0 2px,transparent 2px 7px)';
+class Component extends DCLogic {
+  state = { path: [], view: this.props.view ?? 'treemap', hover: this.props.demoHover ? 'Library/Containers' : null, basket: this.props.demoBasket === false ? [] : [['Parallels', 'Windows 11.pvm', 64], ['Movies', 'Screen Recordings', 18]] };
+  renderVals() {
+    const { path, view, hover, basket } = this.state;
+    let cur = ROOT; path.forEach(n => { cur = cur.kids.find(k => k.name === n); });
+    const kids = [...(cur.kids || [])].sort((a, b) => b.gb - a.gb);
+    const inBasket = n => basket.some(b => b[1] === n.name);
+    const enter = id => () => this.setState({ hover: id });
+    const drill = n => () => n.kids && this.setState(s => ({ path: [...s.path, n.name], hover: null }));
+    const tiles = [], arcs = [];
+    let tip = null;
+    const tipFor = (n, x, y, parent) => ({ name: n.name, size: fmtGB(n.gb), items: fmtN(n.items), hint: n.locked ? 'Grant Full Disk Access to see inside' : n.note || (n.kids ? 'Click to open' : parent ? 'In ' + parent : 'File'), x: Math.min(x, W - 190) + 'px', y: Math.min(y, H - 80) + 'px' });
+    const px = v => v.toFixed(1) + 'px';
+    if (view === 'treemap') {
+      squarify(kids, 0, 0, W, H).forEach((r, i) => {
+        const n = r.it, base = BASES[i % 4], id = n.name;
+        const frame = n.kids && n.kids.length > 1 && r.w > 80 && r.h > 60;
+        const leafBg = n.locked ? hatch : `color-mix(in srgb, ${base} 62%, var(--bg))`;
+        tiles.push({ x: px(r.x + 2), y: px(r.y + 2), w: px(r.w - 4), h: px(r.h - 4), r: '8px', op: 1,
+          bg: frame ? `color-mix(in srgb, ${base} 22%, var(--bg))` : leafBg,
+          sh: hover === id ? 'inset 0 0 0 1.5px var(--text)' : 'none',
+          name: n.name, size: fmtGB(n.gb), fs: '12px', fg: 'var(--text)', fg2: 'var(--text-2)',
+          showL: r.w > 54 && r.h > 22 ? 'block' : 'none', showS: !frame && r.w > 54 && r.h > 40 ? 'block' : 'none',
+          onEnter: enter(id), onClick: drill(n) });
+        if (hover === id) tip = tipFor(n, r.x + 12, r.y + 24);
+        if (frame) {
+          squarify([...n.kids].sort((a, b) => b.gb - a.gb), r.x + 5, r.y + 25, r.w - 10, r.h - 30).forEach(c => {
+            const cid = n.name + '/' + c.it.name;
+            tiles.push({ x: px(c.x + 1.5), y: px(c.y + 1.5), w: px(c.w - 3), h: px(c.h - 3), r: '5px', op: 1,
+              bg: c.it.locked ? hatch : `color-mix(in srgb, ${base} ${hover === cid ? 78 : 58}%, var(--bg))`,
+              sh: hover === cid ? 'inset 0 0 0 1.5px var(--text)' : c.it.locked ? 'inset 0 0 0 1px var(--line-2)' : 'none',
+              name: c.it.name, size: fmtGB(c.it.gb), fs: '11.5px', fg: 'var(--text)', fg2: 'var(--text-2)',
+              showL: c.w > 50 && c.h > 20 ? 'block' : 'none', showS: c.w > 50 && c.h > 36 ? 'block' : 'none',
+              onEnter: enter(cid), onClick: drill(n) });
+            if (hover === cid) tip = tipFor(c.it, c.x + 14, c.y + c.h * 0.4, n.name);
+          });
+        }
+      });
+    } else {
+      const cx = W / 2, cy = H / 2, tot = kids.reduce((a, b) => a + b.gb, 0);
+      const P = (r, a) => (cx + r * Math.sin(a)).toFixed(1) + ',' + (cy - r * Math.cos(a)).toFixed(1);
+      const arc = (r0, r1, a0, a1) => { const l = a1 - a0 > Math.PI ? 1 : 0; return `M${P(r1, a0)} A${r1},${r1} 0 ${l} 1 ${P(r1, a1)} L${P(r0, a1)} A${r0},${r0} 0 ${l} 0 ${P(r0, a0)} Z`; };
+      let a = 0;
+      kids.forEach((n, i) => {
+        const span = n.gb / tot * Math.PI * 2, base = BASES[i % 4], id = n.name;
+        arcs.push({ d: arc(70, 170, a, a + span), fill: `color-mix(in srgb, ${base} ${hover === id ? 80 : 62}%, var(--bg))`, op: 1, onEnter: enter(id), onClick: drill(n) });
+        if (hover === id) { const m = a + span / 2; tip = tipFor(n, cx + 120 * Math.sin(m), cy - 120 * Math.cos(m)); }
+        let b = a;
+        (n.kids || []).slice().sort((x, y) => y.gb - x.gb).forEach(c => {
+          const s2 = c.gb / tot * Math.PI * 2, cid = n.name + '/' + c.name;
+          arcs.push({ d: arc(174, 262, b, b + s2), fill: c.locked ? 'var(--line-2)' : `color-mix(in srgb, ${base} ${hover === cid ? 70 : 40}%, var(--bg))`, op: 1, onEnter: enter(cid), onClick: drill(n) });
+          if (hover === cid) { const m = b + s2 / 2; tip = tipFor(c, cx + 230 * Math.sin(m), cy - 230 * Math.cos(m), n.name); }
+          b += s2;
+        });
+        a += span;
+      });
+    }
+    const max = kids.length ? kids[0].gb : 1;
+    const rows = kids.map((n, i) => {
+      const on = inBasket(n);
+      return { name: n.name, size: fmtGB(n.gb), icon: n.locked ? 'ph-lock-simple' : n.file || !n.kids && n.items === 1 ? 'ph-file' : 'ph-folder', w: (n.gb / max * 100).toFixed(1) + '%',
+        bar: n.locked ? 'var(--text-3)' : BASES[i % 4], bg: (hover === n.name || (hover || '').endsWith('/' + n.name)) ? 'var(--track)' : 'transparent',
+        bIcon: on ? 'ph-check' : 'ph-plus', bBd: on ? 'var(--accent)' : 'var(--line-2)', bBg: on ? 'var(--accent-soft)' : 'transparent', bC: on ? 'var(--accent-text)' : 'var(--text-2)',
+        onEnter: enter(path.length ? cur.name + '/' + n.name : n.name), onClick: drill(n),
+        onBasket: () => !n.locked && this.setState(s => ({ basket: on ? s.basket.filter(b => b[1] !== n.name) : [...s.basket, [cur.name, n.name, n.gb]] })) };
+    });
+    const bTot = basket.reduce((a, b) => a + b[2], 0);
+    const crumbs = [['Macintosh HD', 'ph-hard-drives', -2], ['Users', 'ph-folder', -1], ['alex', 'ph-house', 0], ...path.map((p, i) => [p, 'ph-folder', i + 1])].map(([name, icon, depth], i, arr) => ({
+      name, icon, sep: i ? 'inline' : 'none', fg: i === arr.length - 1 ? 'var(--text)' : 'var(--text-2)', bg: i === arr.length - 1 ? 'var(--track)' : 'transparent',
+      go: () => depth >= 0 && this.setState(s => ({ path: s.path.slice(0, depth), hover: null }))
+    }));
+    const seg = on => on ? { bg: 'var(--surface)', c: 'var(--text)', sh: '0 1px 2px rgba(0,0,0,.18)' } : { bg: 'transparent', c: 'var(--text-2)', sh: 'none' };
+    const t = seg(view === 'treemap'), s = seg(view === 'sunburst');
+    return {
+      isTree: view === 'treemap', isSun: view === 'sunburst', tiles, arcs, rows, crumbs,
+      tBg: t.bg, tC: t.c, tSh: t.sh, sBg: s.bg, sC: s.c, sSh: s.sh,
+      setTree: () => this.setState({ view: 'treemap', hover: null }), setSun: () => this.setState({ view: 'sunburst', hover: null }),
+      back: () => this.setState(st => ({ path: st.path.slice(0, -1), hover: null })),
+      clearHover: () => this.setState({ hover: null }),
+      cur: { name: cur.name, sizeLabel: fmtGB(cur.gb) }, curSummary: fmtGB(cur.gb) + ' · ' + fmtN(cur.items),
+      hasTip: !!tip, tip: tip || {},
+      basket: basket.map(b => ({ name: b[1], size: fmtGB(b[2]), remove: () => this.setState(st => ({ basket: st.basket.filter(x => x[1] !== b[1]) })) })),
+      basketEmpty: !basket.length, basketSummary: basket.length ? basket.length + ' items · ' + fmtGB(bTot) : 'Empty', basketOp: basket.length ? 1 : 0.45
+    };
+  }
+}
+</script>
+</body>
+</html>

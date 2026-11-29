@@ -1,0 +1,28 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core-linux:
+    # CleanCoreKit is pure logic and must keep building on Linux.
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path Packages/CleanCoreKit
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test core
+        run: swift test --package-path Packages/CleanCoreKit
+      - name: Build app and CLI
+        run: swift build -c release
+      - name: XcodeGen project builds
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project CleanAnalog.xcodeproj -scheme CleanAnalog -configuration Debug CODE_SIGNING_ALLOWED=NO build

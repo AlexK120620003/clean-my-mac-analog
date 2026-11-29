@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<link rel="stylesheet" href="_ds/nocturne-6bf2a050-1e38-4780-9923-223756f85ff5/styles.css">
+<script src="_ds/nocturne-6bf2a050-1e38-4780-9923-223756f85ff5/_ds_bundle.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<style>body{margin:0;background:#10121c;color:#e9e9ed;font-family:var(--font-body)}a{color:#b5abfc}a:hover{color:#d2cefd}.dv-turn{padding:48px 56px 40px;scroll-margin-top:16px}.dv-thd{display:flex;align-items:baseline;gap:10px;margin:0 0 24px}.dv-tid{font:600 10px ui-monospace,Menlo,monospace;padding:3px 7px;background:#9184d9;color:#161826;border-radius:4px;text-decoration:none}.dv-tname{font:500 15px/1.2 var(--font-body);color:#e9e9ed}.dv-opts{display:flex;flex-wrap:nowrap;gap:36px;align-items:flex-start;margin-bottom:56px}.dv-opt{flex:none;display:flex;flex-direction:column;gap:12px;scroll-margin-top:16px}.dv-oid{font:600 10.5px ui-monospace,Menlo,monospace;padding:3px 7px;background:rgba(233,233,237,.1);color:#e9e9ed;border-radius:5px;text-decoration:none}.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 12px/1.3 var(--font-body);color:#9397ab}.dv-opt:target .dv-oid{background:#9184d9;color:#161826}.dv-next{margin:8px 0 0;font:13px/1.5 var(--font-body);color:#9397ab}.dv-row{font:500 13px var(--font-body);color:#cfd3e5;margin:0 0 14px}</style>
+</helmet>
+<section class="dv-turn" id="t1">
+  <div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">CleanAnalog, first pass: foundations and five core screens</span></div>
+  <div style="max-width:780px;display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.55;color:#b2b6ca;margin:-8px 0 40px">
+    <div>Nocturne is the visual system: Inter, one blurple accent, outlined primary buttons, low-chroma surfaces. Light mode is derived from the same Nocturne ramps. Icons are drawn with Phosphor; the SF Symbol to ship is listed in the icon map.</div>
+    <div>The only extra hues are the three risk colors, kept low in chroma and always paired with an icon and a label. Screens are shown at the default 1200 × 780 window. All screens are live: checkboxes, category switching, Space Map drill-in and basket, and the Monitor all respond.</div>
+  </div>
+
+  <div class="dv-row">Foundations</div>
+  <div class="dv-opts">
+    <div class="dv-opt" id="1a">
+      <div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a>Tokens, type, components and icon map</div>
+      <div style="width:1380px;padding:32px;border-radius:14px;background:#161826;box-shadow:0 0 0 1px #3f424d;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px;font-size:13px;line-height:1.4;color:#e9e9ed;--bg:#161826;--sidebar:#1b1d2b;--surface:#232532;--surface-2:#2b2d3b;--text:#e9e9ed;--text-2:#b2b6ca;--text-3:#8d91a5;--line:rgba(233,233,237,.09);--line-2:rgba(233,233,237,.16);--accent:#9184d9;--accent-text:#b5abfc;--accent-soft:#2b2741;--accent-tint:#423a6a;--on-accent:#161826;--safe:#7fcfa6;--safe-soft:rgba(127,207,166,.13);--review:#e3bf72;--review-soft:rgba(227,191,114,.13);--caution:#ef9a86;--caution-soft:rgba(239,154,134,.14);--track:rgba(233,233,237,.07)">
+        <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div style="font-size:15px;font-weight:500">Color tokens</div>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) 150px 150px;gap:10px;font-size:11px;font-weight:500;color:var(--text-3);padding-bottom:6px;box-shadow:inset 0 -1px 0 var(--line)"><span>Token · SwiftUI asset</span><span>Dark</span><span>Light</span></div>
+          <sc-for list="{{ tokens }}" as="t" hint-placeholder-count="16">
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) 150px 150px;gap:10px;align-items:center">
+              <div style="min-width:0"><div style="font-family:ui-monospace,Menlo,monospace;font-size:12px">{{ t.name }}</div><div style="font-size:11.5px;color:var(--text-3)">{{ t.use }}</div></div>
+              <div style="display:flex;align-items:center;gap:8px"><span style="width:28px;height:22px;border-radius:6px;background:{{ t.d }};box-shadow:inset 0 0 0 1px rgba(233,233,237,.14)"></span><span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--text-2)">{{ t.dl }}</span></div>
+              <div style="display:flex;align-items:center;gap:8px"><span style="width:28px;height:22px;border-radius:6px;background:{{ t.l }};box-shadow:inset 0 0 0 1px rgba(233,233,237,.14)"></span><span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--text-2)">{{ t.ll }}</span></div>
+            </div>
+          </sc-for>
+          <div style="font-size:12px;color:var(--text-3);text-wrap:pretty;margin-top:4px">background.sidebar ships as .regularMaterial over the desktop; the hex is the fallback when Reduce Transparency is on. accent follows the system accent color when the user has changed it from Multicolor.</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:28px;min-width:0">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="font-size:15px;font-weight:500">Type · Inter, mapped to SwiftUI Font</div>
+            <sc-for list="{{ type }}" as="t" hint-placeholder-count="8">
+              <div style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px;align-items:baseline;padding:4px 0;box-shadow:inset 0 -1px 0 var(--line)">
+                <span style="font-size:{{ t.size }};font-weight:{{ t.w }};font-family:{{ t.ff }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.sample }}</span>
+                <span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--text-3)">{{ t.spec }}</span>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="font-size:15px;font-weight:500">Spacing</div>
+              <sc-for list="{{ spacing }}" as="s" hint-placeholder-count="6">
+                <div style="display:flex;align-items:center;gap:10px;font-size:12px"><span style="width:{{ s.px }};height:10px;border-radius:2px;background:var(--accent)"></span><span style="font-family:ui-monospace,Menlo,monospace;color:var(--text-2)">{{ s.label }}</span></div>
+              </sc-for>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="font-size:15px;font-weight:500">Radii</div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <sc-for list="{{ radii }}" as="r" hint-placeholder-count="5">
+                  <div style="display:flex;flex-direction:column;align-items:center;gap:4px"><span style="width:44px;height:36px;border-radius:{{ r.px }};background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-2)"></span><span style="font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--text-3)">{{ r.label }}</span></div>
+                </sc-for>
+              </div>
+              <div style="font-size:12px;color:var(--text-3);text-wrap:pretty">6 rows, badges · 8 buttons · 10 callouts · 12 cards, window · 14 hero, dialog</div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="font-size:15px;font-weight:500">Risk badge</div>
+            <div style="display:flex;gap:10px;align-items:center">
+              <span style="display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;font-size:11px;font-weight:500;background:var(--safe-soft);color:var(--safe)"><i class="ph-bold ph-check"></i>Safe</span>
+              <span style="display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;font-size:11px;font-weight:500;background:var(--review-soft);color:var(--review)"><i class="ph-bold ph-eye"></i>Review</span>
+              <span style="display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;font-size:11px;font-weight:500;background:var(--caution-soft);color:var(--caution)"><i class="ph-bold ph-warning"></i>Caution</span>
+              <span style="font-size:12px;color:var(--text-3)">Safe is pre-selected. Review and Caution never are.</span>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="font-size:15px;font-weight:500">Buttons, checkbox, toggle · states</div>
+            <div style="display:grid;grid-template-columns:76px repeat(5,minmax(0,1fr));gap:10px 8px;align-items:center;font-size:11px;color:var(--text-3)">
+              <span></span><span>Default</span><span>Hover</span><span>Pressed</span><span>Focused</span><span>Disabled</span>
+              <span>Primary</span>
+              <span style="height:28px;border-radius:8px;border:1px solid var(--accent);color:var(--accent-text);display:grid;place-items:center;font-size:12.5px;font-weight:500">Clean</span>
+              <span style="height:28px;border-radius:8px;border:1px solid var(--accent);color:var(--accent-text);background:var(--accent-soft);display:grid;place-items:center;font-size:12.5px;font-weight:500">Clean</span>
+              <span style="height:28px;border-radius:8px;border:1px solid var(--accent);color:var(--accent-text);background:var(--accent-tint);display:grid;place-items:center;font-size:12.5px;font-weight:500">Clean</span>
+              <span style="height:28px;border-radius:8px;border:1px solid var(--accent);color:var(--accent-text);outline:2px solid var(--accent);outline-offset:2px;display:grid;place-items:center;font-size:12.5px;font-weight:500">Clean</span>
+              <span style="height:28px;border-radius:8px;border:1px solid var(--accent);color:var(--accent-text);opacity:.45;display:grid;place-items:center;font-size:12.5px;font-weight:500">Clean</span>
+              <span>Secondary</span>
+              <span style="height:28px;border-radius:8px;border:1px solid var(--line-2);color:var(--text);display:grid;place-items:center;font-size:12.5px;font-weight:500">Rescan</span>
+              <span style="height:28px;border-radius:8px;border:1px solid var(--line-2);color:var(--text);background:var(--track);display:grid;place-items:center;font-size:12.5px;font-weight:500">Rescan</span>
+              <span style="height:28px;border-radius:8px;border:1px solid var(--line-2);color:var(--text);background:rgba(233,233,237,.14);display:grid;place-items:center;font-size:12.5px;font-weight:500">Rescan</span>
+              <span style="height:28px;border-radius:8px;border:1px solid var(--line-2);color:var(--text);outline:2px solid var(--accent);outline-offset:2px;display:grid;place-items:center;font-size:12.5px;font-weight:500">Rescan</span>
+              <span style="height:28px;border-radius:8px;border:1px solid var(--line-2);color:var(--text);opacity:.45;display:grid;place-items:center;font-size:12.5px;font-weight:500">Rescan</span>
+              <span>Checkbox</span>
+              <span style="display:flex;gap:6px"><span style="width:15px;height:15px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--text-3)"></span><span style="width:15px;height:15px;border-radius:4px;background:var(--accent);display:grid;place-items:center;color:var(--on-accent);font-size:10px"><i class="ph-bold ph-check"></i></span><span style="width:15px;height:15px;border-radius:4px;background:var(--accent);display:grid;place-items:center;color:var(--on-accent);font-size:10px"><i class="ph-bold ph-minus"></i></span></span>
+              <span style="display:flex;gap:6px"><span style="width:15px;height:15px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--accent)"></span></span>
+              <span style="display:flex;gap:6px"><span style="width:15px;height:15px;border-radius:4px;background:#796cbf;display:grid;place-items:center;color:var(--on-accent);font-size:10px"><i class="ph-bold ph-check"></i></span></span>
+              <span style="display:flex;gap:6px"><span style="width:15px;height:15px;border-radius:4px;background:var(--accent);outline:2px solid var(--accent);outline-offset:2px;display:grid;place-items:center;color:var(--on-accent);font-size:10px"><i class="ph-bold ph-check"></i></span></span>
+              <span style="display:flex;gap:6px;opacity:.45"><span style="width:15px;height:15px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--text-3)"></span></span>
+              <span>Toggle</span>
+              <span style="display:flex;gap:6px"><span style="width:30px;height:18px;border-radius:9px;background:var(--line-2);position:relative"><span style="position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#e9e9ed"></span></span><span style="width:30px;height:18px;border-radius:9px;background:var(--accent);position:relative"><span style="position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#e9e9ed"></span></span></span>
+              <span style="display:flex"><span style="width:30px;height:18px;border-radius:9px;background:#a49ae0;position:relative"><span style="position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#e9e9ed"></span></span></span>
+              <span style="display:flex"><span style="width:30px;height:18px;border-radius:9px;background:#796cbf;position:relative"><span style="position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#e9e9ed"></span></span></span>
+              <span style="display:flex"><span style="width:30px;height:18px;border-radius:9px;background:var(--accent);outline:2px solid var(--accent);outline-offset:2px;position:relative"><span style="position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#e9e9ed"></span></span></span>
+              <span style="display:flex;opacity:.45"><span style="width:30px;height:18px;border-radius:9px;background:var(--accent);position:relative"><span style="position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#e9e9ed"></span></span></span>
+            </div>
+          </div>
+        </div>
+
+        <div style="grid-column:span 2;display:flex;flex-direction:column;gap:12px">
+          <div style="font-size:15px;font-weight:500">Icon map · Phosphor in mocks, SF Symbol in SwiftUI</div>
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 24px">
+            <sc-for list="{{ icons }}" as="i" hint-placeholder-count="28">
+              <div style="display:flex;align-items:center;gap:10px;height:30px;box-shadow:inset 0 -1px 0 var(--line);min-width:0">
+                <i class="ph {{ i.ph }}" style="font-size:17px;color:var(--text-2);width:20px;text-align:center"></i>
+                <span style="width:104px;flex:none;font-size:12px">{{ i.use }}</span>
+                <span style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--accent-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ i.sf }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dv-row">Overview · results and scanning</div>
+  <div class="dv-opts">
+    <div class="dv-opt" id="1b">
+      <div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a>After Smart Scan · dark</div>
+      <div style="--bg:#161826;--sidebar:#1b1d2b;--surface:#232532;--surface-2:#2b2d3b;--text:#e9e9ed;--text-2:#b2b6ca;--text-3:#8d91a5;--line:rgba(233,233,237,.09);--line-2:rgba(233,233,237,.16);--accent:#9184d9;--accent-text:#b5abfc;--accent-soft:#2b2741;--accent-tint:#423a6a;--on-accent:#161826;--safe:#7fcfa6;--safe-soft:rgba(127,207,166,.13);--review:#e3bf72;--review-soft:rgba(227,191,114,.13);--caution:#ef9a86;--caution-soft:rgba(239,154,134,.14);--viz-1:#9184d9;--viz-2:#c9c2fd;--viz-3:#5d5294;--viz-4:#6b6f82;--track:rgba(233,233,237,.07);--win-shadow:0 0 0 1px #3f424d,0 24px 60px rgba(0,0,0,.5);--pop-shadow:0 0 0 1px #595d6c,0 16px 40px rgba(0,0,0,.6);--scrim:rgba(22,24,38,.6)">
+        <dc-import name="CA Overview" state="results" hint-size="1200px,780px"></dc-import>
+      </div>
+    </div>
+    <div class="dv-opt" id="1c">
+      <div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a>Smart Scan running · light</div>
+      <div style="--bg:#eef0f9;--sidebar:#e3e6f2;--surface:#f8f9ff;--surface-2:#e8ebf6;--text:#292b31;--text-2:#595d6c;--text-3:#6b6f80;--line:rgba(41,43,49,.09);--line-2:rgba(41,43,49,.16);--accent:#796cbf;--accent-text:#5d5294;--accent-soft:#e7e5fe;--accent-tint:#d2cefd;--on-accent:#f8f9ff;--safe:#2c8459;--safe-soft:rgba(44,132,89,.11);--review:#9a6a10;--review-soft:rgba(154,106,16,.11);--caution:#b4472f;--caution-soft:rgba(180,71,47,.10);--viz-1:#796cbf;--viz-2:#b5abfc;--viz-3:#423a6a;--viz-4:#9397ab;--track:rgba(41,43,49,.07);--win-shadow:0 0 0 1px rgba(41,43,49,.14),0 24px 60px rgba(0,0,0,.35);--pop-shadow:0 0 0 1px rgba(41,43,49,.16),0 16px 40px rgba(41,43,49,.22);--scrim:rgba(41,43,49,.25)">
+        <dc-import name="CA Overview" state="scanning" hint-size="1200px,780px"></dc-import>
+      </div>
+    </div>
+  </div>
+
+  <div class="dv-row">System Junk · results review, confirmation, done</div>
+  <div class="dv-opts">
+    <div class="dv-opt" id="1d">
+      <div class="dv-olabel"><a class="dv-oid" href="#1d">1d</a>Results, Safe pre-selected · dark</div>
+      <div style="--bg:#161826;--sidebar:#1b1d2b;--surface:#232532;--surface-2:#2b2d3b;--text:#e9e9ed;--text-2:#b2b6ca;--text-3:#8d91a5;--line:rgba(233,233,237,.09);--line-2:rgba(233,233,237,.16);--accent:#9184d9;--accent-text:#b5abfc;--accent-soft:#2b2741;--accent-tint:#423a6a;--on-accent:#161826;--safe:#7fcfa6;--safe-soft:rgba(127,207,166,.13);--review:#e3bf72;--review-soft:rgba(227,191,114,.13);--caution:#ef9a86;--caution-soft:rgba(239,154,134,.14);--viz-1:#9184d9;--viz-2:#c9c2fd;--viz-3:#5d5294;--viz-4:#6b6f82;--track:rgba(233,233,237,.07);--win-shadow:0 0 0 1px #3f424d,0 24px 60px rgba(0,0,0,.5);--pop-shadow:0 0 0 1px #595d6c,0 16px 40px rgba(0,0,0,.6);--scrim:rgba(22,24,38,.6)">
+        <dc-import name="CA System Junk" state="results" hint-size="1200px,780px"></dc-import>
+      </div>
+    </div>
+    <div class="dv-opt" id="1e">
+      <div class="dv-olabel"><a class="dv-oid" href="#1e">1e</a>Confirm with admin warning, Full Disk Access missing · light</div>
+      <div style="--bg:#eef0f9;--sidebar:#e3e6f2;--surface:#f8f9ff;--surface-2:#e8ebf6;--text:#292b31;--text-2:#595d6c;--text-3:#6b6f80;--line:rgba(41,43,49,.09);--line-2:rgba(41,43,49,.16);--accent:#796cbf;--accent-text:#5d5294;--accent-soft:#e7e5fe;--accent-tint:#d2cefd;--on-accent:#f8f9ff;--safe:#2c8459;--safe-soft:rgba(44,132,89,.11);--review:#9a6a10;--review-soft:rgba(154,106,16,.11);--caution:#b4472f;--caution-soft:rgba(180,71,47,.10);--viz-1:#796cbf;--viz-2:#b5abfc;--viz-3:#423a6a;--viz-4:#9397ab;--track:rgba(41,43,49,.07);--win-shadow:0 0 0 1px rgba(41,43,49,.14),0 24px 60px rgba(0,0,0,.35);--pop-shadow:0 0 0 1px rgba(41,43,49,.16),0 16px 40px rgba(41,43,49,.22);--scrim:rgba(41,43,49,.25)">
+        <dc-import name="CA System Junk" state="confirm-admin" fda="{{ true }}" hint-size="1200px,780px"></dc-import>
+      </div>
+    </div>
+    <div class="dv-opt" id="1f">
+      <div class="dv-olabel"><a class="dv-oid" href="#1f">1f</a>Done, toast with Undo · dark</div>
+      <div style="--bg:#161826;--sidebar:#1b1d2b;--surface:#232532;--surface-2:#2b2d3b;--text:#e9e9ed;--text-2:#b2b6ca;--text-3:#8d91a5;--line:rgba(233,233,237,.09);--line-2:rgba(233,233,237,.16);--accent:#9184d9;--accent-text:#b5abfc;--accent-soft:#2b2741;--accent-tint:#423a6a;--on-accent:#161826;--safe:#7fcfa6;--safe-soft:rgba(127,207,166,.13);--review:#e3bf72;--review-soft:rgba(227,191,114,.13);--caution:#ef9a86;--caution-soft:rgba(239,154,134,.14);--viz-1:#9184d9;--viz-2:#c9c2fd;--viz-3:#5d5294;--viz-4:#6b6f82;--track:rgba(233,233,237,.07);--win-shadow:0 0 0 1px #3f424d,0 24px 60px rgba(0,0,0,.5);--pop-shadow:0 0 0 1px #595d6c,0 16px 40px rgba(0,0,0,.6);--scrim:rgba(22,24,38,.6)">
+        <dc-import name="CA System Junk" state="done" active="ios" hint-size="1200px,780px"></dc-import>
+      </div>
+    </div>
+  </div>
+
+  <div class="dv-row">Space Map · treemap and sunburst</div>
+  <div class="dv-opts">
+    <div class="dv-opt" id="1g">
+      <div class="dv-olabel"><a class="dv-oid" href="#1g">1g</a>Treemap, hover and basket · dark</div>
+      <div style="--bg:#161826;--sidebar:#1b1d2b;--surface:#232532;--surface-2:#2b2d3b;--text:#e9e9ed;--text-2:#b2b6ca;--text-3:#8d91a5;--line:rgba(233,233,237,.09);--line-2:rgba(233,233,237,.16);--accent:#9184d9;--accent-text:#b5abfc;--accent-soft:#2b2741;--accent-tint:#423a6a;--on-accent:#161826;--safe:#7fcfa6;--safe-soft:rgba(127,207,166,.13);--review:#e3bf72;--review-soft:rgba(227,191,114,.13);--caution:#ef9a86;--caution-soft:rgba(239,154,134,.14);--viz-1:#9184d9;--viz-2:#c9c2fd;--viz-3:#5d5294;--viz-4:#6b6f82;--track:rgba(233,233,237,.07);--win-shadow:0 0 0 1px #3f424d,0 24px 60px rgba(0,0,0,.5);--pop-shadow:0 0 0 1px #595d6c,0 16px 40px rgba(0,0,0,.6);--scrim:rgba(22,24,38,.6)">
+        <dc-import name="CA Space Map" view="treemap" demo-hover="{{ true }}" hint-size="1200px,780px"></dc-import>
+      </div>
+    </div>
+    <div class="dv-opt" id="1h">
+      <div class="dv-olabel"><a class="dv-oid" href="#1h">1h</a>Sunburst · light</div>
+      <div style="--bg:#eef0f9;--sidebar:#e3e6f2;--surface:#f8f9ff;--surface-2:#e8ebf6;--text:#292b31;--text-2:#595d6c;--text-3:#6b6f80;--line:rgba(41,43,49,.09);--line-2:rgba(41,43,49,.16);--accent:#796cbf;--accent-text:#5d5294;--accent-soft:#e7e5fe;--accent-tint:#d2cefd;--on-accent:#f8f9ff;--safe:#2c8459;--safe-soft:rgba(44,132,89,.11);--review:#9a6a10;--review-soft:rgba(154,106,16,.11);--caution:#b4472f;--caution-soft:rgba(180,71,47,.10);--viz-1:#796cbf;--viz-2:#b5abfc;--viz-3:#423a6a;--viz-4:#9397ab;--track:rgba(41,43,49,.07);--win-shadow:0 0 0 1px rgba(41,43,49,.14),0 24px 60px rgba(0,0,0,.35);--pop-shadow:0 0 0 1px rgba(41,43,49,.16),0 16px 40px rgba(41,43,49,.22);--scrim:rgba(41,43,49,.25)">
+        <dc-import name="CA Space Map" view="sunburst" demo-hover="{{ true }}" hint-size="1200px,780px"></dc-import>
+      </div>
+    </div>
+  </div>
+
+  <div class="dv-row">Monitor · live</div>
+  <div class="dv-opts">
+    <div class="dv-opt" id="1i">
+      <div class="dv-olabel"><a class="dv-oid" href="#1i">1i</a>Dashboard · dark</div>
+      <div style="--bg:#161826;--sidebar:#1b1d2b;--surface:#232532;--surface-2:#2b2d3b;--text:#e9e9ed;--text-2:#b2b6ca;--text-3:#8d91a5;--line:rgba(233,233,237,.09);--line-2:rgba(233,233,237,.16);--accent:#9184d9;--accent-text:#b5abfc;--accent-soft:#2b2741;--accent-tint:#423a6a;--on-accent:#161826;--safe:#7fcfa6;--safe-soft:rgba(127,207,166,.13);--review:#e3bf72;--review-soft:rgba(227,191,114,.13);--caution:#ef9a86;--caution-soft:rgba(239,154,134,.14);--viz-1:#9184d9;--viz-2:#c9c2fd;--viz-3:#5d5294;--viz-4:#6b6f82;--track:rgba(233,233,237,.07);--win-shadow:0 0 0 1px #3f424d,0 24px 60px rgba(0,0,0,.5);--pop-shadow:0 0 0 1px #595d6c,0 16px 40px rgba(0,0,0,.6);--scrim:rgba(22,24,38,.6)">
+        <dc-import name="CA Monitor" hint-size="1200px,780px"></dc-import>
+      </div>
+    </div>
+    <div class="dv-opt" id="1j">
+      <div class="dv-olabel"><a class="dv-oid" href="#1j">1j</a>Dashboard · light</div>
+      <div style="--bg:#eef0f9;--sidebar:#e3e6f2;--surface:#f8f9ff;--surface-2:#e8ebf6;--text:#292b31;--text-2:#595d6c;--text-3:#6b6f80;--line:rgba(41,43,49,.09);--line-2:rgba(41,43,49,.16);--accent:#796cbf;--accent-text:#5d5294;--accent-soft:#e7e5fe;--accent-tint:#d2cefd;--on-accent:#f8f9ff;--safe:#2c8459;--safe-soft:rgba(44,132,89,.11);--review:#9a6a10;--review-soft:rgba(154,106,16,.11);--caution:#b4472f;--caution-soft:rgba(180,71,47,.10);--viz-1:#796cbf;--viz-2:#b5abfc;--viz-3:#423a6a;--viz-4:#9397ab;--track:rgba(41,43,49,.07);--win-shadow:0 0 0 1px rgba(41,43,49,.14),0 24px 60px rgba(0,0,0,.35);--pop-shadow:0 0 0 1px rgba(41,43,49,.16),0 16px 40px rgba(41,43,49,.22);--scrim:rgba(41,43,49,.25)">
+        <dc-import name="CA Monitor" demo-hover="{{ false }}" hint-size="1200px,780px"></dc-import>
+      </div>
+    </div>
+  </div>
+
+  <div class="dv-row">Menu bar popover · 360 × 480</div>
+  <div class="dv-opts">
+    <div class="dv-opt" id="1k">
+      <div class="dv-olabel"><a class="dv-oid" href="#1k">1k</a>Popover · dark</div>
+      <div style="width:520px;height:580px;border-radius:12px;overflow:hidden;background:linear-gradient(160deg,#2a2d4a,#161826 70%);position:relative;--bg:#161826;--sidebar:#1b1d2b;--surface:#232532;--surface-2:#2b2d3b;--text:#e9e9ed;--text-2:#b2b6ca;--text-3:#8d91a5;--line:rgba(233,233,237,.09);--line-2:rgba(233,233,237,.16);--accent:#9184d9;--accent-text:#b5abfc;--accent-soft:#2b2741;--accent-tint:#423a6a;--on-accent:#161826;--safe:#7fcfa6;--safe-soft:rgba(127,207,166,.13);--review:#e3bf72;--review-soft:rgba(227,191,114,.13);--caution:#ef9a86;--caution-soft:rgba(239,154,134,.14);--track:rgba(233,233,237,.07);--pop-shadow:0 0 0 1px #595d6c,0 16px 40px rgba(0,0,0,.6)">
+        <div style="height:26px;display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:0 14px;background:rgba(22,24,38,.7);color:#e9e9ed;font-size:12.5px">
+          <i class="ph ph-wifi-high"></i><i class="ph ph-battery-high"></i>
+          <span style="width:26px;height:20px;border-radius:5px;background:rgba(233,233,237,.16);display:grid;place-items:center"><i class="ph-bold ph-broom"></i></span>
+          <span>Sun 29 Nov 9:41</span>
+        </div>
+        <div style="position:absolute;top:36px;right:64px">
+          <dc-import name="CA Menu Bar" hint-size="360px,480px"></dc-import>
+        </div>
+      </div>
+    </div>
+    <div class="dv-opt" id="1l">
+      <div class="dv-olabel"><a class="dv-oid" href="#1l">1l</a>Popover · light</div>
+      <div style="width:520px;height:580px;border-radius:12px;overflow:hidden;background:linear-gradient(160deg,#d2cefd,#e4e7f5 70%);position:relative;--bg:#eef0f9;--sidebar:#e3e6f2;--surface:#f8f9ff;--surface-2:#e8ebf6;--text:#292b31;--text-2:#595d6c;--text-3:#6b6f80;--line:rgba(41,43,49,.09);--line-2:rgba(41,43,49,.16);--accent:#796cbf;--accent-text:#5d5294;--accent-soft:#e7e5fe;--accent-tint:#d2cefd;--on-accent:#f8f9ff;--safe:#2c8459;--safe-soft:rgba(44,132,89,.11);--review:#9a6a10;--review-soft:rgba(154,106,16,.11);--caution:#b4472f;--caution-soft:rgba(180,71,47,.10);--track:rgba(41,43,49,.07);--pop-shadow:0 0 0 1px rgba(41,43,49,.16),0 16px 40px rgba(41,43,49,.22)">
+        <div style="height:26px;display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:0 14px;background:rgba(243,245,254,.7);color:#292b31;font-size:12.5px">
+          <i class="ph ph-wifi-high"></i><i class="ph ph-battery-high"></i>
+          <span style="width:26px;height:20px;border-radius:5px;background:rgba(41,43,49,.12);display:grid;place-items:center"><i class="ph-bold ph-broom"></i></span>
+          <span>Sun 29 Nov 9:41</span>
+        </div>
+        <div style="position:absolute;top:36px;right:64px">
+          <dc-import name="CA Menu Bar" hint-size="360px,480px"></dc-import>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="dv-next">Try next: "build the remaining screens" · "annotate measurements on <a class="dv-oid" href="#1d">1d</a>" · "explore two other Overview heroes alongside <a class="dv-oid" href="#1b">1b</a>"</p>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+const TOK = [
+  ['background.primary', 'Window ground', '#161826', '#eef0f9'],
+  ['background.sidebar', 'Sidebar, footers, side panels', '#1b1d2b', '#e3e6f2'],
+  ['surface.card', 'Cards, popovers, dialogs', '#232532', '#f8f9ff'],
+  ['surface.raised', 'Toasts, hovered cards', '#2b2d3b', '#e8ebf6'],
+  ['fill.track', 'Row hover, bar tracks, wells', 'rgba(233,233,237,.07)', 'rgba(41,43,49,.07)', '#e9e9ed 7%', '#292b31 7%'],
+  ['separator', 'Hairlines', 'rgba(233,233,237,.09)', 'rgba(41,43,49,.09)', '#e9e9ed 9%', '#292b31 9%'],
+  ['text.primary', 'Body, titles', '#e9e9ed', '#292b31'],
+  ['text.secondary', 'Descriptions, labels', '#b2b6ca', '#595d6c'],
+  ['text.tertiary', 'Meta, captions, paths', '#8d91a5', '#6b6f80'],
+  ['accent', 'Button outline, selection, charts', '#9184d9', '#796cbf'],
+  ['accent.text', 'Accent-colored text and icons', '#b5abfc', '#5d5294'],
+  ['accent.soft', 'Selected row, hover on primary', '#2b2741', '#e7e5fe'],
+  ['risk.safe', 'Safe badge, healthy status', '#7fcfa6', '#2c8459'],
+  ['risk.review', 'Review badge, callouts', '#e3bf72', '#9a6a10'],
+  ['risk.caution', 'Caution badge, force quit', '#ef9a86', '#b4472f'],
+  ['viz.1 … viz.4', 'Chart and map categories', '#9184d9', '#796cbf', '#9184d9 #c9c2fd #5d5294 #6b6f82', '#796cbf #b5abfc #423a6a #9397ab']
+];
+const TYPE = [
+  ['28px', 500, 'var(--font-body)', '103 GB free', 'display · 28 / medium'],
+  ['22px', 500, 'var(--font-body)', 'System Junk', '.title2 · 22 / medium'],
+  ['15px', 500, 'var(--font-body)', 'Found in the last scan', '.headline · 15 / medium'],
+  ['13px', 400, 'var(--font-body)', 'Build cache, Xcode regenerates it', '.body · 13 / regular'],
+  ['12px', 400, 'var(--font-body)', 'Last scan today, 9:41', '.caption · 12 / regular'],
+  ['11px', 500, 'var(--font-body)', 'Name   Location   Size', '.caption2 · 11 / medium'],
+  ['11.5px', 400, "ui-monospace,'SF Mono',Menlo,monospace", '~/Library/Developer/Xcode/DerivedData', '.caption.monospaced']
+];
+const ICONS = [
+  ['ph-gauge', 'Overview', 'gauge.with.dots.needle.67percent'], ['ph-broom', 'System Junk', 'sparkles'], ['ph-file-video', 'Large & Old', 'doc.badge.clock'], ['ph-copy', 'Duplicates', 'square.on.square'],
+  ['ph-download-simple', 'Downloads', 'arrow.down.circle'], ['ph-cloud', 'Cloud', 'icloud'], ['ph-squares-four', 'Space Map', 'square.grid.2x2'], ['ph-app-window', 'Uninstaller', 'app.dashed'],
+  ['ph-arrow-circle-up', 'Updates', 'arrow.down.app'], ['ph-ghost', 'Leftovers', 'folder.badge.questionmark'], ['ph-power', 'Startup Items', 'power'], ['ph-wrench', 'Maintenance', 'wrench.and.screwdriver'],
+  ['ph-pulse', 'Monitor', 'waveform.path.ecg'], ['ph-eye-slash', 'Privacy', 'hand.raised'], ['ph-shield-check', 'Security', 'checkmark.shield'], ['ph-clock-counter-clockwise', 'History', 'clock.arrow.circlepath'],
+  ['ph-gear-six', 'Settings', 'gearshape'], ['ph-check', 'Risk: Safe', 'checkmark.circle'], ['ph-eye', 'Risk: Review', 'eye'], ['ph-warning', 'Risk: Caution', 'exclamationmark.triangle'],
+  ['ph-trash', 'Trash', 'trash'], ['ph-arrow-square-out', 'Reveal', 'arrow.up.forward.square'], ['ph-lock-key', 'Admin', 'lock'], ['ph-hard-drives', 'Disk', 'internaldrive'],
+  ['ph-cpu', 'CPU', 'cpu'], ['ph-memory', 'Memory', 'memorychip'], ['ph-battery-high', 'Battery', 'battery.75percent'], ['ph-wifi-high', 'Network', 'wifi'],
+  ['ph-basket', 'Basket', 'basket'], ['ph-arrow-clockwise', 'Rescan', 'arrow.clockwise'], ['ph-magnifying-glass', 'Search', 'magnifyingglass'], ['ph-sidebar-simple', 'Sidebar', 'sidebar.left']
+];
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      tokens: TOK.map(([name, use, d, l, dl, ll]) => ({ name, use, d: name.startsWith('viz') ? `linear-gradient(90deg,${dl.split(' ').map((c, i) => c + ' ' + i * 25 + '% ' + (i + 1) * 25 + '%').join(',')})` : d, l: name.startsWith('viz') ? `linear-gradient(90deg,${ll.split(' ').map((c, i) => c + ' ' + i * 25 + '% ' + (i + 1) * 25 + '%').join(',')})` : l, dl: name.startsWith('viz') ? '4 steps' : dl || d, ll: name.startsWith('viz') ? '4 steps' : ll || l })),
+      type: TYPE.map(([size, w, ff, sample, spec]) => ({ size, w, ff, sample, spec })),
+      spacing: [4, 8, 12, 16, 20, 28].map(n => ({ px: n * 2 + 'px', label: n + (n === 28 ? '  page gutter' : n === 20 ? '  card gap' : '') })),
+      radii: [6, 8, 10, 12, 14].map(n => ({ px: n + 'px', label: n })),
+      icons: ICONS.map(([ph, use, sf]) => ({ ph, use, sf }))
+    };
+  }
+}
+</script>
+</body>
+</html>

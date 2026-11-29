@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/nocturne-6bf2a050-1e38-4780-9923-223756f85ff5/styles.css">
+<script src="_ds/nocturne-6bf2a050-1e38-4780-9923-223756f85ff5/_ds_bundle.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+</helmet>
+<div style="width:1200px;height:780px;display:flex;background:var(--bg);border-radius:12px;overflow:hidden;box-shadow:var(--win-shadow);position:relative;font-family:var(--font-body);font-size:13px;line-height:1.4;color:var(--text);text-align:left">
+  <dc-import name="CA Sidebar" active="junk" hint-size="228px,780px"></dc-import>
+  <main style="flex:1;min-width:0;display:flex;flex-direction:column;position:relative">
+    <header style="flex:none;display:flex;align-items:flex-end;gap:16px;padding:22px 28px 16px">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:22px;font-weight:500;letter-spacing:-0.01em">System Junk</div>
+        <div style="color:var(--text-2);margin-top:3px">Caches, logs and build output that apps and tools regenerate on their own.</div>
+      </div>
+      <span style="font-size:12px;color:var(--text-3)">Scanned 2 min ago · 59.8 GB found</span>
+      <button style="height:30px;padding:0 14px;border-radius:8px;border:1px solid var(--line-2);background:transparent;color:var(--text);font:500 13px var(--font-body);display:inline-flex;align-items:center;gap:6px;cursor:pointer" style-hover="background:var(--track)"><i class="ph ph-arrow-clockwise"></i>Rescan</button>
+    </header>
+
+    <sc-if value="{{ fda }}" hint-placeholder-val="{{ false }}">
+      <div style="flex:none;margin:0 28px 14px;padding:10px 12px 10px 14px;border-radius:10px;background:var(--review-soft);display:flex;align-items:center;gap:12px">
+        <i class="ph ph-lock-simple" style="font-size:18px;color:var(--review)"></i>
+        <div style="flex:1;min-width:0;text-wrap:pretty"><span style="font-weight:500">Full Disk Access is off.</span> <span style="color:var(--text-2)">Mail attachments, Safari caches and other users' Trash were skipped, about 1.3 GB not scanned.</span></div>
+        <button style="flex:none;height:28px;padding:0 12px;border-radius:7px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:500 12.5px var(--font-body);cursor:pointer" style-hover="background:var(--surface-2)">Open System Settings</button>
+      </div>
+    </sc-if>
+
+    <div style="flex:1;min-height:0;display:grid;grid-template-columns:336px minmax(0,1fr);box-shadow:inset 0 1px 0 var(--line)">
+      <div style="overflow:hidden;padding:8px 10px;box-shadow:inset -1px 0 0 var(--line);display:flex;flex-direction:column;gap:1px">
+        <sc-for list="{{ cats }}" as="c" hint-placeholder-count="12">
+          <div onClick="{{ c.onPick }}" style="min-height:40px;display:flex;align-items:center;gap:9px;padding:4px 8px;border-radius:8px;background:{{ c.bg }};cursor:default">
+            <span onClick="{{ c.onCheck }}" style="flex:none;width:15px;height:15px;border-radius:4px;display:grid;place-items:center;background:{{ c.cbBg }};box-shadow:inset 0 0 0 1px {{ c.cbBd }};color:var(--on-accent);font-size:10px;cursor:pointer"><i class="ph-bold {{ c.cbIcon }}"></i></span>
+            <i class="ph {{ c.icon }}" style="font-size:16px;color:var(--text-2);width:18px;text-align:center"></i>
+            <div style="flex:1;min-width:0">
+              <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.name }}</div>
+              <div style="font-size:11.5px;color:var(--text-3);display:flex;gap:6px;align-items:center;white-space:nowrap">{{ c.sub }}<sc-if value="{{ c.admin }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;align-items:center;gap:3px"><i class="ph ph-lock-key"></i>admin</span></sc-if></div>
+            </div>
+            <span style="font-variant-numeric:tabular-nums;color:var(--text-2);font-size:12.5px">{{ c.size }}</span>
+            <span style="flex:none;width:68px;display:flex;justify-content:flex-start"><span style="display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;font-size:11px;font-weight:500;background:{{ c.rBg }};color:{{ c.rC }}"><i class="ph-bold {{ c.rIcon }}"></i>{{ c.risk }}</span></span>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="min-width:0;display:flex;flex-direction:column">
+        <div style="flex:none;padding:16px 20px 12px;display:flex;flex-direction:column;gap:4px">
+          <div style="display:flex;align-items:baseline;gap:10px">
+            <span style="font-size:15px;font-weight:500">{{ cur.name }}</span>
+            <span style="color:var(--text-3);font-size:12px;font-variant-numeric:tabular-nums">{{ cur.size }} · {{ cur.sub }}</span>
+            <span style="flex:1"></span>
+            <div style="height:26px;width:180px;border-radius:7px;background:var(--track);display:flex;align-items:center;gap:6px;padding:0 9px;color:var(--text-3);font-size:12px"><i class="ph ph-magnifying-glass"></i>Filter</div>
+          </div>
+          <div style="color:var(--text-2);font-size:12.5px;text-wrap:pretty;max-width:560px">{{ cur.reason }}</div>
+        </div>
+        <div style="flex:none;display:grid;grid-template-columns:15px minmax(0,1fr) 92px 70px 80px;gap:12px;align-items:center;padding:0 20px;height:28px;font-size:11px;font-weight:500;color:var(--text-3);box-shadow:inset 0 -1px 0 var(--line)">
+          <span></span><span>Name and location</span><span>Last used</span><span style="text-align:right">Size</span><span style="text-align:right">Risk</span>
+        </div>
+        <div style="flex:1;min-height:0;overflow:hidden">
+          <sc-for list="{{ items }}" as="it" hint-placeholder-count="5">
+            <div onMouseEnter="{{ it.onEnter }}" onMouseLeave="{{ it.onLeave }}" style="display:grid;grid-template-columns:15px minmax(0,1fr) 92px 70px 80px;gap:12px;align-items:center;padding:9px 20px;min-height:62px;background:{{ it.bg }};box-shadow:inset 0 -1px 0 var(--line)">
+              <span onClick="{{ it.onCheck }}" style="width:15px;height:15px;border-radius:4px;display:grid;place-items:center;background:{{ it.cbBg }};box-shadow:inset 0 0 0 1px {{ it.cbBd }};color:var(--on-accent);font-size:10px;cursor:pointer"><i class="ph-bold {{ it.cbIcon }}"></i></span>
+              <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                <i class="ph-fill {{ it.icon }}" style="font-size:20px;color:var(--viz-1);flex:none"></i>
+                <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px">
+                  <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ it.name }}</div>
+                  <div style="font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ it.reason }}</div>
+                  <div style="font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ it.path }}</div>
+                </div>
+                <sc-if value="{{ it.hover }}" hint-placeholder-val="{{ false }}">
+                  <button style="flex:none;height:24px;padding:0 9px;border-radius:6px;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:500 12px var(--font-body);display:inline-flex;align-items:center;gap:5px;cursor:pointer"><i class="ph ph-arrow-square-out"></i>Reveal in Finder</button>
+                </sc-if>
+              </div>
+              <span style="color:var(--text-2);font-size:12px">{{ it.used }}</span>
+              <span style="text-align:right;font-variant-numeric:tabular-nums">{{ it.size }}</span>
+              <span style="display:flex;justify-content:flex-end"><span style="display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:6px;font-size:11px;font-weight:500;background:{{ it.rBg }};color:{{ it.rC }}"><i class="ph-bold {{ it.rIcon }}"></i>{{ it.risk }}</span></span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+
+    <footer style="flex:none;height:60px;display:flex;align-items:center;gap:14px;padding:0 20px 0 28px;background:var(--sidebar);box-shadow:inset 0 1px 0 var(--line)">
+      <div style="flex:1;min-width:0">
+        <div style="font-variant-numeric:tabular-nums">Selected <span style="font-weight:500">{{ selCount }} items</span>, about <span style="font-weight:500">{{ selSize }}</span></div>
+        <div style="font-size:12px;color:var(--text-3);display:flex;align-items:center;gap:5px"><i class="ph ph-trash"></i>Items go to Trash. You can restore them until Trash is emptied.</div>
+      </div>
+      <button style="height:32px;padding:0 14px;border-radius:8px;border:1px solid var(--line-2);background:transparent;color:var(--text);font:500 13px var(--font-body);cursor:pointer" style-hover="background:var(--track)">Select Safe only</button>
+      <button onClick="{{ openDialog }}" style="height:32px;padding:0 16px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent-text);font:500 13px var(--font-body);display:inline-flex;align-items:center;gap:7px;cursor:pointer" style-hover="background:var(--accent-soft)" style-active="background:var(--accent-tint)"><i class="ph ph-trash"></i>Move to Trash</button>
+    </footer>
+
+    <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;left:50%;bottom:76px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:10px 10px 10px 14px;border-radius:12px;background:var(--surface-2);box-shadow:var(--pop-shadow);white-space:nowrap">
+        <i class="ph-fill ph-check-circle" style="font-size:18px;color:var(--safe)"></i>
+        <span>Moved {{ doneCount }} items to Trash, about {{ doneSize }}</span>
+        <button onClick="{{ undo }}" style="height:26px;padding:0 10px;border-radius:7px;border:1px solid var(--accent);background:transparent;color:var(--accent-text);font:500 12.5px var(--font-body);cursor:pointer">Undo</button>
+        <button style="height:26px;padding:0 10px;border-radius:7px;border:1px solid var(--line-2);background:transparent;color:var(--text);font:500 12.5px var(--font-body);cursor:pointer">Reveal in Trash</button>
+      </div>
+    </sc-if>
+  </main>
+
+  <sc-if value="{{ dialog }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:0;background:var(--scrim);display:grid;place-items:center">
+      <div style="width:460px;border-radius:14px;background:var(--surface);box-shadow:var(--pop-shadow);padding:22px;display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;gap:14px;align-items:flex-start">
+          <span style="flex:none;width:40px;height:40px;border-radius:10px;background:var(--accent-soft);display:grid;place-items:center"><i class="ph ph-trash" style="font-size:22px;color:var(--accent-text)"></i></span>
+          <div>
+            <div style="font-size:16px;font-weight:500">Move {{ selCount }} items to Trash?</div>
+            <div style="color:var(--text-2);margin-top:4px;text-wrap:pretty">About {{ selSize }} from {{ selCatCount }} categories. Nothing is deleted permanently; restore from Trash any time before you empty it.</div>
+          </div>
+        </div>
+        <div style="border-radius:10px;background:var(--track);padding:4px 12px">
+          <sc-for list="{{ selCats }}" as="s" hint-placeholder-count="5">
+            <div style="display:flex;align-items:center;gap:8px;height:30px;font-size:12.5px;box-shadow:inset 0 -1px 0 var(--line)">
+              <i class="ph {{ s.icon }}" style="color:var(--text-2)"></i><span style="flex:1">{{ s.name }}</span><span style="color:var(--text-3);font-variant-numeric:tabular-nums">{{ s.count }} items</span><span style="width:60px;text-align:right;font-variant-numeric:tabular-nums">{{ s.size }}</span>
+            </div>
+          </sc-for>
+        </div>
+        <sc-if value="{{ needsAdmin }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--review-soft)">
+            <i class="ph ph-lock-key" style="font-size:17px;color:var(--review);margin-top:1px"></i>
+            <div style="font-size:12.5px;text-wrap:pretty"><span style="font-weight:500">macOS will ask for your administrator password.</span> <span style="color:var(--text-2)">System Caches live in /Library/Caches, which only an administrator can change.</span></div>
+          </div>
+        </sc-if>
+        <label onClick="{{ toggleDontAsk }}" style="display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--text-2);cursor:pointer">
+          <span style="width:15px;height:15px;border-radius:4px;display:grid;place-items:center;background:{{ da.bg }};box-shadow:inset 0 0 0 1px {{ da.bd }};color:var(--on-accent);font-size:10px"><i class="ph-bold {{ da.icon }}"></i></span>
+          Don't ask again for Safe items
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button onClick="{{ closeDialog }}" style="height:32px;padding:0 14px;border-radius:8px;border:1px solid var(--line-2);background:transparent;color:var(--text);font:500 13px var(--font-body);cursor:pointer" style-hover="background:var(--track)">Cancel</button>
+          <button onClick="{{ confirm }}" style="height:32px;padding:0 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-text);font:500 13px var(--font-body);display:inline-flex;align-items:center;gap:6px;cursor:pointer" style-hover="background:var(--accent-tint)">{{ confirmLabel }}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1200,&quot;height&quot;:780},&quot;state&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;results&quot;,&quot;confirm&quot;,&quot;confirm-admin&quot;,&quot;done&quot;],&quot;default&quot;:&quot;results&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;fda&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;active&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;user&quot;,&quot;system&quot;,&quot;logs&quot;,&quot;temp&quot;,&quot;xcode&quot;,&quot;dev&quot;,&quot;builds&quot;,&quot;ios&quot;,&quot;ai&quot;,&quot;mail&quot;,&quot;trash&quot;,&quot;prefs&quot;],&quot;default&quot;:&quot;xcode&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+const G = 1e9, M = 1e6;
+const CATS = [
+  { id: 'user', name: 'User Caches', icon: 'ph-user', risk: 'Safe', reason: 'App caches in ~/Library/Caches. Apps rebuild them as needed; the first launch afterwards may be a little slower.', items: [
+    ['Spotify', 'Streaming cache, re-downloaded on play', '~/Library/Caches/com.spotify.client', 'Today', 1.12 * G, 1, 'Safe', 'ph-folder'],
+    ['Google Chrome', 'Browser cache, rebuilt while browsing', '~/Library/Caches/Google/Chrome', 'Today', 640 * M, 1, 'Safe', 'ph-folder'],
+    ['Slack', 'Media cache, re-fetched from Slack', '~/Library/Containers/com.tinyspeck…/Caches', 'Yesterday', 410 * M, 1, 'Safe', 'ph-folder'],
+    ['PyCharm 2026.2', 'Index cache, rebuilt on next open', '~/Library/Caches/JetBrains/PyCharm2026.2', '3 weeks ago', 380 * M, 1, 'Safe', 'ph-folder'],
+    ['210 more caches', 'Small app caches under 50 MB each', '~/Library/Caches', 'Various', 550 * M, 210, 'Safe', 'ph-folders']] },
+  { id: 'system', name: 'System Caches', icon: 'ph-hard-drives', risk: 'Review', admin: true, reason: 'Shared caches in /Library/Caches. macOS rebuilds them, but some only after a restart.', items: [
+    ['Icon Services', 'Icon cache, rebuilt after restart', '/Library/Caches/com.apple.iconservices.store', 'Today', 220 * M, 1, 'Review', 'ph-folder'],
+    ['37 more system caches', 'Font, update and helper caches', '/Library/Caches', 'Various', 190 * M, 37, 'Review', 'ph-folders']] },
+  { id: 'logs', name: 'Logs', icon: 'ph-scroll', risk: 'Safe', reason: 'Diagnostic reports and app logs older than 7 days. Not needed unless you are debugging a crash.', items: [
+    ['Diagnostic reports', 'Crash reports already sent or over 30 days old', '~/Library/Logs/DiagnosticReports', '12 days ago', 96 * M, 188, 'Safe', 'ph-file-text'],
+    ['App logs', 'Logs older than 7 days', '~/Library/Logs', 'Various', 144 * M, 224, 'Safe', 'ph-file-text']] },
+  { id: 'temp', name: 'Temporary Files', icon: 'ph-hourglass', risk: 'Safe', reason: 'Files apps left in your temporary folder more than 3 days ago.', items: [
+    ['Temporary items', 'Older than 3 days, no open handles', '/private/var/folders/…/T', 'Various', 210 * M, 91, 'Safe', 'ph-folders'],
+    ['Installer leftovers', 'Unpacked installer payloads', '/private/var/folders/…/T/pkg', '2 months ago', 50 * M, 5, 'Safe', 'ph-package']] },
+  { id: 'xcode', name: 'Xcode', icon: 'ph-hammer', risk: 'Safe', reason: 'DerivedData is build cache. Xcode regenerates it on the next build, which will take longer once.', items: [
+    ['CleanAnalog-gfhdkqzbx', 'Build cache, Xcode regenerates it', '~/Library/Developer/Xcode/DerivedData', 'Today', 1.9 * G, 1, 'Safe', 'ph-folder'],
+    ['TelemetryKit-aqmvrlxe', 'Build cache, Xcode regenerates it', '~/Library/Developer/Xcode/DerivedData', '4 days ago', 1.2 * G, 1, 'Safe', 'ph-folder'],
+    ['Sandbox-cxhbtpewy', 'Build cache, project last built in July', '~/Library/Developer/Xcode/DerivedData', '4 months ago', 700 * M, 1, 'Safe', 'ph-folder'],
+    ['ModuleCache.noindex', 'Precompiled module cache', '~/Library/Developer/Xcode/DerivedData', 'Today', 600 * M, 1, 'Safe', 'ph-folder'],
+    ['37 more projects', 'Build caches under 50 MB each', '~/Library/Developer/Xcode/DerivedData', 'Various', 400 * M, 37, 'Safe', 'ph-folders']] },
+  { id: 'dev', name: 'Developer Caches', icon: 'ph-package', risk: 'Safe', reason: 'Package manager caches. Tools re-download what they need on the next install.', items: [
+    ['npm cache', 'Package tarballs, npm re-downloads them', '~/.npm/_cacache', 'Yesterday', 1.2 * G, 521, 'Safe', 'ph-folder'],
+    ['Homebrew cache', 'Downloaded bottles, needed for offline reinstall', '~/Library/Caches/Homebrew', '6 days ago', 860 * M, 64, 'Review', 'ph-folder']] },
+  { id: 'builds', name: 'Old Project Builds', icon: 'ph-stack', risk: 'Review', reason: 'Build output in project folders not touched in 3 months. Your source files are not included.', items: [
+    ['telemetry-api/node_modules', 'Last install 5 months ago; npm install restores it', '~/Developer/telemetry-api', '5 months ago', 820 * M, 1, 'Review', 'ph-folder'],
+    ['rust-cli/target', 'Cargo build output, 8 months old', '~/Developer/rust-cli', '8 months ago', 580 * M, 1, 'Review', 'ph-folder']] },
+  { id: 'ios', name: 'iOS Backups', icon: 'ph-device-mobile', risk: 'Review', reason: 'Local device backups made by Finder. This may be the only backup of the device.', items: [
+    ["Alex's iPhone", 'Backed up 2026-08-14. Keep unless iCloud Backup is on', '~/Library/Application Support/MobileSync/Backup', '3 months ago', 38.6 * G, 1, 'Review', 'ph-device-mobile']] },
+  { id: 'ai', name: 'AI Models & Caches', icon: 'ph-cube', risk: 'Review', reason: 'Downloaded models and hub caches. Re-downloading can take a long time.', items: [
+    ['llama3.1:8b', 'Ollama model, last loaded in September', '~/.ollama/models', '2 months ago', 4.7 * G, 1, 'Review', 'ph-cube'],
+    ['Hugging Face hub', 'Cached model and dataset files', '~/.cache/huggingface', '5 weeks ago', 1.6 * G, 1, 'Review', 'ph-folder']] },
+  { id: 'mail', name: 'Mail Attachments', icon: 'ph-paperclip', risk: 'Review', reason: 'Attachments Mail downloaded. They stay available on the mail server and re-download when opened.', items: [
+    ['Downloaded attachments', 'Re-downloaded from the server on open', '~/Library/Containers/com.apple.mail/…', 'Various', 420 * M, 312, 'Review', 'ph-paperclip']] },
+  { id: 'trash', name: 'Trash Bins', icon: 'ph-trash', risk: 'Review', reason: 'Emptying Trash deletes these items permanently. This cannot be undone.', items: [
+    ['Trash', 'Emptying deletes permanently', '~/.Trash', 'Various', 2.3 * G, 147, 'Review', 'ph-trash']] },
+  { id: 'prefs', name: 'Broken Preferences', icon: 'ph-file-x', risk: 'Caution', reason: 'Preference files that fail to parse. Removing one resets that app to its default settings.', items: [
+    ['com.example.updater.plist', 'Unreadable plist; app is not installed', '~/Library/Preferences', '1 year ago', 2 * M, 1, 'Caution', 'ph-file-x'],
+    ['3 more preference files', 'Unreadable plists', '~/Library/Preferences', 'Various', 1 * M, 3, 'Caution', 'ph-file-x']] }
+];
+const RISK = { Safe: ['ph-check', 'var(--safe)', 'var(--safe-soft)'], Review: ['ph-eye', 'var(--review)', 'var(--review-soft)'], Caution: ['ph-warning', 'var(--caution)', 'var(--caution-soft)'] };
+const fmt = b => b >= G ? (b / G).toFixed(1) + ' GB' : Math.max(1, Math.round(b / M)) + ' MB';
+const num = n => n.toLocaleString('en-US');
+const cb = s => s === 'on' ? { cbBg: 'var(--accent)', cbBd: 'var(--accent)', cbIcon: 'ph-check' } : s === 'mixed' ? { cbBg: 'var(--accent)', cbBd: 'var(--accent)', cbIcon: 'ph-minus' } : { cbBg: 'transparent', cbBd: 'var(--text-3)', cbIcon: '' };
+const rk = r => ({ risk: r, rIcon: RISK[r][0], rC: RISK[r][1], rBg: RISK[r][2] });
+class Component extends DCLogic {
+  state = this.init();
+  init() {
+    const st = this.props.state ?? 'results';
+    const sel = {};
+    CATS.forEach(c => c.items.forEach((it, i) => { if (it[6] === 'Safe' || (st === 'confirm-admin' && c.id === 'system')) sel[c.id + ':' + i] = true; }));
+    return { sel, active: this.props.active ?? 'xcode', hover: st === 'results' ? 1 : -1, dialog: st.startsWith('confirm'), toast: st === 'done', dontAsk: false, done: st === 'done' ? { n: 1284, b: 9.6 * G } : null };
+  }
+  renderVals() {
+    const { sel, active, hover } = this.state;
+    const setSel = f => this.setState(s => { const n = { ...s.sel }; f(n); return { sel: n }; });
+    let selN = 0, selB = 0; const selCats = [];
+    const cats = CATS.map(c => {
+      const size = c.items.reduce((a, it) => a + it[4], 0), count = c.items.reduce((a, it) => a + it[5], 0);
+      const on = c.items.filter((_, i) => sel[c.id + ':' + i]);
+      const sn = on.reduce((a, it) => a + it[5], 0), sb = on.reduce((a, it) => a + it[4], 0);
+      selN += sn; selB += sb;
+      if (on.length) selCats.push({ name: c.name, icon: c.icon, count: num(sn), size: fmt(sb) });
+      const state = on.length === 0 ? 'off' : on.length === c.items.length ? 'on' : 'mixed';
+      return {
+        ...c, ...cb(state), ...rk(c.risk), size: fmt(size), sub: num(count) + (count === 1 ? ' item' : ' items'),
+        bg: c.id === active ? 'var(--accent-soft)' : 'transparent',
+        onPick: () => this.setState({ active: c.id, hover: -1 }),
+        onCheck: e => { e.stopPropagation(); setSel(n => c.items.forEach((_, i) => { if (state === 'on') delete n[c.id + ':' + i]; else n[c.id + ':' + i] = true; })); }
+      };
+    });
+    const cc = cats.find(c => c.id === active);
+    const items = cc.items.map((it, i) => {
+      const k = cc.id + ':' + i;
+      return {
+        name: it[0], reason: it[1], path: it[2], used: it[3], size: fmt(it[4]), icon: it[7], ...rk(it[6]), ...cb(sel[k] ? 'on' : 'off'),
+        hover: hover === i, noHover: hover !== i, bg: hover === i ? 'var(--track)' : 'transparent',
+        onEnter: () => this.setState({ hover: i }), onLeave: () => this.setState({ hover: -1 }),
+        onCheck: () => setSel(n => { if (n[k]) delete n[k]; else n[k] = true; })
+      };
+    });
+    const needsAdmin = CATS[1].items.some((_, i) => sel['system:' + i]);
+    const d = this.state.dontAsk;
+    return {
+      fda: !!this.props.fda, cats, cur: cc, items,
+      selCount: num(selN), selSize: fmt(selB), selCats, selCatCount: selCats.length, needsAdmin,
+      confirmLabel: needsAdmin ? 'Continue' : 'Move to Trash',
+      dialog: this.state.dialog, toast: this.state.toast,
+      doneCount: this.state.done ? num(this.state.done.n) : '', doneSize: this.state.done ? fmt(this.state.done.b) : '',
+      da: d ? { bg: 'var(--accent)', bd: 'var(--accent)', icon: 'ph-check' } : { bg: 'transparent', bd: 'var(--text-3)', icon: '' },
+      toggleDontAsk: () => this.setState(s => ({ dontAsk: !s.dontAsk })),
+      openDialog: () => selN && this.setState({ dialog: true }),
+      closeDialog: () => this.setState({ dialog: false }),
+      confirm: () => this.setState(s => ({ dialog: false, toast: true, done: { n: selN, b: selB, prev: s.sel }, sel: {} })),
+      undo: () => this.setState(s => ({ toast: false, sel: (s.done && s.done.prev) || this.init().sel }))
+    };
+  }
+}
+</script>
+</body>
+</html>

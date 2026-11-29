@@ -1,0 +1,116 @@
+import CleanCoreKit
+import CleanMacKit
+import Observation
+import SwiftUI
+
+enum ThemePreference: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
+/// User settings persisted in UserDefaults.
+@MainActor
+@Observable
+final class AppSettings {
+    private let defaults = UserDefaults.standard
+
+    var dryRun: Bool { didSet { defaults.set(dryRun, forKey: "dryRun") } }
+    var demoData: Bool { didSet { defaults.set(demoData, forKey: "demoData") } }
+    var theme: ThemePreference { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
+    var onboardingDone: Bool { didSet { defaults.set(onboardingDone, forKey: "onboardingDone") } }
+    var showMenuBarIcon: Bool { didSet { defaults.set(showMenuBarIcon, forKey: "showMenuBarIcon") } }
+    var dontAskForSafe: Bool { didSet { defaults.set(dontAskForSafe, forKey: "dontAskForSafe") } }
+    var safeItemsDeletePermanently: Bool { didSet { defaults.set(safeItemsDeletePermanently, forKey: "safeDelete") } }
+    var exclusions: [String] { didSet { defaults.set(exclusions, forKey: "exclusions") } }
+
+    init() {
+        defaults.register(defaults: [
+            // Safety first: WP0 ships with dry-run on until each module is verified on a real Mac.
+            "dryRun": true, "demoData": false, "theme": ThemePreference.system.rawValue,
+            "onboardingDone": false, "showMenuBarIcon": true, "dontAskForSafe": false, "safeDelete": false,
+        ])
+        dryRun = defaults.bool(forKey: "dryRun")
+        demoData = defaults.bool(forKey: "demoData")
+        theme = ThemePreference(rawValue: defaults.string(forKey: "theme") ?? "") ?? .system
+        onboardingDone = defaults.bool(forKey: "onboardingDone")
+        showMenuBarIcon = defaults.bool(forKey: "showMenuBarIcon")
+        dontAskForSafe = defaults.bool(forKey: "dontAskForSafe")
+        safeItemsDeletePermanently = defaults.bool(forKey: "safeDelete")
+        exclusions = defaults.stringArray(forKey: "exclusions") ?? []
+    }
+}
+
+struct ToastMessage: Identifiable {
+    let id = UUID()
+    let text: String
+    let undo: (() -> Void)?
+    let secondaryTitle: String?
+    let secondary: (() -> Void)?
+}
+
+/// App-wide state: navigation, services, shared readings.
+@MainActor
+@Observable
+final class AppModel {
+    let settings = AppSettings()
+    private(set) var env: AppEnvironment
+    var selection: SidebarItem = .overview
+    var fullDiskAccess: PermissionStatus = .unknown
+    var volume: VolumeUsage?
+    var toast: ToastMessage?
+    var showOnboarding = false
+
+    /// Feature models that outlive their views (scan results survive navigation).
+    let junk: JunkModel
+    let stats = MockStatsModel()
+
+    init() {
+        let settings = self.settings
+        let env = settings.demoData ? AppEnvironment.demo() : AppEnvironment.live()
+        self.env = env
+        self.junk = JunkModel(env: env)
+        self.showOnboarding = !settings.onboardingDone
+        // Debug/screenshot helper: `open CleanAnalog.app --args -startScreen junk -autoScan YES`.
+        if let start = UserDefaults.standard.string(forKey: "startScreen"), let item = SidebarItem(rawValue: start) {
+            selection = item
+        }
+        refreshSystemState()
+        if UserDefaults.standard.bool(forKey: "autoScan") {
+            junk.startScan(settings: settings)
+            junk.pendingConfirm = UserDefaults.standard.bool(forKey: "openConfirm")
+        }
+    }
+
+    func refreshSystemState() {
+        fullDiskAccess = env.permissions.fullDiskAccess()
+        volume = env.volumes.startupVolume()
+    }
+
+    /// Rebuilds services after switching demo data on or off.
+    func reloadEnvironment() {
+        env = settings.demoData ? .demo() : .live()
+        junk.reset(env: env)
+        refreshSystemState()
+    }
+
+    func showToast(_ text: String, undo: (() -> Void)? = nil, secondaryTitle: String? = nil, secondary: (() -> Void)? = nil) {
+        let message = ToastMessage(text: text, undo: undo, secondaryTitle: secondaryTitle, secondary: secondary)
+        toast = message
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(8))
+            if toast?.id == message.id { toast = nil }
+        }
+    }
+
+    func openFullDiskAccess() {
+        env.permissions.openFullDiskAccessSettings()
+    }
+}

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/nocturne-6bf2a050-1e38-4780-9923-223756f85ff5/styles.css">
+<script src="_ds/nocturne-6bf2a050-1e38-4780-9923-223756f85ff5/_ds_bundle.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+</helmet>
+<div style="width:1200px;height:780px;display:flex;background:var(--bg);border-radius:12px;overflow:hidden;box-shadow:var(--win-shadow);position:relative;font-family:var(--font-body);font-size:13px;line-height:1.4;color:var(--text);text-align:left">
+  <dc-import name="CA Sidebar" active="monitor" hint-size="228px,780px"></dc-import>
+  <main style="flex:1;min-width:0;display:flex;flex-direction:column">
+    <header style="flex:none;display:flex;align-items:flex-end;gap:16px;padding:22px 28px 16px">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:22px;font-weight:500;letter-spacing:-0.01em">Monitor</div>
+        <div style="color:var(--text-2);margin-top:3px">Live readings from this Mac, sampled once a second.</div>
+      </div>
+      <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-3)"><span style="width:6px;height:6px;border-radius:50%;background:var(--safe)"></span>Live</span>
+    </header>
+    <div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:212px 146px minmax(0,1fr);gap:12px;padding:0 28px 24px">
+      <section style="grid-column:span 2;background:var(--surface);border-radius:14px;padding:16px 18px;display:flex;gap:20px;min-width:0">
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:baseline;gap:10px">
+            <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text-2);font-size:12px"><i class="ph ph-cpu" style="font-size:14px"></i>CPU</span>
+            <span style="font-size:24px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1">{{ cpuNow }}</span>
+            <span style="font-size:12px;color:var(--text-3)">User {{ cpuUser }} · System {{ cpuSys }}</span>
+          </div>
+          <svg width="100%" height="140" viewBox="0 0 400 140" preserveAspectRatio="none" style="display:block;overflow:visible">
+            <line x1="0" x2="400" y1="35" y2="35" stroke="var(--line)" vector-effect="non-scaling-stroke"></line>
+            <line x1="0" x2="400" y1="70" y2="70" stroke="var(--line)" vector-effect="non-scaling-stroke"></line>
+            <line x1="0" x2="400" y1="105" y2="105" stroke="var(--line)" vector-effect="non-scaling-stroke"></line>
+            <line x1="0" x2="400" y1="140" y2="140" stroke="var(--line-2)" vector-effect="non-scaling-stroke"></line>
+            <path d="{{ cpuArea }}" fill="var(--accent)" opacity="0.16"></path>
+            <path d="{{ sysArea }}" fill="var(--viz-3)" opacity="0.5"></path>
+            <path d="{{ cpuLine }}" fill="none" stroke="var(--accent)" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"></path>
+          </svg>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-3)"><span>60 s ago</span><span>100% top · 25% steps</span><span>now</span></div>
+        </div>
+        <div style="flex:none;width:186px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:12px;color:var(--text-2)">Per core</div>
+          <div style="flex:1;display:flex;gap:5px;align-items:flex-end">
+            <sc-for list="{{ cores }}" as="c" hint-placeholder-count="10">
+              <div style="flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;align-items:center">
+                <div style="width:100%;flex:1;border-radius:4px;background:var(--track);display:flex;align-items:flex-end;overflow:hidden"><div style="width:100%;height:{{ c.h }};background:{{ c.bg }};border-radius:4px"></div></div>
+                <span style="font-size:10px;color:var(--text-3)">{{ c.label }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="font-size:11px;color:var(--text-3)">4 performance, 6 efficiency</div>
+        </div>
+      </section>
+
+      <section style="background:var(--surface);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0">
+        <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text-2);font-size:12px"><i class="ph ph-memory" style="font-size:14px"></i>Memory pressure</span>
+        <div style="display:flex;align-items:flex-end;gap:12px">
+          <svg width="120" height="68" viewBox="0 0 120 68" style="flex:none">
+            <path d="M10,62 A50,50 0 0 1 73.95,14.0" fill="none" stroke="var(--safe)" stroke-width="9"></path>
+            <path d="M76.95,14.95 A50,50 0 0 1 103.8,37.9" fill="none" stroke="var(--review)" stroke-width="9"></path>
+            <path d="M105.24,40.7 A50,50 0 0 1 110,62" fill="none" stroke="var(--caution)" stroke-width="9"></path>
+            <line x1="60" y1="62" x2="{{ needleX }}" y2="{{ needleY }}" stroke="var(--text)" stroke-width="2.5" stroke-linecap="round"></line>
+            <circle cx="60" cy="62" r="4.5" fill="var(--text)"></circle>
+          </svg>
+          <div>
+            <div style="font-size:20px;font-weight:500;line-height:1.1">Normal</div>
+            <div style="font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums">12.4 of 16 GB used</div>
+          </div>
+        </div>
+        <div style="height:8px;display:flex;gap:2px;border-radius:4px;overflow:hidden;background:var(--track);margin-top:6px">
+          <div style="width:44%;background:var(--viz-1)"></div><div style="width:16%;background:var(--viz-3)"></div><div style="width:8%;background:var(--viz-2)"></div><div style="width:9%;background:var(--viz-4)"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 16px;font-size:12px;white-space:nowrap">
+          <span style="display:flex;align-items:center;gap:6px;color:var(--text-2)"><span style="width:8px;height:8px;border-radius:2px;background:var(--viz-1)"></span>App<span style="margin-left:auto;color:var(--text)">7.1 GB</span></span>
+          <span style="display:flex;align-items:center;gap:6px;color:var(--text-2)"><span style="width:8px;height:8px;border-radius:2px;background:var(--viz-3)"></span>Wired<span style="margin-left:auto;color:var(--text)">2.6 GB</span></span>
+          <span style="display:flex;align-items:center;gap:6px;color:var(--text-2)"><span style="width:8px;height:8px;border-radius:2px;background:var(--viz-2)"></span>Compressed<span style="margin-left:auto;color:var(--text)">1.3 GB</span></span>
+          <span style="display:flex;align-items:center;gap:6px;color:var(--text-2)"><span style="width:8px;height:8px;border-radius:2px;background:var(--viz-4)"></span>Cached<span style="margin-left:auto;color:var(--text)">1.4 GB</span></span>
+        </div>
+      </section>
+
+      <section style="background:var(--surface);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0">
+        <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text-2);font-size:12px"><i class="ph ph-hard-drives" style="font-size:14px"></i>Disk</span>
+        <div style="font-size:24px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums">103 GB <span style="font-size:13px;color:var(--text-2);font-weight:400">free of 494 GB</span></div>
+        <div style="height:8px;display:flex;border-radius:4px;overflow:hidden;background:var(--track);margin-top:4px"><div style="width:76.3%;background:var(--viz-1)"></div><div style="width:2.8%;background:repeating-linear-gradient(135deg,var(--text-3) 0 1.5px,transparent 1.5px 4px)"></div></div>
+        <div style="flex:1"></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums"><span>14 GB purgeable</span><span>Read {{ diskR }} · Write {{ diskW }}</span></div>
+      </section>
+
+      <section style="background:var(--surface);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0">
+        <span style="display:inline-flex;align-items:center;gap:6px;color:var(--text-2);font-size:12px"><i class="ph ph-battery-high" style="font-size:14px"></i>Battery</span>
+        <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:24px;font-weight:500;line-height:1.1">82%</span><span style="font-size:12px;color:var(--text-3)">On battery · 5:40 left</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:12px;margin-top:4px">
+          <span style="display:flex;color:var(--text-2)">Health<span style="margin-left:auto;color:var(--text)">87%</span></span>
+          <span style="display:flex;color:var(--text-2)">Cycles<span style="margin-left:auto;color:var(--text)">412</span></span>
+          <span style="display:flex;color:var(--text-2)">Temperature<span style="margin-left:auto;color:var(--text)">31 °C</span></span>
+          <span style="display:flex;color:var(--text-2)">Condition<span style="margin-left:auto;color:var(--safe);display:inline-flex;align-items:center;gap:3px"><i class="ph-bold ph-check"></i>Normal</span></span>
+        </div>
+      </section>
+
+      <section style="background:var(--surface);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0">
+        <div style="display:flex;align-items:center;gap:6px;color:var(--text-2);font-size:12px"><i class="ph ph-wifi-high" style="font-size:14px"></i>Network<span style="margin-left:auto;color:var(--text-3)">Wi-Fi · en0</span></div>
+        <div style="display:flex;gap:16px;font-variant-numeric:tabular-nums">
+          <div><div style="font-size:19px;font-weight:500;line-height:1.1;display:flex;align-items:center;gap:4px"><i class="ph-bold ph-arrow-down" style="font-size:13px;color:var(--accent-text)"></i>{{ down }}</div></div>
+          <div><div style="font-size:19px;font-weight:500;line-height:1.1;display:flex;align-items:center;gap:4px"><i class="ph-bold ph-arrow-up" style="font-size:13px;color:var(--text-3)"></i>{{ up }}</div></div>
+        </div>
+        <svg width="100%" height="44" viewBox="0 0 200 44" preserveAspectRatio="none" style="display:block;margin-top:auto">
+          <path d="{{ downLine }}" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"></path>
+          <path d="{{ upLine }}" fill="none" stroke="var(--text-3)" stroke-width="1.2" vector-effect="non-scaling-stroke" stroke-dasharray="3 3"></path>
+        </svg>
+      </section>
+
+      <section style="grid-column:span 3;background:var(--surface);border-radius:14px;display:flex;flex-direction:column;min-height:0;overflow:hidden">
+        <div style="flex:none;display:grid;grid-template-columns:minmax(0,1fr) 80px 90px 110px 180px;gap:12px;align-items:center;padding:0 18px;height:34px;font-size:11px;font-weight:500;color:var(--text-3);box-shadow:inset 0 -1px 0 var(--line)">
+          <span>Process</span><span style="text-align:right;color:var(--text-2);display:flex;justify-content:flex-end;align-items:center;gap:3px">CPU<i class="ph-bold ph-caret-down"></i></span><span style="text-align:right">Memory</span><span>User</span><span></span>
+        </div>
+        <sc-for list="{{ procs }}" as="p" hint-placeholder-count="6">
+          <div onMouseEnter="{{ p.onEnter }}" style="display:grid;grid-template-columns:minmax(0,1fr) 80px 90px 110px 180px;gap:12px;align-items:center;padding:0 18px;height:36px;flex:none;background:{{ p.bg }};box-shadow:inset 0 -1px 0 var(--line)">
+            <span style="display:flex;align-items:center;gap:9px;min-width:0"><i class="ph-fill {{ p.icon }}" style="font-size:17px;color:{{ p.ic }}"></i><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ p.name }}</span></span>
+            <span style="text-align:right;font-variant-numeric:tabular-nums">{{ p.cpu }}</span>
+            <span style="text-align:right;font-variant-numeric:tabular-nums;color:var(--text-2)">{{ p.mem }}</span>
+            <span style="color:var(--text-3);font-size:12px">{{ p.user }}</span>
+            <span style="display:flex;justify-content:flex-end;gap:6px;opacity:{{ p.actOp }}">
+              <button style="height:24px;padding:0 10px;border-radius:6px;border:1px solid var(--line-2);background:transparent;color:var(--text);font:500 12px var(--font-body);cursor:pointer;opacity:{{ p.quitOp }}">Quit</button>
+              <button style="height:24px;padding:0 10px;border-radius:6px;border:1px solid var(--line-2);background:transparent;color:var(--caution);font:500 12px var(--font-body);cursor:pointer;opacity:{{ p.quitOp }}">Force Quit</button>
+            </span>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1200,&quot;height&quot;:780},&quot;demoHover&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;}}">
+const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(42);
+const seed = (n, base, amp) => Array.from({ length: n }, (_, i) => Math.max(base * 0.15, base + Math.sin(i / 4) * amp * 0.6 + (rnd() - 0.5) * amp));
+const line = (a, w, h, max) => a.map((v, i) => (i ? 'L' : 'M') + (i / (a.length - 1) * w).toFixed(1) + ',' + (h - Math.min(v, max) / max * h).toFixed(1)).join(' ');
+const PROCS = [
+  ['Docker Desktop', 9.2, '3.1 GB', 'alex', 'ph-cube', 'var(--viz-1)'], ['WindowServer', 3.4, '640 MB', '_windowserver', 'ph-monitor', 'var(--text-3)'],
+  ['Xcode', 3.1, '2.4 GB', 'alex', 'ph-hammer', 'var(--viz-1)'], ['Safari', 2.8, '1.6 GB', 'alex', 'ph-compass', 'var(--viz-1)'],
+  ['Figma', 2.2, '1.2 GB', 'alex', 'ph-pen-nib', 'var(--viz-1)'], ['kernel_task', 1.9, '3.2 GB', 'root', 'ph-gear-six', 'var(--text-3)']
+];
+class Component extends DCLogic {
+  state = { cpu: seed(60, 17, 12), sys: seed(60, 6, 4), down: seed(40, 2.2, 1.6), up: seed(40, 0.2, 0.15), cores: [34, 22, 18, 12, 9, 7, 11, 6, 8, 5], hover: this.props.demoHover === false ? -1 : 0 };
+  componentDidMount() {
+    this.t = setInterval(() => this.setState(s => ({
+      cpu: [...s.cpu.slice(1), Math.max(4, Math.min(60, s.cpu[59] + (rnd() - 0.5) * 9))],
+      sys: [...s.sys.slice(1), Math.max(2, Math.min(14, s.sys[59] + (rnd() - 0.5) * 3))],
+      down: [...s.down.slice(1), Math.max(0.2, s.down[39] + (rnd() - 0.5) * 1.2)],
+      up: [...s.up.slice(1), Math.max(0.02, s.up[39] + (rnd() - 0.5) * 0.12)],
+      cores: s.cores.map(c => Math.max(2, Math.min(90, c + (rnd() - 0.5) * 10)))
+    })), 1000);
+  }
+  componentWillUnmount() { clearInterval(this.t); }
+  renderVals() {
+    const { cpu, sys, down, up, cores, hover } = this.state;
+    const cl = line(cpu, 400, 140, 100);
+    const sl = line(sys, 400, 140, 100);
+    const now = Math.round(cpu[59]), s = Math.round(sys[59]);
+    const ang = Math.PI * (1 - 0.32);
+    const sp = v => v >= 1 ? v.toFixed(1) + ' MB/s' : Math.round(v * 1000) + ' KB/s';
+    return {
+      cpuNow: now + '%', cpuUser: Math.max(0, now - s) + '%', cpuSys: s + '%',
+      cpuLine: cl, cpuArea: cl + ' L400,140 L0,140 Z', sysArea: sl + ' L400,140 L0,140 Z',
+      cores: cores.map((c, i) => ({ h: c.toFixed(0) + '%', label: i < 4 ? 'P' + (i + 1) : 'E' + (i - 3), bg: i < 4 ? 'var(--accent)' : 'var(--viz-3)' })),
+      needleX: (60 + 40 * Math.cos(ang)).toFixed(1), needleY: (62 - 40 * Math.sin(ang)).toFixed(1),
+      down: sp(down[39]), up: sp(up[39]),
+      downLine: line(down, 200, 44, 5), upLine: line(up.map(v => v * 6), 200, 44, 5),
+      diskR: '12 MB/s', diskW: '3 MB/s',
+      procs: PROCS.map((p, i) => ({ name: p[0], cpu: p[1].toFixed(1) + '%', mem: p[2], user: p[3], icon: p[4], ic: p[5],
+        bg: hover === i ? 'var(--track)' : 'transparent', actOp: hover === i ? 1 : 0, quitOp: p[3] === 'alex' ? 1 : 0.4,
+        onEnter: () => this.setState({ hover: i }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "user-caches",
+      "module": "junk",
+      "title": "User Caches",
+      "symbol": "archivebox",
+      "paths": ["~/Library/Caches/*"],
+      "exclude": ["com.apple.*", "CloudKit", "CleanAnalog*", "Homebrew", "pip"],
+      "risk": "safe",
+      "mode": "trash",
+      "reason": "App cache. The app rebuilds it when needed."
+    },
+    {
+      "id": "user-logs",
+      "module": "junk",
+      "title": "Logs",
+      "symbol": "doc.text",
+      "paths": ["~/Library/Logs/*"],
+      "exclude": ["CleanAnalog"],
+      "risk": "safe",
+      "mode": "trash",
+      "reason": "Diagnostic logs. Only useful when reporting a bug."
+    },
+    {
+      "id": "xcode-derived-data",
+      "module": "junk",
+      "title": "Xcode DerivedData",
+      "group": "Xcode",
+      "symbol": "hammer",
+      "paths": ["~/Library/Developer/Xcode/DerivedData/*"],
+      "risk": "safe",
+      "mode": "delete",
+      "skipIfRunning": ["com.apple.dt.Xcode"],
+      "reason": "Build cache. Xcode regenerates it on the next build."
+    },
+    {
+      "id": "xcode-device-support",
+      "module": "junk",
+      "title": "iOS DeviceSupport",
+      "group": "Xcode",
+      "symbol": "hammer",
+      "paths": ["~/Library/Developer/Xcode/iOS DeviceSupport/*"],
+      "risk": "review",
+      "mode": "trash",
+      "reason": "Debug symbols for connected devices. Xcode downloads them again when a device connects."
+    },
+    {
+      "id": "xcode-archives",
+      "module": "junk",
+      "title": "Xcode Archives",
+      "group": "Xcode",
+      "symbol": "hammer",
+      "paths": ["~/Library/Developer/Xcode/Archives/*"],
+      "risk": "caution",
+      "mode": "trash",
+      "reason": "Archived builds. Needed to symbolicate crash reports of shipped versions."
+    },
+    {
+      "id": "npm-cache",
+      "module": "junk",
+      "title": "npm cache",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/.npm/_cacache"],
+      "risk": "safe",
+      "mode": "delete",
+      "reason": "Package download cache. npm fetches packages again when needed."
+    },
+    {
+      "id": "pnpm-store",
+      "module": "junk",
+      "title": "pnpm store",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/Library/pnpm/store"],
+      "risk": "review",
+      "mode": "trash",
+      "reason": "Shared package store. Projects will re-download packages on next install."
+    },
+    {
+      "id": "homebrew-cache",
+      "module": "junk",
+      "title": "Homebrew cache",
+      "group": "Developer Caches",
+      "symbol": "mug",
+      "paths": ["~/Library/Caches/Homebrew/*"],
+      "risk": "safe",
+      "mode": "delete",
+      "reason": "Downloaded bottles and casks. Same as `brew cleanup`."
+    },
+    {
+      "id": "pip-cache",
+      "module": "junk",
+      "title": "pip cache",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/Library/Caches/pip"],
+      "risk": "safe",
+      "mode": "delete",
+      "reason": "Python wheel cache. pip downloads packages again when needed."
+    },
+    {
+      "id": "cargo-registry-cache",
+      "module": "junk",
+      "title": "Cargo registry cache",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/.cargo/registry/cache"],
+      "risk": "safe",
+      "mode": "delete",
+      "reason": "Downloaded crate archives. Cargo fetches them again when needed."
+    },
+    {
+      "id": "ios-backups",
+      "module": "junk",
+      "title": "iOS Backups",
+      "symbol": "iphone",
+      "paths": ["~/Library/Application Support/MobileSync/Backup/*"],
+      "risk": "review",
+      "mode": "trash",
+      "reason": "Local device backup. Remove only if you have a newer backup or iCloud Backup."
+    },
+    {
+      "id": "user-trash",
+      "module": "junk",
+      "title": "Trash",
+      "symbol": "trash",
+      "paths": ["~/.Trash/*"],
+      "risk": "review",
+      "mode": "delete",
+      "reason": "Already in the Trash. Emptying is permanent."
+    }
+  ]
+}

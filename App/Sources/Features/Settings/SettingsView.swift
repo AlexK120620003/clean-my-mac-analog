@@ -1,0 +1,142 @@
+import AppKit
+import CleanCoreKit
+import CleanMacKit
+import CleanUI
+import SwiftUI
+
+/// Brief 5.18. General, Cleanup, Exclusions, Permissions, Schedule, Advanced.
+struct SettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var launchAtLogin = false
+    @State private var weeklyCleanup = false
+    @State private var largeFileThreshold: Int64 = 100_000_000
+
+    var body: some View {
+        @Bindable var settings = app.settings
+        VStack(spacing: 0) {
+            ModuleHeader("Settings", subtitle: "How CleanAnalog behaves, what it never touches, and what it is allowed to do.")
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    group("General") {
+                        ToggleRow("Launch at login", detail: "Arrives with the scheduler (WP11)", symbol: "power", isOn: $launchAtLogin).disabled(true)
+                        ToggleRow("Show menu bar icon", detail: "CPU, memory, disk and quick actions", symbol: "menubar.rectangle", isOn: $settings.showMenuBarIcon)
+                        HStack {
+                            Image(systemName: "circle.lefthalf.filled").foregroundStyle(Palette.textSecondary).frame(width: 20)
+                            Text("Appearance").font(Typo.body)
+                            Spacer()
+                            SegmentedPill(ThemePreference.allCases.map { ($0, $0.title, nil) }, selection: $settings.theme)
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    group("Cleanup") {
+                        ToggleRow("Dry run", detail: "Cleanups only report what they would do. Recommended until each module is verified.", symbol: "eye", isOn: $settings.dryRun)
+                        ToggleRow("Delete rebuildable caches permanently", detail: "Off: everything goes to Trash. On: caches marked \"delete\" in the rules skip the Trash.", symbol: Symbol.trash, isOn: $settings.safeItemsDeletePermanently)
+                        ToggleRow("Don't ask again for Safe items", detail: "Skip the confirmation when only Safe items are selected", symbol: Symbol.checkCircle, isOn: $settings.dontAskForSafe)
+                        HStack {
+                            Image(systemName: Symbol.largeFiles).foregroundStyle(Palette.textSecondary).frame(width: 20)
+                            Text("Large file threshold").font(Typo.body)
+                            Spacer()
+                            FilterMenu("", options: [(50_000_000, "50 MB"), (100_000_000, "100 MB"), (500_000_000, "500 MB"), (1_000_000_000, "1 GB")], selection: $largeFileThreshold)
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    group("Exclusions", detail: "Paths CleanAnalog never touches, in any module.") {
+                        if settings.exclusions.isEmpty {
+                            Text("No exclusions yet.").font(Typo.caption).foregroundStyle(Palette.textTertiary).padding(.vertical, 8)
+                        }
+                        ForEach(settings.exclusions, id: \.self) { path in
+                            HStack {
+                                Image(systemName: Symbol.folder).foregroundStyle(Palette.textSecondary).frame(width: 20)
+                                Text(path).font(Typo.mono)
+                                Spacer()
+                                Button { settings.exclusions.removeAll { $0 == path } } label: { Image(systemName: "minus.circle") }
+                                    .buttonStyle(.plain).foregroundStyle(Palette.textTertiary)
+                            }
+                            .padding(.vertical, 6)
+                        }
+                        Button { addExclusion() } label: { Label("Add folder…", systemImage: "plus") }
+                            .buttonStyle(CAButtonStyle(.secondary, size: .small))
+                            .padding(.vertical, 6)
+                    }
+                    group("Permissions") {
+                        permissionRow("Full Disk Access", status: app.fullDiskAccess, detail: "Needed for Mail, Safari, the Trash and iOS backups") {
+                            app.openFullDiskAccess()
+                        }
+                        permissionRow("Automation", status: .unknown, detail: "Asked the first time an app needs to be quit") {
+                            SystemSettings.open(.automation)
+                        }
+                        permissionRow("Administrator tasks", status: .unknown, detail: "Uses the standard macOS password prompt per task") {}
+                        Button("Show onboarding again") { app.showOnboarding = true }
+                            .buttonStyle(CAButtonStyle(.plain, size: .small)).padding(.vertical, 6)
+                    }
+                    group("Schedule") {
+                        ToggleRow("Weekly safe cleanup", detail: "Moves Safe junk to Trash every Monday at 10:00. Arrives with WP11.", symbol: "calendar", isOn: $weeklyCleanup).disabled(true)
+                    }
+                    group("Advanced") {
+                        ToggleRow("Demo data", detail: "Use a fake home folder with the design's sample data. Nothing real is scanned or touched.",
+                                  symbol: "theatermasks", isOn: Binding(get: { settings.demoData }, set: { settings.demoData = $0; app.reloadEnvironment() }))
+                        HStack {
+                            Image(systemName: "doc.text").foregroundStyle(Palette.textSecondary).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Operation log").font(Typo.body)
+                                Text("~/Library/Logs/CleanAnalog/operations.jsonl").font(Typo.monoSmall).foregroundStyle(Palette.textTertiary)
+                            }
+                            Spacer()
+                            Button("Open log folder") { openLogFolder() }.buttonStyle(CAButtonStyle(.secondary, size: .small))
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    Text("CleanAnalog 0.1.0 · rules v1 · \(app.env.rules.count) cleanup rules")
+                        .font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                }
+                .frame(maxWidth: 720, alignment: .leading)
+                .padding(.horizontal, Space.gutter)
+                .padding(.bottom, Space.gutter)
+            }
+        }
+    }
+
+    private func group<Content: View>(_ title: String, detail: String? = nil, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            PageSectionTitle(title: title, detail: detail)
+            VStack(alignment: .leading, spacing: 0) { content() }
+                .padding(.horizontal, Space.m)
+                .padding(.vertical, 4)
+                .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+        }
+    }
+
+    private func permissionRow(_ title: String, status: PermissionStatus, detail: String, fix: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: status == .granted ? Symbol.checkCircleFill : status == .denied ? "xmark.circle.fill" : "circle.dotted")
+                .foregroundStyle(status == .granted ? Palette.riskSafe : status == .denied ? Palette.riskReview : Palette.textTertiary)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(Typo.body)
+                Text(detail).font(Typo.caption).foregroundStyle(Palette.textTertiary)
+            }
+            Spacer()
+            if status != .granted {
+                Button("Fix…", action: fix).buttonStyle(CAButtonStyle(.secondary, size: .small))
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func addExclusion() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK else { return }
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let paths = panel.urls.map { PathFormat.abbreviated($0.path, home: home) }
+        app.settings.exclusions = Array(Set(app.settings.exclusions + paths)).sorted()
+    }
+
+    private func openLogFolder() {
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/CleanAnalog")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(dir)
+    }
+}

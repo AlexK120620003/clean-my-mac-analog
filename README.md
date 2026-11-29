@@ -1,0 +1,90 @@
+# CleanAnalog
+
+Личная бесплатная альтернатива CleanMyMac на Swift 6 + SwiftUI, macOS 14+.
+План и разбивка на пакеты работ: [PLAN.md](PLAN.md). Бриф дизайна: [DESIGN_BRIEF.md](DESIGN_BRIEF.md).
+Макеты Claude Design (система Nocturne): [design/mockups](design/mockups), главный файл `CleanAnalog Mockups.dc.html`.
+
+## Статус (WP0, фундамент)
+
+| Что | Состояние |
+|---|---|
+| Контракты (`ScanItem`, `Scanner`, `Remover`, `RemoveReport`...) | Готово, `Packages/CleanCoreKit/Sources/CleanCoreKit/Models` |
+| `SafeRemover` (белый и чёрный списки, Корзина, dry-run, журнал, Undo) | Готово, покрыто тестами |
+| Правила очистки в JSON + `RuleScanner` | Готово, `Resources/junk-rules.json` (12 правил) |
+| Журнал операций `~/Library/Logs/CleanAnalog/operations.jsonl` | Готово, экран History читает его |
+| Проверка Full Disk Access + онбординг | Готово |
+| `CleanUI`: токены Nocturne (тёмная и светлая темы), компоненты из макетов | Готово |
+| Все экраны из брифа | Готово. System Junk работает по-настоящему, остальные на sample data (метка "Sample data") |
+| CLI `cleanctl` | Готово: `rules`, `scan`, `clean` (dry-run по умолчанию), `history` |
+| XcodeGen `project.yml`, CI для GitHub Actions | Готово (CI заработает, когда появится репозиторий) |
+
+**Dry run включён по умолчанию.** Пока он включён, очистка только показывает отчёт и пишет его в History. Выключается в Settings > Cleanup.
+
+## Сборка
+
+Нужно: Xcode 16+ (проверено на Xcode 27.2), `brew install xcodegen`.
+
+```bash
+# Тесты ядра (работают и на Linux)
+swift test --package-path Packages/CleanCoreKit
+
+# Приложение как .app без Xcode-проекта
+scripts/build-app.sh            # release
+scripts/build-app.sh debug
+open dist/CleanAnalog.app
+
+# Xcode-проект (не коммитится)
+xcodegen generate && open CleanAnalog.xcodeproj
+
+# CLI
+swift run cleanctl scan
+swift run cleanctl clean --demo
+```
+
+Полезные флаги запуска (для отладки и скриншотов): `open dist/CleanAnalog.app --args -startScreen junk -autoScan YES -theme light`.
+`scripts/screenshot.sh <screen> <out.png>` делает скриншот окна. Settings > Advanced > Demo data подменяет домашнюю папку фейковой с данными из брифа.
+
+### Full Disk Access и подпись
+
+FDA привязан к подписи приложения. Ad-hoc подписанная сборка теряет FDA после каждой пересборки.
+Чтобы этого не было: войди в Xcode со своим Apple ID (Settings > Accounts, бесплатная Personal Team), после этого
+`scripts/build-app.sh` сам найдёт сертификат "Apple Development", а в `project.yml` впиши свой `DEVELOPMENT_TEAM`.
+
+## Структура
+
+```
+App/Sources/
+  App/            точка входа, AppModel, AppEnvironment (реестр сервисов), навигация
+  Features/<Module>/   экраны; каждый пакет работ владеет своей папкой
+  Mocks/SampleData.swift  данные из брифа для экранов, которые ещё не подключены
+Packages/
+  CleanCoreKit/   чистая логика без AppKit/SwiftUI: модели, правила, SafeRemover, журнал, FakeHome
+  CleanMacKit/    реализации для macOS: файловая система, Корзина, FDA, том, System Settings
+  CleanUI/        токены Nocturne (Palette, Typo, Space, Radius, Symbol) и общие компоненты
+Tools/cleanctl/   CLI поверх тех же пакетов
+design/mockups/   исходники макетов из Claude Design
+```
+
+## Правила для пакетов работ (WP1-WP13)
+
+- Каждый пакет пишет в свои папки: `Packages/*/Sources/*/<Module>/`, `App/Sources/Features/<Module>/`, свои тесты.
+- Удаление файлов только через `SafeRemover`. Никаких `FileManager.removeItem` в фичах.
+- UI берёт цвета и шрифты только из `CleanUI` (`Palette.*`, `Typo.*`), иконки из `Symbol.*` (карта SF Symbols из макета 1a).
+- Новый сервис: протокол в `CleanCoreKit/Services`, реализация в `CleanMacKit`, одна строка в `AppEnvironment`.
+- Изменения общих типов в `Models.swift` отдельным маленьким PR.
+- Когда экран переходит с sample data на настоящие данные, убрать `SampleDataTag()` из его заголовка и его часть из `SampleData.swift`.
+
+### Что на sample data и какой пакет это заменит
+
+| Экран | Пакет |
+|---|---|
+| Large & Old Files, Downloads, Space Map, разбивка диска на Overview | WP2 |
+| Uninstaller | WP3 |
+| Startup Items | WP4 |
+| Monitor, Live health, меню-бар (CPU, память, сеть, батарея) | WP5, WP12 |
+| Maintenance (кнопки показывают команду, но не выполняют) | WP6 |
+| Duplicates и Similar Photos | WP7 |
+| Privacy | WP8 |
+| Updates, Leftovers | WP9 |
+| Security | WP10 |
+| Cloud | WP13 |
