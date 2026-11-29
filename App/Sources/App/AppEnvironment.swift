@@ -15,6 +15,8 @@ struct AppEnvironment: Sendable {
     let junkDetails: JunkDetailsProvider
     let systemStats: SystemStatsService
     let processes: ProcessService
+    /// WP3: app inventory, Homebrew, quitting apps.
+    let apps: AppsServices
     /// Root commands from the fixed list in `PrivilegedCommand` (WP6). WP1/WP3/WP4 use this too.
     let privileged: PrivilegedRunner
     let maintenance: MaintenanceService
@@ -37,6 +39,7 @@ struct AppEnvironment: Sendable {
             junkDetails: MacJunkDetails(),
             systemStats: MacSystemStats(),
             processes: MacProcessService(),
+            apps: .live(),
             privileged: privileged,
             maintenance: DefaultMaintenanceService(
                 runner: privileged,
@@ -69,6 +72,7 @@ struct AppEnvironment: Sendable {
             // Demo data only fakes the file system; system readings stay live.
             systemStats: MacSystemStats(),
             processes: MacProcessService(),
+            apps: .demo(fake),
             privileged: privileged,
             maintenance: DefaultMaintenanceService(
                 runner: privileged,

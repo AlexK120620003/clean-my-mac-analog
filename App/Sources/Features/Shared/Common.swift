@@ -121,14 +121,3 @@ struct PageSectionTitle: View {
 func notWiredYet(_ app: AppModel, _ wp: String) {
     app.showToast("Sample data: this action arrives with \(wp). Nothing changed.")
 }
-
-extension SampleData.AppSource {
-    var tagColor: Color {
-        switch self {
-        case .homebrew: Palette.riskSafe
-        case .appStore: Palette.accentText
-        case .direct: Palette.textSecondary
-        case .apple: Palette.textTertiary
-        }
-    }
-}
