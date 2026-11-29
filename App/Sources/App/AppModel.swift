@@ -85,6 +85,8 @@ final class AppModel {
     /// WP11: health score, alerts and notifications; scheduled cleanup and launch at login.
     let health = HealthMonitor()
     let schedule = ScheduleModel()
+    /// Menu bar detail panels (Disk, Memory, CPU, Battery, Network, Devices, Health).
+    let menuBarDetails = MenuBarDetailModel()
 
     init() {
         let settings = self.settings

@@ -26,10 +26,12 @@ struct MenuBarLabel: View {
     }
 }
 
-/// Mockups 1k / 1l: 360 x 480 MenuBarExtra window. WP11: health score, Smart Scan status,
-/// real Trash size and the live alert list from `HealthMonitor`.
+/// Mockups 1k / 1l: 360 x 520 MenuBarExtra window. WP11: health score, Smart Scan status,
+/// real Trash size and the live alert list from `HealthMonitor`. Every metric opens a detail
+/// panel ("CA Panel" mockups): a companion window on the left, or in place when there is no room.
 struct MenuBarView: View {
     @Environment(AppModel.self) private var app
+    @Environment(MenuBarDetailModel.self) private var details
     @Environment(\.openWindow) private var openWindow
 
     private var stats: StatsModel { app.stats }
@@ -37,34 +39,60 @@ struct MenuBarView: View {
     private var scan: SmartScanModel { app.smartScan }
 
     var body: some View {
+        ZStack {
+            if details.inPlace, details.selected != nil {
+                DetailPanelView(back: { details.close() })
+                    .transition(.opacity)
+            } else {
+                popover
+            }
+        }
+        .frame(width: Metrics.menuBarPopover.width, height: Metrics.menuBarPopover.height)
+        .background(Palette.surfaceCard)
+        .background(WindowReader { details.popoverWindow = $0 })
+        .onAppear {
+            stats.start()
+            app.refreshSystemState()
+            health.refresh()
+            health.refreshTrash()
+            details.popoverOpened(app: app)
+        }
+        .onDisappear { details.close() }
+        .onExitCommand { details.close() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { note in
+            // The popover closes when it loses key status; take the companion panel with it.
+            if let window = note.object as? NSWindow, window === details.popoverWindow { details.close() }
+        }
+    }
+
+    private var popover: some View {
         VStack(spacing: 0) {
             header
 
             HStack(spacing: 8) {
-                miniChart("CPU", value: Text("\(Int(stats.cpuNow))%"), series: Array(stats.cpu.suffix(18)), color: Palette.accent,
+                miniChart(.cpu, "CPU", value: Text("\(Int(stats.cpuNow))%"), series: Array(stats.cpu.suffix(18)), color: Palette.accent,
                           range: (0, max(25, stats.cpu.suffix(18).max() ?? 0)))
-                miniChart("Memory", value: Text(stats.pressure.title).foregroundColor(stats.pressure.color),
+                miniChart(.memory, "Memory", value: Text(stats.pressure.title).foregroundColor(stats.pressure.color),
                           series: Array(stats.memory.suffix(18)), color: stats.pressure.color, range: (0, 100))
             }
             .padding(.horizontal, 12)
 
             VStack(spacing: 0) {
-                row(Symbol.disk, "Disk free") {
-                    MeterBar(app.volume?.usedFraction ?? 0).frame(width: 70)
-                    Text(ByteFormat.string(app.volume?.availableBytes ?? 0)).monospacedDigit().frame(width: 56, alignment: .trailing)
+                row(.disk, Symbol.disk, app.volume?.name ?? "Disk free") {
+                    MeterBar(app.volume?.usedFraction ?? 0).frame(width: 58)
+                    Text(ByteFormat.string(availableBytes)).monospacedDigit().frame(width: 64, alignment: .trailing)
+                        .help("Available, including space macOS can purge")
                 }
-                row(Symbol.trash, "Trash", divider: true) {
-                    Text(health.trashBytes.map(ByteFormat.string) ?? "No access")
-                        .monospacedDigit().foregroundStyle(Palette.textSecondary)
-                        .help(health.trashBytes == nil ? "Reading the Trash needs Full Disk Access" : "")
-                    Button("Empty…") { open(.junk) }.buttonStyle(CAButtonStyle(.secondary, size: .small))
+                trashRow
+                row(.battery, Symbol.battery, stats.battery == nil && stats.batteryChecked ? "Power adapter" : "Battery", divider: true) {
+                    batteryValue
                 }
-                row(Symbol.battery, "Battery", divider: true) { batteryValue }
-                row(Symbol.network, "Network", divider: true) {
+                row(.network, Symbol.network, networkName, divider: true) {
                     Label(ByteFormat.rate(stats.downNow * 1e6), systemImage: "arrow.down").labelStyle(TightLabelStyle()).monospacedDigit()
                     Label(ByteFormat.rate(stats.upNow * 1e6), systemImage: "arrow.up").labelStyle(TightLabelStyle()).monospacedDigit()
                         .foregroundStyle(Palette.textTertiary)
                 }
+                devicesRow
                 scanRow
             }
             .padding(.horizontal, 12)
@@ -88,14 +116,6 @@ struct MenuBarView: View {
             .padding(12)
             .topHairline()
         }
-        .frame(width: Metrics.menuBarPopover.width, height: Metrics.menuBarPopover.height)
-        .background(Palette.surfaceCard)
-        .onAppear {
-            stats.start()
-            app.refreshSystemState()
-            health.refresh()
-            health.refreshTrash()
-        }
     }
 
     // MARK: Sections
@@ -104,15 +124,20 @@ struct MenuBarView: View {
         HStack(spacing: 8) {
             BrandTile(size: 22)
             Text("CleanAnalog").font(Typo.bodyMedium).frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 5) {
-                Circle().fill(health.score.grade.color).frame(width: 7, height: 7)
-                Text("Health \(health.score.value)").font(Typo.captionMedium.monospacedDigit())
+            Button { details.toggle(.health, app: app) } label: {
+                HStack(spacing: 5) {
+                    Circle().fill(health.score.grade.color).frame(width: 7, height: 7)
+                    Text("Health \(health.score.value)").font(Typo.captionMedium.monospacedDigit())
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(details.selected == .health ? Palette.accentSoft : Palette.fillTrack, in: Capsule())
+                .overlay { if details.selected == .health { Capsule().strokeBorder(Palette.accent, lineWidth: 1.5) } }
+                .contentShape(Capsule())
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Palette.fillTrack, in: Capsule())
+            .buttonStyle(.plain)
             .help(health.score.summary)
-            .accessibilityLabel("Health score \(health.score.value), \(health.score.grade.title). \(health.score.summary)")
+            .accessibilityLabel("Health score \(health.score.value), \(health.score.grade.title). Open the Health panel")
             Button { open(.settings) } label: {
                 Image(systemName: Symbol.settings).font(.system(size: 14)).foregroundStyle(Palette.textTertiary)
             }
@@ -126,9 +151,18 @@ struct MenuBarView: View {
     @ViewBuilder private var batteryValue: some View {
         if let battery = stats.battery {
             Text("\(battery.chargePercent)%").monospacedDigit()
-            Text("health \(stats.batteryHealth)%").font(Typo.caption).foregroundStyle(Palette.textTertiary)
-        } else {
-            Text(stats.batteryChecked ? "No battery" : "…").foregroundStyle(Palette.textTertiary)
+            Text(batteryState(battery)).font(Typo.caption).foregroundStyle(Palette.textTertiary)
+        } else if !stats.batteryChecked {
+            Text("…").foregroundStyle(Palette.textTertiary)
+        }
+    }
+
+    private func batteryState(_ b: BatteryStatus) -> String {
+        switch b.state {
+        case .battery: "on battery"
+        case .charging: "charging"
+        case .pluggedNotCharging: "not charging"
+        case .charged: "charged"
         }
     }
 
@@ -202,30 +236,131 @@ struct MenuBarView: View {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    private func miniChart(_ label: String, value: Text, series: [Double], color: Color, range: (Double, Double)) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(label).font(Typo.caption).foregroundStyle(Palette.textSecondary)
-                Spacer()
-                value.font(Typo.bodyMedium.monospacedDigit())
+    private func miniChart(_ panel: DetailPanel, _ label: String, value: Text, series: [Double], color: Color,
+                           range: (Double, Double)) -> some View {
+        let selected = details.selected == panel
+        return Button { details.toggle(panel, app: app) } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(label).font(Typo.caption).foregroundStyle(Palette.textSecondary)
+                    Spacer()
+                    value.font(Typo.bodyMedium.monospacedDigit())
+                }
+                Sparkline(series, color: color, min: range.0, max: range.1).frame(height: 30)
             }
-            Sparkline(series, color: color, min: range.0, max: range.1).frame(height: 30)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 8)
+            .background(selected ? Palette.accentSoft : Palette.fillTrack, in: RoundedRectangle(cornerRadius: Radius.callout))
+            .overlay {
+                if selected { RoundedRectangle(cornerRadius: Radius.callout).strokeBorder(Palette.accent, lineWidth: 1.5) }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: Radius.callout))
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 8)
-        .background(Palette.fillTrack, in: RoundedRectangle(cornerRadius: Radius.callout))
+        .buttonStyle(TileButtonStyle(cornerRadius: Radius.callout))
+        .accessibilityLabel("\(label), open the \(label) panel")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func row<Trailing: View>(_ symbol: String, _ title: String, divider: Bool = false, @ViewBuilder trailing: () -> Trailing) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 14)).foregroundStyle(Palette.textSecondary).frame(width: 18)
-            Text(title).frame(maxWidth: .infinity, alignment: .leading)
-            trailing()
+    /// A metric row that opens its detail panel; selected rows get the accent outline.
+    private func row<Trailing: View>(_ panel: DetailPanel, _ symbol: String, _ title: String, divider: Bool = false,
+                                     @ViewBuilder trailing: () -> Trailing) -> some View {
+        let selected = details.selected == panel
+        return Button { details.toggle(panel, app: app) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 14)).foregroundStyle(Palette.textSecondary).frame(width: 18)
+                Text(title).lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+                trailing()
+                chevron
+            }
+            .font(Typo.body)
+            .foregroundStyle(Palette.textPrimary)
+            .padding(.horizontal, 4)
+            .frame(height: 32)
+            .background(selected ? Palette.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Radius.button))
+            .overlay {
+                if selected { RoundedRectangle(cornerRadius: Radius.button).strokeBorder(Palette.accent, lineWidth: 1.5) }
+            }
+            .contentShape(Rectangle())
         }
-        .font(Typo.body)
+        .buttonStyle(TileButtonStyle(cornerRadius: Radius.button))
+        .topHairline(divider && !selected ? Palette.separator : .clear)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.textTertiary)
+    }
+
+    /// Trash belongs to the Disk panel; its Empty… button keeps opening the cleanup screen.
+    private var trashRow: some View {
+        HStack(spacing: 6) {
+            Button { details.toggle(.disk, app: app) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: Symbol.trash).font(.system(size: 14)).foregroundStyle(Palette.textSecondary).frame(width: 18)
+                    Text("Trash").frame(maxWidth: .infinity, alignment: .leading)
+                    Text(health.trashBytes.map(ByteFormat.string) ?? "No access")
+                        .monospacedDigit().foregroundStyle(Palette.textSecondary)
+                        .help(health.trashBytes == nil ? "Reading the Trash needs Full Disk Access" : "")
+                }
+                .font(Typo.body)
+                .foregroundStyle(Palette.textPrimary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button("Empty…") { open(.junk) }.buttonStyle(CAButtonStyle(.secondary, size: .small))
+        }
         .padding(.horizontal, 4)
         .frame(height: 32)
-        .topHairline(divider ? Palette.separator : .clear)
+        .topHairline(Palette.separator)
+    }
+
+    /// New tile: up to two connected device names with their battery, and a count.
+    private var devicesRow: some View {
+        let selected = details.selected == .devices
+        let connected = stats.bluetoothDevices.filter(\.isConnected)
+        let named = connected.sorted { ($0.lowestBattery != nil ? 0 : 1) < ($1.lowestBattery != nil ? 0 : 1) }.prefix(2)
+            .map { d in d.lowestBattery.map { "\(d.name) \($0) %" } ?? d.name }
+        let drives = details.volumes.filter { $0.kind != .diskImage }.count
+        let count = connected.count + drives
+        return Button { details.toggle(.devices, app: app) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "cable.connector.horizontal").font(.system(size: 14)).foregroundStyle(Palette.textSecondary).frame(width: 18)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Connected Devices").font(Typo.body).foregroundStyle(Palette.textPrimary)
+                    Text(named.isEmpty ? (count == 0 ? "Nothing connected" : "\(drives) drive\(drives == 1 ? "" : "s")") : named.joined(separator: " · "))
+                        .font(Typo.caption).foregroundStyle(Palette.textSecondary).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if count > 0 {
+                    Text("\(count)").font(Typo.callout.monospacedDigit()).foregroundStyle(Palette.textSecondary)
+                }
+                chevron
+            }
+            .padding(.horizontal, 4)
+            .frame(height: 40)
+            .background(selected ? Palette.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Radius.button))
+            .overlay {
+                if selected { RoundedRectangle(cornerRadius: Radius.button).strokeBorder(Palette.accent, lineWidth: 1.5) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(TileButtonStyle(cornerRadius: Radius.button))
+        .topHairline(selected ? .clear : Palette.separator)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var networkName: String {
+        if let primary = stats.network?.primary {
+            if primary.kind == .wifi, let ssid = details.wifi?.ssid, !ssid.isEmpty { return ssid }
+            return primary.kind == .wifi ? "Wi-Fi" : primary.displayName
+        }
+        return stats.network == nil ? "Network" : "Not connected"
+    }
+
+    /// Free space plus purgeable, what Finder calls "available".
+    private var availableBytes: Int64 {
+        guard let volume = app.volume else { return 0 }
+        return volume.availableBytes + volume.purgeableBytes
     }
 
     private func alertRow(_ alert: HealthAlert, action: @escaping () -> Void) -> some View {
@@ -245,6 +380,30 @@ struct MenuBarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Hover and pressed feedback for popover tiles (the selected state is drawn by the tile).
+struct TileButtonStyle: ButtonStyle {
+    let cornerRadius: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        TileBody(configuration: configuration, cornerRadius: cornerRadius)
+    }
+
+    private struct TileBody: View {
+        let configuration: ButtonStyleConfiguration
+        let cornerRadius: CGFloat
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .background(
+                    configuration.isPressed ? Palette.accentTint : hovering ? Palette.fillTrack : .clear,
+                    in: RoundedRectangle(cornerRadius: cornerRadius)
+                )
+                .onHover { hovering = $0 }
+        }
     }
 }
 

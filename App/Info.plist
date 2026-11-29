@@ -28,6 +28,10 @@
 	<string>14.0</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>CleanAnalog asks Finder and System Events to quit apps and manage legacy login items.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>macOS shows the name of your Wi-Fi network only to apps with Location Services access. CleanAnalog uses it for that name and nothing else.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>macOS shows the name of your Wi-Fi network only to apps with Location Services access. CleanAnalog uses it for that name and nothing else.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>

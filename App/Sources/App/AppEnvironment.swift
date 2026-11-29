@@ -32,6 +32,8 @@ struct AppEnvironment: Sendable {
     let duplicates: DuplicateServices
     /// Battery, network throughput, Bluetooth devices. WP12.
     let devices: DeviceServices
+    /// Menu bar detail panels: drive status, volumes, Wi-Fi, speed test, USB, per-process power.
+    let details: DetailReadingService
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -69,6 +71,7 @@ struct AppEnvironment: Sendable {
             updates: .live(),
             duplicates: MacDuplicateServices.live(),
             devices: .live(),
+            details: MacDetailServices(),
             isDemo: false
         )
     }
@@ -109,6 +112,7 @@ struct AppEnvironment: Sendable {
             updates: .demo(fake),
             duplicates: DuplicateServices(contentReader: duplicateContents, imageFeatures: nil),
             devices: .live(),
+            details: MacDetailServices(),
             isDemo: true
         )
     }

@@ -45,6 +45,8 @@ targets:
         NSHighResolutionCapable: true
         NSPrincipalClass: NSApplication
         NSAppleEventsUsageDescription: CleanAnalog asks Finder and System Events to quit apps and manage legacy login items.
+        NSLocationUsageDescription: macOS shows the name of your Wi-Fi network only to apps with Location Services access. CleanAnalog uses it for that name and nothing else.
+        NSLocationWhenInUseUsageDescription: macOS shows the name of your Wi-Fi network only to apps with Location Services access. CleanAnalog uses it for that name and nothing else.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.alex.CleanAnalog

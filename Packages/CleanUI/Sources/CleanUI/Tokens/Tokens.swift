@@ -114,5 +114,8 @@ public enum Metrics {
     public static let windowDefault = CGSize(width: 1200, height: 780)
     public static let windowMinimum = CGSize(width: 960, height: 640)
     public static let sidebarWidth: CGFloat = 228
-    public static let menuBarPopover = CGSize(width: 360, height: 480)
+    public static let menuBarPopover = CGSize(width: 360, height: 520)
+    /// Companion panel next to the menu bar popover, same height, 8 pt gap.
+    public static let detailPanel = CGSize(width: 360, height: 520)
+    public static let detailPanelGap: CGFloat = 8
 }
