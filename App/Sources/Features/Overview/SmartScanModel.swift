@@ -18,6 +18,7 @@ final class SmartScanModel {
     private let uninstaller: UninstallerModel
     private let startup: StartupModel
     private let maintenance: MaintenanceModel
+    private let updates: UpdatesModel
 
     private(set) var isRunning = false
     private(set) var startedAt: Date?
@@ -36,12 +37,13 @@ final class SmartScanModel {
     private static let lastKey = "smartScan.last"
 
     init(junk: JunkModel, largeFiles: LargeFilesModel, uninstaller: UninstallerModel,
-         startup: StartupModel, maintenance: MaintenanceModel, persists: Bool) {
+         startup: StartupModel, maintenance: MaintenanceModel, updates: UpdatesModel, persists: Bool) {
         self.junk = junk
         self.largeFiles = largeFiles
         self.uninstaller = uninstaller
         self.startup = startup
         self.maintenance = maintenance
+        self.updates = updates
         self.persists = persists
         if persists {
             last = UserDefaults.standard.data(forKey: Self.lastKey).flatMap(SmartScanSnapshot.decode)
@@ -76,6 +78,7 @@ final class SmartScanModel {
         junk.startScan(settings: settings)
         largeFiles.startScan(settings: settings)
         uninstaller.startScan()
+        updates.check()
 
         let startup = self.startup
         let maintenance = self.maintenance
@@ -104,6 +107,7 @@ final class SmartScanModel {
         junk.cancelScan()
         largeFiles.cancelScan()
         uninstaller.cancelScan()
+        updates.cancel()
         pendingAreas = []
         isRunning = false
     }
@@ -160,6 +164,13 @@ final class SmartScanModel {
             case .loading: return .running(note: nil)
             // Recommendations still come out when the snapshot list fails (tmutil can be refused).
             case .loaded, .failed: return .done
+            case .idle: return .pending
+            }
+        case .updates:
+            switch updates.phase {
+            case .listing: return .running(note: nil)
+            case let .checking(done, total): return .running(note: "\(done) of \(total)")
+            case .results: return .done
             case .idle: return .pending
             }
         }
@@ -219,6 +230,11 @@ final class SmartScanModel {
         }
     }
 
+    var updatesFinding: UpdatesFinding? {
+        guard updates.checkedAt != nil, !updates.phase.isChecking else { return nil }
+        return UpdatesFinding(updates: updates.updates, problemCount: updates.problems.count)
+    }
+
     func cardText(for area: SmartScanArea) -> SmartScanCardText? {
         switch area {
         case .junk: junkFinding?.card
@@ -226,6 +242,7 @@ final class SmartScanModel {
         case .applications: applicationsFinding?.card
         case .startupItems: startupFinding?.card
         case .maintenance: maintenanceFinding?.card
+        case .updates: updatesFinding?.card
         }
     }
 
@@ -233,6 +250,7 @@ final class SmartScanModel {
     /// Maintenance is left out: it refreshes on its own at launch.
     var hasFindings: Bool {
         junk.result != nil || largeFiles.result != nil || uninstaller.scannedAt != nil || startup.hasLoaded
+            || updates.checkedAt != nil
     }
 
     /// Apps size (bundles only) for the disk bar, once the Uninstaller has sized them.
@@ -297,7 +315,8 @@ final class SmartScanModel {
 
     private func snapshot(startedAt: Date, finishedAt: Date) -> SmartScanSnapshot {
         SmartScanSnapshot(startedAt: startedAt, finishedAt: finishedAt, junk: junkFinding, largeFiles: largeFilesFinding,
-                          applications: applicationsFinding, startup: startupFinding, maintenance: maintenanceFinding)
+                          applications: applicationsFinding, startup: startupFinding, maintenance: maintenanceFinding,
+                          updates: updatesFinding)
     }
 }
 

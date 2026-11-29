@@ -16,10 +16,11 @@
 | `CleanUI`: токены Nocturne (тёмная и светлая темы), компоненты из макетов | Готово |
 | Все экраны из брифа | Готово. System Junk и Uninstaller работают по-настоящему, остальные на sample data (метка "Sample data") |
 | WP3 Uninstaller: инвентарь, остатки с уверенностью High/Low, Quit, Reset, Homebrew | Готово, `CleanCoreKit/Apps`, `CleanMacKit/Apps`, `Features/Apps` |
+| WP9 Updates (Sparkle, `brew outdated`, `mas` / App Store lookup) и Leftovers удалённых приложений | Готово, `CleanCoreKit/Updates`, `CleanCoreKit/Orphans`, `CleanMacKit/Updates`, `Features/Apps` |
 | WP-I1 Overview и Smart Scan: одна кнопка запускает Junk, Large & Old Files, Applications, Startup Items и Maintenance вместе, карточки на реальных данных, "Run safe actions" чистит только Safe-мусор без админ-прав (dry run уважается) | Готово, `CleanCoreKit/SmartScan`, `Features/Overview/SmartScanModel.swift` |
 | WP7 Duplicates и Similar Photos: хеширование по ступеням (размер, края 16 КБ, полный xxHash64x2), правила "что оставить", копии в git/hg/svn и PostgreSQL папках не выбираются, похожие фото через Vision с "Best" | Готово, `CleanCoreKit/Duplicates`, `CleanMacKit/Duplicates`, `Features/Duplicates` |
 | History: фильтр по модулю, скрытие dry run, Reveal / Copy path, итоги через `OperationHistory` | Готово, `CleanCoreKit/History` |
-| CLI `cleanctl` | Готово: `rules`, `scan`, `clean` (dry-run по умолчанию), `history`, `apps` |
+| CLI `cleanctl` | Готово: `rules`, `scan`, `clean` (dry-run по умолчанию), `history`, `apps`, `updates`, `leftovers`, `dupes`, `similar` |
 | XcodeGen `project.yml`, CI для GitHub Actions | Готово (CI заработает, когда появится репозиторий) |
 
 **Dry run включён по умолчанию.** Пока он включён, очистка только показывает отчёт и пишет его в History. Выключается в Settings > Cleanup.
@@ -45,6 +46,8 @@ swift run cleanctl scan
 swift run cleanctl clean --demo
 swift run cleanctl apps                       # приложения по размеру, только чтение
 swift run cleanctl apps --leftovers docker    # что Uninstaller найдёт для приложения
+swift run cleanctl updates                    # новые версии: Sparkle, Homebrew, App Store (только чтение)
+swift run cleanctl leftovers                  # остатки удалённых приложений в ~/Library (только чтение)
 swift run cleanctl dupes [папка]              # одинаковые файлы, только чтение
 swift run cleanctl similar ~/Pictures         # похожие фото (Vision), только чтение
 ```
@@ -92,6 +95,5 @@ design/mockups/   исходники макетов из Claude Design
 | Startup Items | WP4 |
 | Monitor, Live health, меню-бар (CPU, память, сеть, батарея) | WP5, WP12 |
 | Privacy | WP8 |
-| Updates, Leftovers | WP9 |
 | Security | WP10 |
 | Cloud | WP13 |
