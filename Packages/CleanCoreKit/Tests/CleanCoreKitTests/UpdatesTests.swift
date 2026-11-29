@@ -237,3 +237,31 @@ struct UpdateCheckerTests {
         #expect(summary.problems.first?.message.contains("Homebrew is broken") == true)
     }
 }
+
+@Suite("Updates in Smart Scan")
+struct UpdatesFindingTests {
+    @Test func cardText() {
+        let a = app("com.x.app", "X", version: "1.0", source: .homebrew, cask: "x")
+        let b = app("com.y.app", "Y", version: "1.0")
+        let finding = UpdatesFinding(updates: [
+            AppUpdate(app: a, installedVersion: "1.0", availableVersion: "1.1", source: .homebrew, caskToken: "x"),
+            AppUpdate(app: b, installedVersion: "1.0", availableVersion: "2.0", source: .sparkle),
+        ])
+        #expect(finding.card == SmartScanCardText(value: "2 updates", detail: "1 via Homebrew, 1 Sparkle."))
+        #expect(UpdatesFinding(updates: []).card.value == "Up to date")
+        #expect(UpdatesFinding(updates: [], problemCount: 1).card.detail.contains("could not be checked"))
+    }
+
+    @Test func snapshotCountsUpdatesAndDecodesOldData() throws {
+        let a = app("com.x.app", "X", version: "1.0")
+        var snapshot = SmartScanSnapshot(startedAt: Date(timeIntervalSince1970: 0), finishedAt: Date(timeIntervalSince1970: 10))
+        snapshot.updates = UpdatesFinding(updates: [AppUpdate(app: a, installedVersion: "1.0", availableVersion: "1.1", source: .sparkle)])
+        #expect(snapshot.attentionCount == 1)
+        let data = try #require(snapshot.encoded())
+        #expect(SmartScanSnapshot.decode(data) == snapshot)
+        // A snapshot saved before WP9 has no "updates" key.
+        let old = Data(#"{"finishedAt":"1970-01-01T00:00:10Z","startedAt":"1970-01-01T00:00:00Z"}"#.utf8)
+        #expect(SmartScanSnapshot.decode(old)?.updates == nil)
+        #expect(SmartScanSnapshot.decode(old) != nil)
+    }
+}

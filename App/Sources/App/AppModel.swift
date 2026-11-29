@@ -78,6 +78,8 @@ final class AppModel {
     let startup: StartupModel
     let updates: UpdatesModel
     let leftovers: LeftoversModel
+    /// WP-I1: runs the module scans above together for the Overview.
+    let smartScan: SmartScanModel
 
     init() {
         let settings = self.settings
@@ -92,6 +94,8 @@ final class AppModel {
         self.startup = StartupModel(env: env)
         self.updates = UpdatesModel(env: env)
         self.leftovers = LeftoversModel(env: env)
+        self.smartScan = SmartScanModel(junk: junk, largeFiles: largeFiles, uninstaller: uninstaller,
+                                        startup: startup, maintenance: maintenance, updates: updates, persists: !env.isDemo)
         self.showOnboarding = !settings.onboardingDone
         // Debug/screenshot helper: `open CleanAnalog.app --args -startScreen junk -autoScan YES`.
         if let start = UserDefaults.standard.string(forKey: "startScreen"), let item = SidebarItem(rawValue: start) {
@@ -103,6 +107,7 @@ final class AppModel {
             junk.startScan(settings: settings)
             junk.pendingConfirm = UserDefaults.standard.bool(forKey: "openConfirm")
         }
+        if UserDefaults.standard.bool(forKey: "autoSmartScan") { smartScan.start(app: self) }
     }
 
     func refreshSystemState() {
@@ -121,6 +126,7 @@ final class AppModel {
         startup.reset(env: env)
         updates.reset(env: env)
         leftovers.reset(env: env)
+        smartScan.reset(persists: !env.isDemo)
         refreshSystemState()
         refreshMaintenance()
     }
