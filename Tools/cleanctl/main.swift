@@ -23,6 +23,8 @@ commands:
   apps [--demo] [--leftovers <name>]
                             List installed apps by size (app + data). With --leftovers,
                             show the leftovers the Uninstaller finds for that app. Read-only.
+  privacy [--demo]          Browsers (per profile and kind), recent items, saved Wi-Fi networks
+                            and app permissions (TCC), as the Privacy screen sees them. Read-only.
 
 options:
   --demo    Use the fake home folder from the fixtures instead of your real one
@@ -207,6 +209,58 @@ case "apps":
     }
     if !skipped.isEmpty {
         print("Skipped \(skipped.count) locations without permission (grant Full Disk Access to your terminal to include them).")
+    }
+
+case "privacy":
+    let reader: PrivacyDataReader
+    let tccReader: TCCDatabaseReading
+    let runner: ProcessRunning
+    if let demoHome {
+        PrivacyDemo.install(into: demoHome)
+        reader = PrivacyDemo.Reader()
+        tccReader = PrivacyDemo.TCCReader()
+        runner = PrivacyDemo.ProcessRunner()
+    } else {
+        reader = MacPrivacyData()
+        tccReader = MacPrivacyData()
+        runner = FoundationProcessRunner()
+    }
+    let homePath = fileSystem.homeDirectory.path
+    print("Browsers")
+    let browsers = BrowserLocator(fileSystem: fileSystem, reader: reader).scan()
+    if browsers.isEmpty { print("  none found") }
+    for browser in browsers {
+        let running = await MacAppProcessControl().isRunning(bundleID: browser.definition.bundleID)
+        print("  \(browser.definition.name)\(running ? " (running)" : "")\(browser.isAccessible ? "" : ": no access, needs Full Disk Access")")
+        for profile in browser.profiles {
+            print("    \(profile.displayName)  \(PathFormat.abbreviated(profile.url.path, home: homePath))")
+            for item in profile.items {
+                let count = item.count.map { "\(CountFormat.grouped($0)) \(item.kind.unit)" } ?? ""
+                let how = item.sql != nil ? "edit in place" : "\(item.files.count) files to Trash"
+                print("      \(pad(item.kind.title, 22)) \(lpad(item.sizeBytes > 0 ? ByteFormat.string(item.sizeBytes) : "", 9))  \(pad(count, 16)) \(how)")
+            }
+        }
+    }
+    print("\nRecent items")
+    let recent = RecentItemsLocator(fileSystem: fileSystem, reader: reader).scan()
+    if recent.isEmpty { print("  no lists") }
+    for list in recent.lists {
+        print("  \(pad(list.title, 40)) \(lpad(list.count.map { CountFormat.grouped($0) } ?? "?", 6)) items")
+    }
+    print("\nSaved Wi-Fi networks")
+    let wifi = await WiFiNetworks(processRunner: runner, privileged: SimulatedPrivilegedRunner(), log: nil).listing()
+    if let error = wifi.error { print("  \(error)") }
+    for network in wifi.networks { print("  \(network.ssid)\(network.isCurrent ? "  (connected)" : "")") }
+    print("\nApp permissions (TCC)")
+    let tcc = TCCPermissions(reader: tccReader, processRunner: runner, privileged: SimulatedPrivilegedRunner(), log: nil, home: fileSystem.homeDirectory).snapshot()
+    if let error = tcc.userError { print("  user database: \(error.localizedDescription)") }
+    if let error = tcc.systemError { print("  system database: \(error.localizedDescription)") }
+    for group in tcc.groups {
+        let clients = group.entries.map { e -> String in
+            let marks: [TCCAuthorization: String] = [.allowed: "+", .denied: "-", .limited: "~", .unknown: "?"]
+            return (marks[e.authorization] ?? "?") + e.client + (e.indirectObject.map { " -> \($0)" } ?? "")
+        }
+        print("  \(pad(group.service.title, 22)) \(clients.joined(separator: ", "))")
     }
 
 default:

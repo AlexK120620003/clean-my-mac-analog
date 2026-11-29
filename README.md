@@ -16,6 +16,7 @@
 | `CleanUI`: токены Nocturne (тёмная и светлая темы), компоненты из макетов | Готово |
 | Все экраны из брифа | Готово. System Junk и Uninstaller работают по-настоящему, остальные на sample data (метка "Sample data") |
 | WP3 Uninstaller: инвентарь, остатки с уверенностью High/Low, Quit, Reset, Homebrew | Готово, `CleanCoreKit/Apps`, `CleanMacKit/Apps`, `Features/Apps` |
+| WP8 Privacy: браузеры (Chromium, Firefox, Safari), недавние объекты, Wi-Fi, разрешения TCC (чтение и `tccutil reset`) | Готово, `CleanCoreKit/Privacy`, `CleanMacKit/Privacy`, `Features/Privacy`. Файлы в Корзину через `SafeRemover`, правки баз SQLite на месте, dry run соблюдается |
 | CLI `cleanctl` | Готово: `rules`, `scan`, `clean` (dry-run по умолчанию), `history`, `apps` |
 | XcodeGen `project.yml`, CI для GitHub Actions | Готово (CI заработает, когда появится репозиторий) |
 
@@ -42,6 +43,7 @@ swift run cleanctl scan
 swift run cleanctl clean --demo
 swift run cleanctl apps                       # приложения по размеру, только чтение
 swift run cleanctl apps --leftovers docker    # что Uninstaller найдёт для приложения
+swift run cleanctl privacy                    # браузеры, недавние объекты, Wi-Fi, TCC, только чтение
 ```
 
 Полезные флаги запуска (для отладки и скриншотов): `open dist/CleanAnalog.app --args -startScreen junk -autoScan YES -theme light`.

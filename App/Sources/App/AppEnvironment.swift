@@ -24,6 +24,8 @@ struct AppEnvironment: Sendable {
     let maintenance: MaintenanceService
     /// Startup items: launchd, Background Task Management, signatures. WP4.
     let launchItems: LaunchItemService
+    /// Browser databases, TCC.db, Wi-Fi and recent items. WP8.
+    let privacy: PrivacyServices
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -57,6 +59,7 @@ struct AppEnvironment: Sendable {
                 isAppRunning: { id in await MainActor.run { RunningApps.bundleIdentifiers().contains(id) } }
             ),
             launchItems: MacLaunchItemService(fileSystem: MacFileSystem(homeDirectory: home)),
+            privacy: .live(),
             isDemo: false
         )
     }
@@ -92,6 +95,7 @@ struct AppEnvironment: Sendable {
                 isAppRunning: { _ in false }
             ),
             launchItems: DemoLaunchItemService(home: fake.homeDirectory.path),
+            privacy: .demo(fake),
             isDemo: true
         )
     }
