@@ -19,7 +19,7 @@ struct LargeFilesView: View {
     var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                ModuleHeader("Large & Old Files", subtitle: "Big files in your home folder you have not opened in a while. Press Space to preview.", meta: meta) {
+                ModuleHeader("Large & Old Files", subtitle: "Big files in your home folder, with when you last opened them. Press Space to preview.", meta: meta) {
                     headerActions
                 }
                 if showPermissionCallout {
@@ -119,9 +119,8 @@ struct LargeFilesView: View {
         @Bindable var model = model
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
-                FilterMenu("Size", options: [(Int64(50_000_000), "50 MB+"), (100_000_000, "100 MB+"), (500_000_000, "500 MB+"), (1_000_000_000, "1 GB+")],
-                           selection: $model.minSize)
-                FilterMenu("Last opened", options: [(0, "Any time"), (3, "3+ months ago"), (6, "6+ months ago"), (12, "1+ year ago")],
+                FilterMenu("Size", options: sizeOptions, selection: $model.minSize)
+                FilterMenu("Last opened", options: [(0, "Any date"), (3, "3+ months ago"), (6, "6+ months ago"), (12, "1+ year ago")],
                            selection: $model.ageMonths)
                 FilterMenu("Kind", options: [(LargeFileKind?.none, "All kinds")] + LargeFileKind.allCases.map { (Optional($0), $0.rawValue) },
                            selection: $model.kind)
@@ -301,8 +300,16 @@ struct LargeFilesView: View {
         if previewURL != nil { previewURL = items[next].url }
     }
 
+    /// Sizes from the Settings threshold up; smaller files are not part of the scan.
+    private var sizeOptions: [(Int64, String)] {
+        let threshold = LargeFilesModel.threshold
+        let all: [(Int64, String)] = [(50_000_000, "50 MB+"), (100_000_000, "100 MB+"), (500_000_000, "500 MB+"), (1_000_000_000, "1 GB+")]
+        let kept = all.filter { $0.0 >= threshold }
+        return kept.first?.0 == threshold ? kept : [(threshold, ByteFormat.string(threshold) + "+")] + kept
+    }
+
     private func resetFilters() {
-        model.minSize = 50_000_000
+        model.minSize = LargeFilesModel.threshold
         model.ageMonths = 0
         model.kind = nil
     }

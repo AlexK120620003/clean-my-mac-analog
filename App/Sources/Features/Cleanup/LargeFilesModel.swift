@@ -29,7 +29,15 @@ final class LargeFilesModel {
     private(set) var env: AppEnvironment
     private(set) var phase: Phase = .idle
     private(set) var result: ScanResult?
-    /// All found items (at least 50 MB), largest first. Filters apply on top.
+    /// Settings > Cleanup > Large file threshold, in bytes.
+    static let thresholdKey = "largeFileThreshold"
+    static let defaultThreshold = 50_000_000
+    static var threshold: Int64 {
+        let stored = UserDefaults.standard.integer(forKey: thresholdKey)
+        return Int64(stored > 0 ? stored : defaultThreshold)
+    }
+
+    /// All found items (at least the Settings threshold), largest first. Filters apply on top.
     private(set) var items: [ScanItem] = []
     /// Items the removal policy would refuse (directly in ~, Photos libraries, exclusions).
     private(set) var blocked: Set<ScanItem.ID> = []
@@ -39,7 +47,7 @@ final class LargeFilesModel {
     var lastReport: RemoveReport?
 
     // Filters (brief 5.5).
-    var minSize: Int64 = 50_000_000
+    var minSize: Int64 = LargeFilesModel.threshold
     /// Months since last opened; 0 means any time.
     var ageMonths = 0
     var kind: LargeFileKind?
@@ -118,7 +126,9 @@ final class LargeFilesModel {
         scanTask?.cancel()
         phase = .scanning(nil)
         lastReport = nil
-        let scanner = LargeFilesScanner(services: env.disk, home: home, minimumSize: 50_000_000)
+        let threshold = Self.threshold
+        minSize = max(minSize, threshold)
+        let scanner = LargeFilesScanner(services: env.disk, home: home, minimumSize: threshold)
         let options = ScanOptions(exclusions: settings.exclusions)
         let exclusions = settings.exclusions
         scanTask = Task { [weak self] in

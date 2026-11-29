@@ -3,6 +3,7 @@ import Foundation
 /// File kinds for the Large & Old Files filter (brief 5.5). Raw values are the `categoryID`.
 public enum LargeFileKind: String, CaseIterable, Sendable, Codable {
     case video = "Video"
+    case image = "Image"
     case archive = "Archive"
     case diskImage = "Disk image"
     case document = "Document"
@@ -11,6 +12,7 @@ public enum LargeFileKind: String, CaseIterable, Sendable, Codable {
     static let byExtension: [String: LargeFileKind] = {
         var map: [String: LargeFileKind] = [:]
         for e in ["mov", "mp4", "m4v", "mkv", "avi", "wmv", "flv", "webm", "mpg", "mpeg", "3gp", "mts", "m2ts", "braw", "r3d", "prores"] { map[e] = .video }
+        for e in PhotoKinds.extensions.union(["gif", "svg", "exr", "avif", "jxl", "ico", "icns"]) { map[e] = .image }
         for e in ["zip", "xip", "tar", "gz", "tgz", "bz2", "xz", "zst", "7z", "rar", "lz", "lzma", "cpgz", "pax", "jar", "whl"] { map[e] = .archive }
         for e in ["dmg", "iso", "img", "pkg", "mpkg", "sparseimage", "sparsebundle", "vmdk", "vdi", "qcow2", "vhd", "vhdx", "raw",
                   "pvm", "vmwarevm", "utm", "vbox", "ipsw"] { map[e] = .diskImage }
@@ -27,6 +29,7 @@ public enum LargeFileKind: String, CaseIterable, Sendable, Codable {
     public var symbol: String {
         switch self {
         case .video: "film"
+        case .image: "photo"
         case .archive: "doc.zipper"
         case .diskImage: "opticaldiscdrive"
         case .document: "doc.text"

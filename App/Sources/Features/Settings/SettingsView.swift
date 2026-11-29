@@ -7,7 +7,7 @@ import SwiftUI
 /// Brief 5.18. General, Cleanup, Exclusions, Permissions, Schedule, Advanced.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
-    @State private var largeFileThreshold: Int64 = 100_000_000
+    @AppStorage(LargeFilesModel.thresholdKey) private var largeFileThreshold = LargeFilesModel.defaultThreshold
 
     var body: some View {
         @Bindable var settings = app.settings
@@ -35,6 +35,7 @@ struct SettingsView: View {
                             Text("Large file threshold").font(Typo.body)
                             Spacer()
                             FilterMenu("", options: [(50_000_000, "50 MB"), (100_000_000, "100 MB"), (500_000_000, "500 MB"), (1_000_000_000, "1 GB")], selection: $largeFileThreshold)
+                                .help("Smallest file Large & Old Files looks for. Applies from the next scan.")
                         }
                         .padding(.vertical, 8)
                     }
@@ -89,6 +90,7 @@ struct SettingsView: View {
                 .frame(maxWidth: 720, alignment: .leading)
                 .padding(.horizontal, Space.gutter)
                 .padding(.bottom, Space.gutter)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

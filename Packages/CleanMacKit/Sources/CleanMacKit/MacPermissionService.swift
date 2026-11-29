@@ -42,6 +42,7 @@ public enum SystemSettings {
         case loginItems = "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"
         case automation = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
         case privacy = "x-apple.systempreferences:com.apple.preference.security"
+        case notifications = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
     }
 
     public static func open(_ pane: Pane) {
