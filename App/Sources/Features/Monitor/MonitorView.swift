@@ -1,4 +1,3 @@
-import Charts
 import CleanCoreKit
 import CleanUI
 import SwiftUI
@@ -7,8 +6,6 @@ import SwiftUI
 /// Bluetooth devices come from WP12.
 struct MonitorView: View {
     @Environment(AppModel.self) private var app
-    @State private var hoveredProcess: Int32?
-    @State private var forceQuitCandidate: ProcessEntry?
     @State private var showDevices = false
 
     private var stats: StatsModel { app.stats }
@@ -37,7 +34,9 @@ struct MonitorView: View {
                         networkCard.frame(width: col)
                     }
                     .frame(height: 146)
-                    processTable
+                    // Own view: it only re-renders when the process list changes (every few
+                    // seconds), not on every 1 s sample that redraws the cards above.
+                    ProcessTable()
                 }
             }
             .padding(.horizontal, Space.gutter)
@@ -55,16 +54,6 @@ struct MonitorView: View {
                 try? await Task.sleep(for: .seconds(15))
                 app.refreshSystemState()
             }
-        }
-        .confirmationDialog(
-            "Force quit \(forceQuitCandidate?.name ?? "")?",
-            isPresented: Binding(get: { forceQuitCandidate != nil }, set: { if !$0 { forceQuitCandidate = nil } }),
-            presenting: forceQuitCandidate
-        ) { process in
-            Button("Force Quit", role: .destructive) { quit(process, force: true) }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("Unsaved changes in this process will be lost.")
         }
     }
 
@@ -120,7 +109,6 @@ struct MonitorView: View {
                         .help("\(i < stats.coreLabels.count ? stats.coreLabels[i] : "Core"): \(Int(value.rounded()))%")
                     }
                 }
-                .animation(.easeOut(duration: 0.4), value: stats.cores)
                 Text(stats.topology.summary).font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
             }
             .frame(width: 186)
@@ -323,10 +311,17 @@ struct MonitorView: View {
         }
         .monitorCard()
     }
+}
 
-    // MARK: Processes
+/// Process list of the Monitor screen.
+private struct ProcessTable: View {
+    @Environment(AppModel.self) private var app
+    @State private var hoveredProcess: Int32?
+    @State private var forceQuitCandidate: ProcessEntry?
 
-    private var processTable: some View {
+    private var stats: StatsModel { app.stats }
+
+    var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 sortHeader("Process", .name, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -354,6 +349,16 @@ struct MonitorView: View {
         .frame(maxHeight: .infinity)
         .background(Palette.surfaceCard)
         .clipShape(RoundedRectangle(cornerRadius: Radius.hero))
+        .confirmationDialog(
+            "Force quit \(forceQuitCandidate?.name ?? "")?",
+            isPresented: Binding(get: { forceQuitCandidate != nil }, set: { if !$0 { forceQuitCandidate = nil } }),
+            presenting: forceQuitCandidate
+        ) { process in
+            Button("Force Quit", role: .destructive) { quit(process, force: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Unsaved changes in this process will be lost.")
+        }
     }
 
     private func sortHeader(_ title: String, _ sort: ProcessSort, alignment: HorizontalAlignment) -> some View {
@@ -500,52 +505,48 @@ private struct BluetoothDevicesPopover: View {
     }
 }
 
-/// Stacked system + user area with the total on top. X is seconds relative to now.
+/// Stacked system + user area with the total on top, newest sample at the right edge.
+/// Drawn with Canvas: Swift Charts rebuilt ~180 marks every second, which kept the app busy.
 private struct CPUHistoryChart: View {
     let total: [Double]
     let system: [Double]
 
-    private struct Point: Identifiable {
-        let id: Int
-        let second: Int
-        let kind: String
-        let value: Double
-    }
-
-    private var points: [Point] {
-        let n = min(total.count, system.count)
-        let t = Array(total.suffix(n)), s = Array(system.suffix(n))
-        let systemPoints = (0..<n).map { Point(id: $0, second: $0 - n + 1, kind: "System", value: s[$0]) }
-        let userPoints = (0..<n).map { Point(id: n + $0, second: $0 - n + 1, kind: "User", value: max(0, t[$0] - s[$0])) }
-        return systemPoints + userPoints
-    }
-
     var body: some View {
         let n = min(total.count, system.count)
-        Chart {
-            ForEach(points) { p in
-                AreaMark(x: .value("Second", p.second), y: .value("Load", p.value), stacking: .standard)
-                    .foregroundStyle(by: .value("Kind", p.kind))
-                    .interpolationMethod(.monotone)
+        let t = Array(total.suffix(n)), s = Array(system.suffix(n))
+        Canvas { ctx, size in
+            let slots = CGFloat(StatsModel.historyLength - 1)
+            func x(_ i: Int) -> CGFloat { size.width - CGFloat(n - 1 - i) / slots * size.width }
+            func y(_ v: Double) -> CGFloat { size.height - CGFloat(min(max(v, 0), 100)) / 100 * size.height }
+
+            for level in [25.0, 50, 75, 100] {
+                var grid = Path()
+                grid.move(to: CGPoint(x: 0, y: y(level)))
+                grid.addLine(to: CGPoint(x: size.width, y: y(level)))
+                ctx.stroke(grid, with: .color(Palette.separator), lineWidth: 1)
             }
-            ForEach(Array(total.suffix(n).enumerated()), id: \.offset) { i, v in
-                LineMark(x: .value("Second", i - n + 1), y: .value("Load", v), series: .value("Series", "Total"))
-                    .foregroundStyle(Palette.accent)
-                    .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                    .interpolationMethod(.monotone)
+            if n >= 2 {
+                func area(_ top: (Int) -> Double, _ bottom: (Int) -> Double) -> Path {
+                    var p = Path()
+                    p.move(to: CGPoint(x: x(0), y: y(top(0))))
+                    for i in 1..<n { p.addLine(to: CGPoint(x: x(i), y: y(top(i)))) }
+                    for i in stride(from: n - 1, through: 0, by: -1) { p.addLine(to: CGPoint(x: x(i), y: y(bottom(i)))) }
+                    p.closeSubpath()
+                    return p
+                }
+                let totals = (0..<n).map { max(t[$0], s[$0]) }
+                ctx.fill(area({ totals[$0] }, { s[$0] }), with: .color(Palette.accent.opacity(0.16)))
+                ctx.fill(area({ s[$0] }, { _ in 0 }), with: .color(Palette.viz3.opacity(0.5)))
+                var line = Path()
+                line.move(to: CGPoint(x: x(0), y: y(totals[0])))
+                for i in 1..<n { line.addLine(to: CGPoint(x: x(i), y: y(totals[i]))) }
+                ctx.stroke(line, with: .color(Palette.accent), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
             }
+            var base = Path()
+            base.move(to: CGPoint(x: 0, y: size.height - 0.5))
+            base.addLine(to: CGPoint(x: size.width, y: size.height - 0.5))
+            ctx.stroke(base, with: .color(Palette.separatorStrong), lineWidth: 1)
         }
-        .chartForegroundStyleScale(["System": Palette.viz3.opacity(0.5), "User": Palette.accent.opacity(0.16)])
-        .chartLegend(.hidden)
-        .chartXScale(domain: -(StatsModel.historyLength - 1)...0)
-        .chartYScale(domain: 0...100)
-        .chartXAxis(.hidden)
-        .chartYAxis {
-            AxisMarks(values: [25, 50, 75, 100]) { _ in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Palette.separator)
-            }
-        }
-        .chartPlotStyle { $0.overlay(alignment: .bottom) { Rectangle().fill(Palette.separatorStrong).frame(height: 1) } }
     }
 }
 
