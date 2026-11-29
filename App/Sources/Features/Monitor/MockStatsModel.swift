@@ -24,11 +24,19 @@ final class MockStatsModel {
     let batteryCycles = 412
 
     init() {
-        cpu = (0..<60).map { i in max(3, 17 + sin(Double(i) / 4) * 7 + (generator.next() - 0.5) * 12) }
-        cpuSystem = (0..<60).map { i in max(1, 6 + sin(Double(i) / 4) * 2 + (generator.next() - 0.5) * 4) }
-        memory = (0..<60).map { _ in 44 + (generator.next() - 0.5) * 6 }
-        down = (0..<40).map { i in max(0.2, 2.2 + sin(Double(i) / 4) * 1 + (generator.next() - 0.5) * 1.6) }
-        up = (0..<40).map { _ in max(0.02, 0.2 + (generator.next() - 0.5) * 0.15) }
+        // Split into a typed helper: the inline expressions were too slow for the type checker
+        // (Xcode 26 fails the build with "unable to type-check this expression in reasonable time").
+        cpu = (0..<60).map { i in Self.sample(i, base: 17, wave: 7, noise: 12, floor: 3, random: generator.next()) }
+        cpuSystem = (0..<60).map { i in Self.sample(i, base: 6, wave: 2, noise: 4, floor: 1, random: generator.next()) }
+        memory = (0..<60).map { i in Self.sample(i, base: 44, wave: 0, noise: 6, floor: 0, random: generator.next()) }
+        down = (0..<40).map { i in Self.sample(i, base: 2.2, wave: 1, noise: 1.6, floor: 0.2, random: generator.next()) }
+        up = (0..<40).map { i in Self.sample(i, base: 0.2, wave: 0, noise: 0.15, floor: 0.02, random: generator.next()) }
+    }
+
+    private static func sample(_ i: Int, base: Double, wave: Double, noise: Double, floor: Double, random: Double) -> Double {
+        let waveValue: Double = sin(Double(i) / 4) * wave
+        let noiseValue: Double = (random - 0.5) * noise
+        return max(floor, base + waveValue + noiseValue)
     }
 
     func start() {

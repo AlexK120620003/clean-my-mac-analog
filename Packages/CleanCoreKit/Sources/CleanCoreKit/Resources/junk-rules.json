@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rules": [
     {
       "id": "user-caches",
@@ -7,7 +7,10 @@
       "title": "User Caches",
       "symbol": "archivebox",
       "paths": ["~/Library/Caches/*"],
-      "exclude": ["com.apple.*", "CloudKit", "CleanAnalog*", "Homebrew", "pip"],
+      "exclude": [
+        "com.apple.*", "CloudKit", "CleanAnalog*", "Homebrew", "pip", "Yarn", "CocoaPods", "go-build",
+        "org.swift.swiftpm", "node-gyp", "ms-playwright", "pnpm"
+      ],
       "risk": "safe",
       "mode": "trash",
       "reason": "App cache. The app rebuilds it when needed."
@@ -18,10 +21,33 @@
       "title": "Logs",
       "symbol": "doc.text",
       "paths": ["~/Library/Logs/*"],
-      "exclude": ["CleanAnalog"],
+      "exclude": ["CleanAnalog", "DiagnosticReports"],
       "risk": "safe",
       "mode": "trash",
       "reason": "Diagnostic logs. Only useful when reporting a bug."
+    },
+    {
+      "id": "crash-reports",
+      "module": "junk",
+      "title": "Crash reports",
+      "group": "Logs",
+      "symbol": "doc.text",
+      "paths": ["~/Library/Logs/DiagnosticReports/*"],
+      "risk": "safe",
+      "mode": "trash",
+      "reason": "Crash and hang reports. Only useful when reporting a bug."
+    },
+    {
+      "id": "temp-files",
+      "module": "junk",
+      "title": "Temporary Files",
+      "symbol": "hourglass",
+      "paths": ["$TMPDIR/*"],
+      "exclude": ["com.apple.*", "CleanAnalog*", "TemporaryItems", "*.sock"],
+      "minAgeDays": 3,
+      "risk": "review",
+      "mode": "trash",
+      "reason": "Temporary file not touched for at least 3 days. Newer ones may still be in use, so they are left alone."
     },
     {
       "id": "xcode-derived-data",
@@ -36,15 +62,44 @@
       "reason": "Build cache. Xcode regenerates it on the next build."
     },
     {
-      "id": "xcode-device-support",
+      "id": "xcode-simulator-caches",
       "module": "junk",
-      "title": "iOS DeviceSupport",
+      "title": "Simulator caches",
       "group": "Xcode",
       "symbol": "hammer",
-      "paths": ["~/Library/Developer/Xcode/iOS DeviceSupport/*"],
+      "paths": ["~/Library/Developer/CoreSimulator/Caches/*"],
+      "risk": "safe",
+      "mode": "delete",
+      "skipIfRunning": ["com.apple.dt.Xcode", "com.apple.iphonesimulator"],
+      "reason": "Simulator dyld and runtime caches. Rebuilt the next time a simulator boots."
+    },
+    {
+      "id": "xcode-previews",
+      "module": "junk",
+      "title": "SwiftUI Previews",
+      "group": "Xcode",
+      "symbol": "hammer",
+      "paths": ["~/Library/Developer/Xcode/UserData/Previews/*"],
+      "risk": "safe",
+      "mode": "delete",
+      "skipIfRunning": ["com.apple.dt.Xcode"],
+      "reason": "Preview simulators and their build output. Xcode recreates them when you open a preview."
+    },
+    {
+      "id": "xcode-device-support",
+      "module": "junk",
+      "title": "Device Support",
+      "group": "Xcode",
+      "symbol": "hammer",
+      "paths": [
+        "~/Library/Developer/Xcode/iOS DeviceSupport/*",
+        "~/Library/Developer/Xcode/watchOS DeviceSupport/*",
+        "~/Library/Developer/Xcode/tvOS DeviceSupport/*",
+        "~/Library/Developer/Xcode/visionOS DeviceSupport/*"
+      ],
       "risk": "review",
       "mode": "trash",
-      "reason": "Debug symbols for connected devices. Xcode downloads them again when a device connects."
+      "reason": "Debug symbols for a device OS version. Xcode copies them again when that device connects."
     },
     {
       "id": "xcode-archives",
@@ -69,6 +124,17 @@
       "reason": "Package download cache. npm fetches packages again when needed."
     },
     {
+      "id": "yarn-cache",
+      "module": "junk",
+      "title": "Yarn cache",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/Library/Caches/Yarn", "~/.yarn/berry/cache"],
+      "risk": "safe",
+      "mode": "delete",
+      "reason": "Package download cache. Yarn fetches packages again when needed."
+    },
+    {
       "id": "pnpm-store",
       "module": "junk",
       "title": "pnpm store",
@@ -78,6 +144,39 @@
       "risk": "review",
       "mode": "trash",
       "reason": "Shared package store. Projects will re-download packages on next install."
+    },
+    {
+      "id": "bun-cache",
+      "module": "junk",
+      "title": "Bun cache",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/.bun/install/cache"],
+      "risk": "safe",
+      "mode": "delete",
+      "reason": "Package download cache. Bun fetches packages again when needed."
+    },
+    {
+      "id": "node-gyp-cache",
+      "module": "junk",
+      "title": "node-gyp headers",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/Library/Caches/node-gyp"],
+      "risk": "safe",
+      "mode": "delete",
+      "reason": "Node.js headers for native modules. Downloaded again on the next native build."
+    },
+    {
+      "id": "playwright-browsers",
+      "module": "junk",
+      "title": "Playwright browsers",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/Library/Caches/ms-playwright"],
+      "risk": "review",
+      "mode": "trash",
+      "reason": "Browser builds for Playwright tests. `npx playwright install` downloads them again."
     },
     {
       "id": "homebrew-cache",
@@ -102,6 +201,39 @@
       "reason": "Python wheel cache. pip downloads packages again when needed."
     },
     {
+      "id": "cocoapods-cache",
+      "module": "junk",
+      "title": "CocoaPods cache",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/Library/Caches/CocoaPods"],
+      "risk": "safe",
+      "mode": "delete",
+      "reason": "Downloaded pod sources. `pod install` fetches them again."
+    },
+    {
+      "id": "swiftpm-cache",
+      "module": "junk",
+      "title": "SwiftPM cache",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/Library/Caches/org.swift.swiftpm"],
+      "risk": "safe",
+      "mode": "delete",
+      "reason": "Swift package checkouts and manifests cache. Resolved again on the next build."
+    },
+    {
+      "id": "go-build-cache",
+      "module": "junk",
+      "title": "Go build cache",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/Library/Caches/go-build"],
+      "risk": "safe",
+      "mode": "delete",
+      "reason": "Compiled Go packages. Same as `go clean -cache`."
+    },
+    {
       "id": "cargo-registry-cache",
       "module": "junk",
       "title": "Cargo registry cache",
@@ -113,6 +245,17 @@
       "reason": "Downloaded crate archives. Cargo fetches them again when needed."
     },
     {
+      "id": "gradle-cache",
+      "module": "junk",
+      "title": "Gradle caches",
+      "group": "Developer Caches",
+      "symbol": "shippingbox",
+      "paths": ["~/.gradle/caches"],
+      "risk": "review",
+      "mode": "delete",
+      "reason": "Downloaded dependencies and build caches. The next Gradle build downloads them again, which can take a while."
+    },
+    {
       "id": "ios-backups",
       "module": "junk",
       "title": "iOS Backups",
@@ -121,6 +264,43 @@
       "risk": "review",
       "mode": "trash",
       "reason": "Local device backup. Remove only if you have a newer backup or iCloud Backup."
+    },
+    {
+      "id": "ios-software-updates",
+      "module": "junk",
+      "title": "iOS Software Updates",
+      "group": "iOS Backups",
+      "symbol": "iphone",
+      "paths": ["~/Library/iTunes/iPhone Software Updates/*", "~/Library/iTunes/iPad Software Updates/*"],
+      "risk": "safe",
+      "mode": "trash",
+      "reason": "Downloaded device firmware (.ipsw). Finder downloads it again for the next restore or update."
+    },
+    {
+      "id": "system-caches",
+      "module": "junk",
+      "title": "System caches",
+      "group": "System Caches & Logs",
+      "symbol": "gearshape.2",
+      "paths": ["/Library/Caches/*"],
+      "exclude": ["com.apple.*"],
+      "risk": "review",
+      "mode": "trash",
+      "requiresAdmin": true,
+      "reason": "Cache shared by all users. Removing it needs your admin password."
+    },
+    {
+      "id": "system-logs",
+      "module": "junk",
+      "title": "System logs",
+      "group": "System Caches & Logs",
+      "symbol": "gearshape.2",
+      "paths": ["/Library/Logs/*", "/private/var/log/*.gz", "/private/var/log/*.bz2"],
+      "exclude": ["CleanAnalog"],
+      "risk": "review",
+      "mode": "trash",
+      "requiresAdmin": true,
+      "reason": "System-wide logs and rotated log archives. Removing them needs your admin password."
     },
     {
       "id": "user-trash",
