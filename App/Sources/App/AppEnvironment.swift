@@ -24,6 +24,8 @@ struct AppEnvironment: Sendable {
     let maintenance: MaintenanceService
     /// Startup items: launchd, Background Task Management, signatures. WP4.
     let launchItems: LaunchItemService
+    /// WP7: file contents for duplicate hashing, Vision features for Similar Photos.
+    let duplicates: DuplicateServices
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -57,6 +59,7 @@ struct AppEnvironment: Sendable {
                 isAppRunning: { id in await MainActor.run { RunningApps.bundleIdentifiers().contains(id) } }
             ),
             launchItems: MacLaunchItemService(fileSystem: MacFileSystem(homeDirectory: home)),
+            duplicates: MacDuplicateServices.live(),
             isDemo: false
         )
     }
@@ -64,6 +67,7 @@ struct AppEnvironment: Sendable {
     /// Fake home folder with the sample data from the design brief. Nothing real is touched.
     static func demo() -> AppEnvironment {
         let fake = FakeHome.makeWithJunk()
+        let duplicateContents = FakeHome.addDuplicates(to: fake)
         let log = InMemoryOperationLog(records: SampleData.historyRecords)
         // Never executes anything: answers with "[demo] ... (not executed)".
         let privileged = SimulatedPrivilegedRunner(delay: .milliseconds(700))
@@ -92,6 +96,7 @@ struct AppEnvironment: Sendable {
                 isAppRunning: { _ in false }
             ),
             launchItems: DemoLaunchItemService(home: fake.homeDirectory.path),
+            duplicates: DuplicateServices(contentReader: duplicateContents, imageFeatures: nil),
             isDemo: true
         )
     }

@@ -76,6 +76,7 @@ final class AppModel {
     let stats: StatsModel
     let maintenance: MaintenanceModel
     let startup: StartupModel
+    let duplicates: DuplicatesModel
 
     init() {
         let settings = self.settings
@@ -88,6 +89,7 @@ final class AppModel {
         self.stats = StatsModel(service: env.systemStats, processes: env.processes)
         self.maintenance = MaintenanceModel(env: env)
         self.startup = StartupModel(env: env)
+        self.duplicates = DuplicatesModel(env: env)
         self.showOnboarding = !settings.onboardingDone
         // Debug/screenshot helper: `open CleanAnalog.app --args -startScreen junk -autoScan YES`.
         if let start = UserDefaults.standard.string(forKey: "startScreen"), let item = SidebarItem(rawValue: start) {
@@ -115,6 +117,7 @@ final class AppModel {
         uninstaller.reset(env: env)
         maintenance.reset(env: env)
         startup.reset(env: env)
+        duplicates.reset(env: env)
         refreshSystemState()
         refreshMaintenance()
     }
