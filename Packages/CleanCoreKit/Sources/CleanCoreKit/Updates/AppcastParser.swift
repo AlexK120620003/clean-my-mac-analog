@@ -143,7 +143,7 @@ public enum AppcastParser {
         var items: [AppcastItem] = []
         private var current: AppcastItem?
         private var text = ""
-        private var description: String?
+        private var itemDescription: String?
 
         func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
                     qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
@@ -151,7 +151,7 @@ public enum AppcastParser {
             text = ""
             if name == "item" && !elementName.contains(":") {
                 current = AppcastItem()
-                description = nil
+                itemDescription = nil
                 return
             }
             guard current != nil else { return }
@@ -187,8 +187,8 @@ public enum AppcastParser {
             switch name {
             case "item" where !prefixed:
                 if var item = current {
-                    if let description, item.notes == nil {
-                        item.notes = AppcastParser.plainText(fromHTML: description)
+                    if let itemDescription, item.notes == nil {
+                        item.notes = AppcastParser.plainText(fromHTML: itemDescription)
                     }
                     if items.count < AppcastParser.maxItems { items.append(item) }
                 }
@@ -208,7 +208,7 @@ public enum AppcastParser {
             case "title" where !prefixed:
                 current?.title = value
             case "description" where !prefixed:
-                description = value
+                itemDescription = value
             default:
                 break
             }
