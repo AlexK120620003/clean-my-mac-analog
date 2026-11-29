@@ -174,10 +174,11 @@ public final class SimulatedPrivilegedRunner: PrivilegedRunner, @unchecked Senda
     }
 
     public func run(_ commands: [PrivilegedCommand], prompt: String) async throws -> CommandOutput {
-        lock.lock()
-        _calls.append((commands, prompt))
-        let behaviour = self.behaviour
-        lock.unlock()
+        // NSLock.lock() is unavailable in async functions; withLock is the scoped form.
+        let behaviour = lock.withLock {
+            _calls.append((commands, prompt))
+            return self.behaviour
+        }
         if delay > .zero { try? await Task.sleep(for: delay) }
         switch behaviour {
         case .succeed:

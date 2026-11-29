@@ -18,7 +18,7 @@ private final class FakeProcessRunner: ProcessRunning, @unchecked Sendable {
     }
 
     func run(_ executable: String, _ arguments: [String]) async throws -> ProcessResult {
-        lock.lock(); _launches.append((executable, arguments)); lock.unlock()
+        lock.withLock { _launches.append((executable, arguments)) }
         return result
     }
 }
