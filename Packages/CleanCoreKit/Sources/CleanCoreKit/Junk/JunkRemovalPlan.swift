@@ -50,7 +50,8 @@ public enum JunkRemovalPlan {
             && reports.contains { $0.mode == .delete && !$0.succeeded.isEmpty }
         return RemoveReport(
             freedBytesEstimated: reports.reduce(0) { $0 + $1.freedBytesEstimated },
-            freedBytesMeasured: measured.isEmpty ? nil : measured.reduce(0, +),
+            // A measured total only makes sense when every part was a permanent delete.
+            freedBytesMeasured: allDeleted && !measured.isEmpty ? measured.reduce(0, +) : nil,
             succeeded: reports.flatMap(\.succeeded),
             failed: reports.flatMap(\.failed),
             skippedNeedsAdmin: reports.flatMap(\.skippedNeedsAdmin),

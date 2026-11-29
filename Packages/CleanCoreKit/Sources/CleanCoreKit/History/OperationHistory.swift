@@ -4,9 +4,14 @@ import Foundation
 // operation log every cleanup writes. Pure functions so they are tested on Linux.
 
 public enum OperationHistory {
-    /// Bytes an operation freed: measured on the volume when known, the estimate otherwise.
+    /// Bytes an operation freed (or will free once the Trash is emptied).
+    /// Trash operations count their estimate: the volume delta is ~0 until the Trash is emptied,
+    /// and records written before that was understood carry a measured 0.
+    /// Deletes use the volume delta when it is positive; APFS snapshots or purgeable space can
+    /// hide the delta, so 0 falls back to the estimate too.
     public static func freedBytes(_ record: OperationRecord) -> Int64 {
-        record.bytesMeasured ?? record.bytesEstimated
+        if record.mode == .delete, let measured = record.bytesMeasured, measured > 0 { return measured }
+        return record.bytesEstimated
     }
 
     /// Newest first, optionally one module, optionally without dry runs.

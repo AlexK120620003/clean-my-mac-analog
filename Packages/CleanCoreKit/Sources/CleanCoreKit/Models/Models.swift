@@ -237,6 +237,13 @@ public struct RemoveReport: Sendable {
     }
 
     public var canUndo: Bool { !dryRun && !trashed.isEmpty }
+
+    /// What to show as "freed": the measured delta for permanent deletes when it is positive,
+    /// the estimate otherwise (Trash moves free the space only once the Trash is emptied).
+    public var freedBytes: Int64 {
+        if mode == .delete, let measured = freedBytesMeasured, measured > 0 { return measured }
+        return freedBytesEstimated
+    }
 }
 
 /// Every scanning module conforms to this.

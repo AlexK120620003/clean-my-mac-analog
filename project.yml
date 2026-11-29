@@ -54,6 +54,8 @@ targets:
         # No App Sandbox: a cleaner must read and move other apps' files (PLAN.md, section 5).
         ENABLE_APP_SANDBOX: NO
         ENABLE_HARDENED_RUNTIME: YES
+        # Hardened runtime needs the Apple Events entitlement (Finder / System Events automation).
+        CODE_SIGN_ENTITLEMENTS: App/CleanAnalog.entitlements
         CODE_SIGN_STYLE: Automatic
         # Sign dev builds with your Personal Team so Full Disk Access survives rebuilds.
         DEVELOPMENT_TEAM: ""

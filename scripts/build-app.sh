@@ -1,8 +1,11 @@
 #!/bin/zsh
 # Builds CleanAnalog.app from the SwiftPM executable (works without an Xcode project).
 # Usage: scripts/build-app.sh [debug|release]   (default: release)
-# Signing: uses the first "Apple Development" identity if present so Full Disk Access
-# survives rebuilds; falls back to ad-hoc signing (FDA is then lost after each rebuild).
+# Signing: a stable identity keeps privacy grants (Full Disk Access, Automation) across rebuilds,
+# because TCC remembers the certificate. Order: $CLEANANALOG_SIGN_IDENTITY, the first "Apple Development"
+# certificate (Xcode > Settings > Accounts > Manage Certificates), "CleanAnalog Local Signing"
+# (scripts/create-signing-identity.sh). Ad-hoc otherwise: TCC then pins the exact binary hash and
+# every rebuild loses Full Disk Access.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -29,18 +32,51 @@ done
 mkdir -p "$APP/Contents/Library/LaunchAgents"
 cp App/LaunchAgents/*.plist "$APP/Contents/Library/LaunchAgents/"
 
-IDENTITY="$(security find-identity -p codesigning -v 2>/dev/null | awk -F'"' '/Apple Development/ {print $2; exit}')"
+# Prints "<sha1> <name>" of the identity to sign with, or nothing.
+find_identity() {
+  local all valid line
+  all="$(security find-identity -p codesigning 2>/dev/null || true)"
+  valid="$(security find-identity -p codesigning -v 2>/dev/null || true)"
+  if [[ -n "${CLEANANALOG_SIGN_IDENTITY:-}" ]]; then
+    line="$(print -r -- "$all" | grep -F -- "$CLEANANALOG_SIGN_IDENTITY" | head -1 || true)"
+  fi
+  # Apple Development must be valid (an expired or revoked one would sign but not run).
+  [[ -z "${line:-}" ]] && line="$(print -r -- "$valid" | grep '"Apple Development' | head -1 || true)"
+  # The self-signed local identity is never "valid" (not trusted by default); codesign uses it anyway.
+  [[ -z "${line:-}" ]] && line="$(print -r -- "$all" | grep '"CleanAnalog Local Signing"' | head -1 || true)"
+  [[ -n "${line:-}" ]] && print -r -- "$line" | awk '{ hash=$2; sub(/^[^"]*"/, ""); sub(/".*$/, ""); print hash " " $0 }'
+}
+
+IDENTITY="$(find_identity || true)"
 if [[ -n "$IDENTITY" ]]; then
-  codesign --force --deep --options runtime --sign "$IDENTITY" "$APP"
-  echo "Signed with: $IDENTITY"
+  # Sign by hash: names can be ambiguous when the keychain holds an old and a renewed certificate.
+  codesign --force --deep --options runtime --entitlements App/CleanAnalog.entitlements \
+    --sign "${IDENTITY%% *}" "$APP"
+  echo "Signed with: ${IDENTITY#* }"
 else
   codesign --force --deep --sign - "$APP"
-  echo "Signed ad-hoc (no Apple Development certificate found)"
+  echo "Signed ad-hoc: Full Disk Access will be lost on the next rebuild."
+  echo "  Fix once: Xcode > Settings > Accounts > Manage Certificates > + > Apple Development,"
+  echo "  or run scripts/create-signing-identity.sh. Then rebuild and re-add the app to Full Disk Access."
 fi
 # macOS treats every copy with this bundle id as one app: if an older build (Xcode, a worktree)
 # is still running, `open dist/CleanAnalog.app` just brings that one to the front. Quit it.
 if pgrep -x CleanAnalog >/dev/null; then
   osascript -e 'quit app id "dev.alex.CleanAnalog"' 2>/dev/null || pkill -x CleanAnalog || true
   echo "Quit the running CleanAnalog; start the new build with: open $APP"
+fi
+# Register this copy with Launch Services and forget stale ones (old Xcode builds, thread worktrees):
+# System Settings and Notification Center show the icon of whichever copy they resolve the bundle id
+# to, and an old icon-less build shows up as a blank icon in the Full Disk Access list.
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+if [[ -x "$LSREGISTER" ]]; then
+  HERE="$(cd "$APP" && pwd -P)"
+  "$LSREGISTER" -dump 2>/dev/null \
+    | sed -n 's/^path:[[:space:]]*\(.*CleanAnalog\.app\) (0x[0-9a-f]*)$/\1/p' | sort -u \
+    | while IFS= read -r stale; do
+        [[ "$stale" == "$HERE" ]] && continue
+        "$LSREGISTER" -u "$stale" 2>/dev/null && echo "Unregistered stale copy: $stale"
+      done
+  "$LSREGISTER" -f "$APP"
 fi
 echo "Built $APP"

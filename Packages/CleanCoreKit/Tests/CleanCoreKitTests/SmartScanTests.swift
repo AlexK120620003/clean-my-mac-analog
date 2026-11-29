@@ -155,8 +155,8 @@ struct SmartScanSnapshotTests {
 @Suite("Operation history")
 struct OperationHistoryTests {
     private func record(_ module: ModuleID, daysAgo d: Double, bytes: Int64, measured: Int64? = nil, dryRun: Bool = false,
-                        failed: Int = 0, skipped: Int = 0) -> OperationRecord {
-        OperationRecord(date: daysAgo(d), module: module, mode: .trash, dryRun: dryRun, succeededCount: 1,
+                        failed: Int = 0, skipped: Int = 0, mode: RemoveMode = .trash) -> OperationRecord {
+        OperationRecord(date: daysAgo(d), module: module, mode: mode, dryRun: dryRun, succeededCount: 1,
                         failedCount: failed, skippedCount: skipped, bytesEstimated: bytes, bytesMeasured: measured,
                         paths: [], failures: [])
     }
@@ -177,7 +177,7 @@ struct OperationHistoryTests {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         let records = [
-            record(.junk, daysAgo: 1, bytes: 100, measured: 90),
+            record(.junk, daysAgo: 1, bytes: 100, measured: 90, mode: .delete),
             record(.junk, daysAgo: 2, bytes: 50, dryRun: true),
             record(.largeFiles, daysAgo: 10, bytes: 30),
             record(.junk, daysAgo: 400, bytes: 1_000),
@@ -188,6 +188,14 @@ struct OperationHistoryTests {
         #expect(totals.dryRuns == 1)
         #expect(totals.dryRunBytes == 50)
         #expect(totals.weekly == [0, 30, 90])
+    }
+
+    @Test func trashMovesCountTheirEstimate() {
+        // First real cleanup on Alex's Mac: 41 items to the Trash, volume delta 0, History said "0 bytes".
+        #expect(OperationHistory.freedBytes(record(.junk, daysAgo: 0, bytes: 3_000, measured: 0)) == 3_000)
+        #expect(OperationHistory.freedBytes(record(.junk, daysAgo: 0, bytes: 3_000, measured: 0, mode: .delete)) == 3_000)
+        #expect(OperationHistory.freedBytes(record(.junk, daysAgo: 0, bytes: 3_000, measured: 2_900, mode: .delete)) == 2_900)
+        #expect(OperationHistory.totals([record(.junk, daysAgo: 0, bytes: 3_000, measured: 0)], now: now).allTime == 3_000)
     }
 
     @Test func destinationAndStatus() {

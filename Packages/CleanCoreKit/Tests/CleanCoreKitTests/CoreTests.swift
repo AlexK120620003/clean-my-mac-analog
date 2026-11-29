@@ -150,6 +150,19 @@ struct RemoverTests {
         #expect(report.mode == .delete)
     }
 
+    @Test func trashMoveIsNotMeasuredAndCountsTheEstimate() async throws {
+        let (fs, items, policy) = try await scanned()
+        let log = InMemoryOperationLog()
+        let remover = SafeRemover(fileSystem: fs, operations: fs, policy: policy, log: log)
+        let safe = items.filter(\.selectedByDefault)
+        let report = await remover.remove(RemoveRequest(items: safe, modeOverride: .trash, dryRun: false))
+        #expect(report.mode == .trash)
+        #expect(report.freedBytesMeasured == nil)
+        #expect(report.freedBytes == report.freedBytesEstimated && report.freedBytes > 0)
+        let record = try #require(try log.readAll().first)
+        #expect(OperationHistory.freedBytes(record) == report.freedBytesEstimated)
+    }
+
     @Test func refusesItemsOutsidePolicy() async throws {
         let fs = FakeHome.make()
         let policy = SafetyPolicy(home: fs.homeDirectory.path, allowedRoots: ["~/Library/Caches"])

@@ -84,7 +84,7 @@ struct HistoryView: View {
                     Text(freedText(r)).monospacedDigit()
                         .foregroundStyle(r.dryRun ? Palette.textTertiary : Palette.textPrimary)
                         .frame(width: 90, alignment: .trailing)
-                        .help(r.dryRun ? "Would have freed about this much" : r.bytesMeasured == nil ? "Estimated" : "Measured on the volume")
+                        .help(freedHelp(r))
                     Text(OperationHistory.destination(r)).font(Typo.caption)
                         .foregroundStyle(r.mode == .delete && !r.dryRun ? Palette.riskReview : Palette.textSecondary).frame(width: 110, alignment: .leading)
                     status(r).frame(width: 110, alignment: .leading)
@@ -132,6 +132,13 @@ struct HistoryView: View {
     private func load() {
         records = ((try? app.env.log.readAll()) ?? []).sorted { $0.date > $1.date }
         if let module, !records.contains(where: { $0.module == module }) { self.module = nil }
+    }
+
+    private func freedHelp(_ r: OperationRecord) -> String {
+        if r.dryRun { return "Would have freed about this much" }
+        if r.mode == .trash { return "Moved to the Trash: the space comes back when the Trash is emptied" }
+        if let m = r.bytesMeasured, m > 0 { return "Measured on the volume" }
+        return "Estimated"
     }
 
     private func freedText(_ r: OperationRecord) -> String {
