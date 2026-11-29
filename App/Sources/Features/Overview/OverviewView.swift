@@ -166,7 +166,7 @@ struct OverviewView: View {
                 .font(Typo.caption)
                 .foregroundStyle(Palette.textSecondary)
                 .frame(maxHeight: .infinity, alignment: .topLeading)
-            Button(app.settings.dryRun ? "Run safe actions (dry run)" : "Run safe actions") {
+            Button("Run safe actions") {
                 scan.requestSafeActions(app: app)
             }
             .buttonStyle(CAButtonStyle(.primary, fullWidth: true))
