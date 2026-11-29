@@ -13,5 +13,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "CleanMacKit", dependencies: ["CleanCoreKit"]),
+        .testTarget(name: "CleanMacKitTests", dependencies: ["CleanMacKit", "CleanCoreKit"]),
     ]
 )
