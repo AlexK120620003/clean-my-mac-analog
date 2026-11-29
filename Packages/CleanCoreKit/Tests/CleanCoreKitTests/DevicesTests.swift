@@ -6,7 +6,7 @@ import Testing
 struct BatteryTests {
     /// Trimmed from an M5 Pro MacBook Pro on macOS 27.2: plugged in, held at 80 %, no
     /// `Temperature` key and capacities only inside `BatteryData`.
-    static let appleSiliconRegistry: [String: Any] = [
+    static var appleSiliconRegistry: [String: Any] { [
         "BatteryInstalled": true,
         "CurrentCapacity": 80,
         "MaxCapacity": 100,
@@ -29,9 +29,9 @@ struct BatteryTests {
             "MaxCapacity": 100,
             "CurrentCapacity": 80,
         ] as [String: Any],
-    ]
+    ] }
 
-    static let appleSiliconPowerSource: [String: Any] = [
+    static var appleSiliconPowerSource: [String: Any] { [
         "Is Present": true,
         "Is Charging": false,
         "Is Charged": false,
@@ -43,7 +43,7 @@ struct BatteryTests {
         "DesignCycleCount": 300,
         "LPM Active": false,
         "Type": "InternalBattery",
-    ]
+    ] }
 
     @Test func appleSiliconPluggedInHeldAt80() throws {
         let b = try #require(BatteryStatus.parse(registry: Self.appleSiliconRegistry,
