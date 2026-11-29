@@ -1,8 +1,9 @@
 import AppKit
+import CleanMacKit
 import CleanUI
 import SwiftUI
+import UserNotifications
 
-@main
 struct CleanAnalogApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
@@ -32,14 +33,14 @@ struct CleanAnalogApp: App {
                 .environment(model)
                 .preferredColorScheme(model.settings.theme.colorScheme)
         } label: {
-            Image(nsImage: MenuBarIcon.image)
+            MenuBarLabel().environment(model)
         }
         .menuBarExtraStyle(.window)
     }
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private let dockPresence = DockPresence()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -48,6 +49,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         // Hide the Dock icon when the window closes; the app stays in the menu bar.
         dockPresence.start()
+        // WP11: show alert banners while the app is in front, and open the right screen on click.
+        if SystemNotifications.isAvailable { UNUserNotificationCenter.current().delegate = self }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
+        -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let screen = response.notification.request.content.userInfo[SystemNotifications.screenKey] as? String
+        await MainActor.run {
+            NotificationCenter.default.post(name: .openScreenRequest, object: nil, userInfo: screen.map { ["screen": $0] })
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

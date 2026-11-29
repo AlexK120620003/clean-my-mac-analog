@@ -26,6 +26,12 @@ targets:
       - path: App/Sources
       # Asset catalog with the AppIcon (rendered from design/app-icon). SwiftPM builds use App/AppIcon.icns.
       - path: App/Resources
+      # WP11: launchd agent plist for the scheduled cleanup, where SMAppService.agent expects it.
+      - path: App/LaunchAgents
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Library/LaunchAgents
     # XcodeGen writes App/Info.plist from these properties; scripts/build-app.sh fills in the $(VARS).
     info:
       path: App/Info.plist

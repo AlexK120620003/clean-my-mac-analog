@@ -89,13 +89,20 @@ design/mockups/   исходники макетов из Claude Design
 - Новая область Smart Scan (например Updates от WP9): кейс в `SmartScanArea`, своя `...Finding` с `card` в `CleanCoreKit/SmartScan`, статус и находка в `SmartScanModel`. Safe actions по-прежнему только `SmartScanSafeActions`.
 - Когда экран переходит с sample data на настоящие данные, убрать `SampleDataTag()` из его заголовка и его часть из `SampleData.swift`.
 
+### Меню-бар, алерты, плановая очистка (WP11)
+
+- Оценка здоровья и алерты: `CleanCoreKit/Health` (`HealthScore`, `HealthAlertRules`, `AlertGate` с cooldown, `CleanupSchedule`). В приложении их крутит `HealthMonitor` (свой сэмплер раз в 10 с), он же шлёт системные уведомления. Новый алерт: кейс в `HealthAlertKind` и правило в `HealthAlertRules`.
+- Плановая очистка: launchd-агент `App/LaunchAgents/dev.alex.CleanAnalog.cleanup.plist` регистрируется через `SMAppService.agent` из Settings > Schedule. Раз в час он запускает `CleanAnalog --scheduled-cleanup`, процесс без окон проверяет расписание и выходит, если рано. Чистит только то, что Smart Scan считает Safe, с учётом Dry run, Trash и Exclusions.
+- Проверить руками: `dist/CleanAnalog.app/Contents/MacOS/CleanAnalog --scheduled-cleanup --force` (нужно включённое расписание; при dry run ничего не удаляет, только пишет в историю и шлёт уведомление).
+- Агент и "Launch at login" работают только из `.app` (`scripts/build-app.sh`), не из `swift run`.
+
 ### Что на sample data и какой пакет это заменит
 
 | Экран | Пакет |
 |---|---|
 | Large & Old Files, Downloads, Space Map, разбивка диска на Overview | WP2 |
 | Startup Items | WP4 |
-| Monitor, Live health, меню-бар (CPU, память, сеть, батарея) | WP5, WP12 |
+| Monitor, Live health (CPU, память, сеть, батарея) | WP5, WP12 |
 | Privacy | WP8 |
 | Security | WP10 |
 | Cloud | WP13 |

@@ -25,6 +25,9 @@ for bundle in "$BIN_DIR"/*.bundle(N); do
   cp -R "$bundle" "$APP/Contents/Resources/"
 done
 [[ -f App/AppIcon.icns ]] && cp App/AppIcon.icns "$APP/Contents/Resources/"
+# WP11: launchd agent for the scheduled cleanup (SMAppService.agent looks for it here).
+mkdir -p "$APP/Contents/Library/LaunchAgents"
+cp App/LaunchAgents/*.plist "$APP/Contents/Library/LaunchAgents/"
 
 IDENTITY="$(security find-identity -p codesigning -v 2>/dev/null | awk -F'"' '/Apple Development/ {print $2; exit}')"
 if [[ -n "$IDENTITY" ]]; then
