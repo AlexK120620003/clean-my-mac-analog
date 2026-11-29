@@ -11,41 +11,8 @@ private func daysAgo(_ d: Double) -> Date { Date().addingTimeInterval(-d * 86_40
 
 enum SampleData {
     static let sidebarBadges: [SidebarItem: String] = [
-        .largeFiles: "11.6 GB", .duplicates: "1.8 GB", .downloads: "7.4 GB",
+        .duplicates: "1.8 GB", .downloads: "7.4 GB",
         .updates: "4", .leftovers: "1.1 GB", .startupItems: "3 new",
-    ]
-
-    // MARK: Large & Old Files (WP2)
-
-    struct LargeFile: Identifiable, Hashable {
-        enum Kind: String, CaseIterable { case video = "Video", archive = "Archive", diskImage = "Disk image", document = "Document", other = "Other" }
-        let id = UUID()
-        let name: String
-        let folder: String
-        let size: Int64
-        let lastOpened: Date
-        let kind: Kind
-        var symbol: String {
-            switch kind {
-            case .video: "film"
-            case .archive: "doc.zipper"
-            case .diskImage: "opticaldiscdrive"
-            case .document: "doc.text"
-            case .other: "doc"
-            }
-        }
-    }
-
-    static let largeFiles: [LargeFile] = [
-        .init(name: "Screen Recording 2026-03-11.mov", folder: "~/Movies/Screen Recordings", size: gb(4.2), lastOpened: daysAgo(262), kind: .video),
-        .init(name: "Windows 11 setup.mov", folder: "~/Movies", size: gb(2.4), lastOpened: daysAgo(400), kind: .video),
-        .init(name: "ubuntu-24.04-desktop-arm64.iso", folder: "~/Downloads", size: gb(3.1), lastOpened: daysAgo(190), kind: .diskImage),
-        .init(name: "Xcode_26.1.xip", folder: "~/Downloads/Installers", size: gb(1.6), lastOpened: daysAgo(80), kind: .archive),
-        .init(name: "Power BI export.pbix", folder: "~/Documents/Power BI", size: 890 * M, lastOpened: daysAgo(210), kind: .document),
-        .init(name: "photos-backup-2025.zip", folder: "~/Documents/Archive", size: 760 * M, lastOpened: daysAgo(330), kind: .archive),
-        .init(name: "conference-talk.key", folder: "~/Documents", size: 310 * M, lastOpened: daysAgo(150), kind: .document),
-        .init(name: "Diploma_draft_final_v7.docx", folder: "~/Documents/Diploma", size: 54 * M, lastOpened: daysAgo(40), kind: .document),
-        .init(name: "model-weights.safetensors", folder: "~/Developer/ml-sandbox", size: gb(1.1), lastOpened: daysAgo(95), kind: .other),
     ]
 
     // MARK: Duplicates (WP7)
@@ -268,38 +235,25 @@ enum SampleData {
               bytesEstimated: gb(1.2), bytesMeasured: nil, paths: ["~/Library/Logs"], failures: []),
     ]
 
-    // MARK: Space Map (WP2)
+    // MARK: Monitor (WP5)
 
-    static let diskTree: DiskNode = {
-        func n(_ name: String, _ gb: Double, _ items: Int, _ kids: [DiskNode] = [], locked: Bool = false, file: Bool = false, note: String? = nil) -> DiskNode {
-            DiskNode(name: name, size: Int64(gb * 1e9), itemCount: items, children: kids, isLocked: locked, isFile: file, note: note)
-        }
-        return n("alex", 347, 1_284_112, [
-            n("Library", 142, 612_400, [n("Application Support", 46, 98_210), n("Containers", 38, 201_338), n("Developer", 28, 188_020),
-                                         n("Group Containers", 11, 40_221), n("Caches", 9, 62_118), n("Mail", 6, 0, locked: true), n("Other", 4, 22_493)]),
-            n("Parallels", 64, 3, [n("Windows 11.pvm", 64, 3, file: true)]),
-            n("Developer", 48, 402_331, [n("ml-sandbox", 21, 88_120), n("telemetry-api", 14, 210_554), n("cleananalog", 6, 61_200), n("rust-cli", 4, 39_012), n("Other", 3, 3_445)]),
-            n("Documents", 31, 18_233, [n("Archive", 14, 9_120), n("Power BI", 9, 211), n("Diploma", 2, 88), n("Other", 6, 8_814)]),
-            n("Movies", 22, 61, [n("Screen Recordings", 18, 42), n("Other", 4, 19)]),
-            n("Downloads", 18, 1_320, [n("Other", 8.9, 1_301), n("Installers", 6, 18), n("ubuntu-24.04-desktop-arm64.iso", 3.1, 1, file: true)]),
-            n("Pictures", 12, 41_200, [n("Photos Library", 11, 41_012, file: true, note: "Managed by Photos"), n("Other", 1, 188)]),
-            n("Desktop", 6, 512),
-            n("Music", 4, 2_210),
-        ])
-    }()
-}
+    struct ProcessRow: Identifiable {
+        let id = UUID()
+        let name: String
+        let cpu: Double
+        let memory: Int64
+        let user: String
+        let symbol: String
+        var isOwn: Bool { user == "alex" }
+    }
 
-/// Space Map tree node. WP2 replaces the sample tree with `DiskTreeService` output.
-struct DiskNode: Identifiable, Hashable, Sendable {
-    var id: String { name }
-    let name: String
-    let size: Int64
-    let itemCount: Int
-    let children: [DiskNode]
-    let isLocked: Bool
-    let isFile: Bool
-    let note: String?
-
-    var canDrill: Bool { !children.isEmpty && !isLocked }
-    var sortedChildren: [DiskNode] { children.sorted { $0.size > $1.size } }
+    static let processes: [ProcessRow] = [
+        .init(name: "Docker Desktop", cpu: 9.2, memory: gb(3.1), user: "alex", symbol: "shippingbox.fill"),
+        .init(name: "WindowServer", cpu: 3.4, memory: 640 * M, user: "_windowserver", symbol: "display"),
+        .init(name: "Xcode", cpu: 3.1, memory: gb(2.4), user: "alex", symbol: "hammer.fill"),
+        .init(name: "Safari", cpu: 2.8, memory: gb(1.6), user: "alex", symbol: "safari.fill"),
+        .init(name: "Figma", cpu: 2.2, memory: gb(1.2), user: "alex", symbol: "pencil.and.outline"),
+        .init(name: "kernel_task", cpu: 1.9, memory: gb(3.2), user: "root", symbol: "gearshape.fill"),
+        .init(name: "Telegram", cpu: 0.8, memory: 420 * M, user: "alex", symbol: "paperplane.fill"),
+    ]
 }
