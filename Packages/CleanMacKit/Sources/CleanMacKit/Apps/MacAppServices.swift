@@ -158,8 +158,7 @@ enum ProcessRunner {
         } catch {
             return CommandResult(exitCode: 127, output: "Could not start \(executable): \(error.localizedDescription)")
         }
-        nonisolated(unsafe) let running = process
-        let timer = DispatchWorkItem { if running.isRunning { running.terminate() } }
+        let timer = DispatchWorkItem { if process.isRunning { process.terminate() } }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
         // Read until EOF while the process runs, so a large output cannot fill the pipe and block it.
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
