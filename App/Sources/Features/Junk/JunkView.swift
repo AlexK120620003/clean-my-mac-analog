@@ -19,7 +19,7 @@ struct JunkView: View {
                 }
                 if showPermissionCallout {
                     PermissionCallout(
-                        message: "Mail attachments, Safari caches, the Trash and \(junk.result?.inaccessible.count ?? 0) other locations were skipped.",
+                        message: junk.skippedLocationsSentence ?? "Some locations were skipped.",
                         action: app.openFullDiskAccess
                     )
                     .padding(.horizontal, Space.gutter)
@@ -33,7 +33,7 @@ struct JunkView: View {
                     bytes: junk.selectedBytes,
                     rows: confirmRows,
                     dryRun: app.settings.dryRun,
-                    deletesPermanently: app.settings.safeItemsDeletePermanently,
+                    deletesPermanently: junk.selectionDeletesPermanently(settings: app.settings),
                     needsAdmin: junk.selectedItems.contains { $0.requiresAdmin },
                     dontAskAgain: Binding(get: { app.settings.dontAskForSafe }, set: { app.settings.dontAskForSafe = $0 }),
                     onCancel: { junk.isConfirming = false },
@@ -78,7 +78,9 @@ struct JunkView: View {
         junk.categories.compactMap { cat in
             let chosen = cat.items.filter { junk.selection.contains($0.id) }
             guard !chosen.isEmpty else { return nil }
-            return ConfirmRow(id: cat.id, symbol: cat.symbol, title: cat.title, count: chosen.count,
+            let preferTrash = !app.settings.safeItemsDeletePermanently
+            let deletes = chosen.contains { JunkRemovalPlan.effectiveMode(of: $0, preferTrash: preferTrash) == .delete }
+            return ConfirmRow(id: cat.id, symbol: cat.symbol, title: deletes ? "\(cat.title) · deleted permanently" : cat.title, count: chosen.count,
                               bytes: chosen.reduce(0) { $0 + $1.sizeBytes })
         }
     }
@@ -181,12 +183,34 @@ struct JunkView: View {
         }
     }
 
+    /// "Empty Trash" when only Trash items are selected, otherwise the usual "Move to Trash".
+    private var primaryActionTitle: String {
+        let items = junk.selectedItems
+        if !items.isEmpty, items.allSatisfy({ JunkRemovalPlan.ownModeCategories.contains($0.categoryID) }) { return "Empty Trash" }
+        return app.settings.safeItemsDeletePermanently ? "Clean Up" : "Move to Trash"
+    }
+
+    private var footerNote: String {
+        if app.settings.dryRun { return "Dry run is on: nothing will be changed. Turn it off in Settings." }
+        let items = junk.selectedItems
+        var parts: [String] = []
+        if junk.selectionDeletesPermanently(settings: app.settings) {
+            parts.append(app.settings.safeItemsDeletePermanently
+                ? "Rebuildable caches and Trash contents are deleted permanently, the rest goes to Trash."
+                : "Trash contents are deleted permanently, everything else goes to Trash.")
+        } else {
+            parts.append("Items go to Trash. You can restore them until Trash is emptied.")
+        }
+        let admin = items.filter(\.requiresAdmin).count
+        if admin > 0 { parts.append("\(CountFormat.items(admin)) need admin rights and are skipped for now.") }
+        return parts.joined(separator: " ")
+    }
+
     private var footer: some View {
         SelectionFooter(
             summary: Text("Selected ") + Text(CountFormat.items(junk.selectedItems.count)).fontWeight(.medium)
                 + Text(", about ") + Text(ByteFormat.string(junk.selectedBytes)).fontWeight(.medium),
-            note: app.settings.dryRun ? "Dry run is on: nothing will be changed. Turn it off in Settings."
-                : "Items go to Trash. You can restore them until Trash is emptied.",
+            note: footerNote,
             noteSymbol: app.settings.dryRun ? "eye" : Symbol.trash
         ) {
             Button("Select Safe only") { junk.selectSafeOnly() }
@@ -198,7 +222,7 @@ struct JunkView: View {
                     junk.isConfirming = true
                 }
             } label: {
-                Label("Move to Trash", systemImage: Symbol.trash)
+                Label(primaryActionTitle, systemImage: Symbol.trash)
             }
             .buttonStyle(CAButtonStyle(.primary, size: .large))
             .disabled(junk.selection.isEmpty || junk.isRemoving)
