@@ -46,8 +46,17 @@ final class StatsModel {
         self.processService = processes
         topology = service.cpuTopology()
         cores = Array(repeating: 0, count: topology.coreCount)
-        down = (0..<40).map { i in max(0.2, 2.2 + sin(Double(i) / 4) * 1 + (generator.next() - 0.5) * 1.6) }
-        up = (0..<40).map { _ in max(0.02, 0.2 + (generator.next() - 0.5) * 0.15) }
+        var seededDown: [Double] = []
+        var seededUp: [Double] = []
+        for i in 0..<40 {
+            let wave: Double = 2.2 + sin(Double(i) / 4)
+            let noiseDown: Double = (generator.next() - 0.5) * 1.6
+            let noiseUp: Double = (generator.next() - 0.5) * 0.15
+            seededDown.append(max(0.2, wave + noiseDown))
+            seededUp.append(max(0.02, 0.2 + noiseUp))
+        }
+        down = seededDown
+        up = seededUp
     }
 
     // MARK: Sampling
@@ -83,8 +92,12 @@ final class StatsModel {
             if !a.isEmpty { a.removeFirst() }
             a.append(v)
         }
-        push(&down, max(0.2, (down.last ?? 2) + (generator.next() - 0.5) * 1.2))
-        push(&up, max(0.02, (up.last ?? 0.2) + (generator.next() - 0.5) * 0.12))
+        let lastDown: Double = down.last ?? 2
+        let lastUp: Double = up.last ?? 0.2
+        let stepDown: Double = (generator.next() - 0.5) * 1.2
+        let stepUp: Double = (generator.next() - 0.5) * 0.12
+        push(&down, max(0.2, lastDown + stepDown))
+        push(&up, max(0.02, lastUp + stepUp))
     }
 
     // MARK: Readings used by Overview and the menu bar
