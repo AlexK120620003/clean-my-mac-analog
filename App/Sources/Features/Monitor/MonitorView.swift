@@ -1,18 +1,20 @@
+import Charts
 import CleanCoreKit
 import CleanUI
 import SwiftUI
 
-/// Mockups 1i / 1j. Readings are simulated by MockStatsModel until WP5.
+/// Mockups 1i / 1j. CPU, memory, disk and processes are live (WP5); battery and network stay
+/// simulated until WP12 and are tagged as sample data.
 struct MonitorView: View {
     @Environment(AppModel.self) private var app
-    @State private var hoveredProcess: UUID?
+    @State private var hoveredProcess: Int32?
+    @State private var forceQuitCandidate: ProcessEntry?
 
-    private var stats: MockStatsModel { app.stats }
+    private var stats: StatsModel { app.stats }
 
     var body: some View {
         VStack(spacing: 0) {
             ModuleHeader("Monitor", subtitle: "Live readings from this Mac, sampled once a second.") {
-                SampleDataTag()
                 HStack(spacing: 6) {
                     Circle().fill(Palette.riskSafe).frame(width: 6, height: 6)
                     Text("Live")
@@ -40,7 +42,28 @@ struct MonitorView: View {
             .padding(.horizontal, Space.gutter)
             .padding(.bottom, 24)
         }
-        .onAppear { stats.start() }
+        .onAppear {
+            stats.start()
+            stats.startProcesses()
+        }
+        .onDisappear { stats.stopProcesses() }
+        .task {
+            // Free space changes slowly; refresh it while the screen is open.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                app.refreshSystemState()
+            }
+        }
+        .confirmationDialog(
+            "Force quit \(forceQuitCandidate?.name ?? "")?",
+            isPresented: Binding(get: { forceQuitCandidate != nil }, set: { if !$0 { forceQuitCandidate = nil } }),
+            presenting: forceQuitCandidate
+        ) { process in
+            Button("Force Quit", role: .destructive) { quit(process, force: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Unsaved changes in this process will be lost.")
+        }
     }
 
     private func cardLabel(_ title: String, _ symbol: String) -> some View {
@@ -54,21 +77,16 @@ struct MonitorView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     cardLabel("CPU", Symbol.cpu)
-                    Text("\(Int(stats.cpuNow))%").font(Typo.number(24))
-                    Text("User \(Int(stats.cpuNow - stats.cpuSystemNow))% · System \(Int(stats.cpuSystemNow))%")
+                    Text("\(Int(stats.cpuNow.rounded()))%").font(Typo.number(24))
+                    Text("User \(Int(stats.cpuUserNow.rounded()))% · System \(Int(stats.cpuSystemNow.rounded()))%")
                         .font(Typo.caption).foregroundStyle(Palette.textTertiary)
-                }
-                ZStack {
-                    VStack(spacing: 0) {
-                        ForEach(0..<4) { i in
-                            Spacer()
-                            Rectangle().fill(i == 3 ? Palette.separatorStrong : Palette.separator).frame(height: 1)
-                        }
+                    Spacer(minLength: 0)
+                    if let load = stats.loadAverage {
+                        Text(String(format: "Load %.2f", load)).font(Typo.caption.monospacedDigit()).foregroundStyle(Palette.textTertiary)
                     }
-                    Sparkline(stats.cpuSystem, color: Palette.viz3, fillOpacity: 0.5, lineWidth: 0, min: 0, max: 100)
-                    Sparkline(stats.cpu, color: Palette.accent, fillOpacity: 0.16, lineWidth: 1.6, min: 0, max: 100)
                 }
-                .frame(maxHeight: .infinity)
+                CPUHistoryChart(total: stats.cpu, system: stats.cpuSystem)
+                    .frame(maxHeight: .infinity)
                 HStack {
                     Text("60 s ago")
                     Spacer()
@@ -81,22 +99,27 @@ struct MonitorView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Per core").font(Typo.caption).foregroundStyle(Palette.textSecondary)
-                HStack(alignment: .bottom, spacing: 5) {
+                HStack(alignment: .bottom, spacing: stats.cores.count > 12 ? 2 : 5) {
                     ForEach(Array(stats.cores.enumerated()), id: \.offset) { i, value in
+                        let performance = i < stats.corePerformance.count ? stats.corePerformance[i] : true
                         VStack(spacing: 4) {
                             GeometryReader { g in
                                 ZStack(alignment: .bottom) {
                                     RoundedRectangle(cornerRadius: 4).fill(Palette.fillTrack)
-                                    RoundedRectangle(cornerRadius: 4).fill(i < 4 ? Palette.accent : Palette.viz3)
-                                        .frame(height: g.size.height * value / 100)
+                                    RoundedRectangle(cornerRadius: 4).fill(performance ? Palette.accent : Palette.viz3)
+                                        .frame(height: g.size.height * min(value, 100) / 100)
                                 }
                             }
-                            Text(i < 4 ? "P\(i + 1)" : "E\(i - 3)").font(.system(size: 10)).foregroundStyle(Palette.textTertiary)
+                            if stats.cores.count <= 12 {
+                                Text(i < stats.coreLabels.count ? stats.coreLabels[i] : "")
+                                    .font(.system(size: 10)).foregroundStyle(Palette.textTertiary).lineLimit(1).fixedSize()
+                            }
                         }
+                        .help("\(i < stats.coreLabels.count ? stats.coreLabels[i] : "Core"): \(Int(value.rounded()))%")
                     }
                 }
                 .animation(.easeOut(duration: 0.4), value: stats.cores)
-                Text("4 performance, 6 efficiency").font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+                Text(stats.topology.summary).font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
             }
             .frame(width: 186)
         }
@@ -109,28 +132,38 @@ struct MonitorView: View {
     // MARK: Memory
 
     private var memoryCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let m = stats.memoryBreakdown
+        let gb = { (bytes: Int64) in String(format: "%.1f GB", Double(bytes) / 1_073_741_824) }
+        return VStack(alignment: .leading, spacing: 6) {
             cardLabel("Memory pressure", Symbol.memory)
             HStack(alignment: .bottom, spacing: 12) {
-                PressureGauge(value: 0.32).frame(width: 120, height: 68)
+                PressureGauge(value: stats.pressureGauge)
+                    .frame(width: 120, height: 68)
+                    .animation(.easeOut(duration: 0.6), value: stats.pressureGauge)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Normal").font(.system(size: 20, weight: .medium))
-                    Text("\(stats.memoryUsedGB.formatted()) of \(Int(stats.memoryTotalGB)) GB used").font(Typo.caption.monospacedDigit()).foregroundStyle(Palette.textTertiary)
+                    Text(stats.pressure.title).font(.system(size: 20, weight: .medium)).foregroundStyle(stats.pressure.color)
+                    Text("\(stats.memoryUsedGB.formatted()) of \(Int(stats.memoryTotalGB)) GB used")
+                        .font(Typo.caption.monospacedDigit()).foregroundStyle(Palette.textTertiary)
                 }
             }
             SegmentedBar([
-                BarSegment("App", value: 7.1, color: Palette.viz1), BarSegment("Wired", value: 2.6, color: Palette.viz3),
-                BarSegment("Compressed", value: 1.3, color: Palette.viz2), BarSegment("Cached", value: 1.4, color: Palette.viz4),
-            ], total: 16, height: 8).padding(.top, 6)
+                BarSegment("App", value: Double(m.appBytes), color: Palette.viz1),
+                BarSegment("Wired", value: Double(m.wiredBytes), color: Palette.viz3),
+                BarSegment("Compressed", value: Double(m.compressedBytes), color: Palette.viz2),
+                BarSegment("Cached", value: Double(m.cachedBytes), color: Palette.viz4),
+            ], total: Double(max(m.totalBytes, 1)), height: 8).padding(.top, 6)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
                 GridRow {
-                    memoryLegend("App", "7.1 GB", Palette.viz1)
-                    memoryLegend("Wired", "2.6 GB", Palette.viz3)
+                    memoryLegend("App", gb(m.appBytes), Palette.viz1)
+                    memoryLegend("Wired", gb(m.wiredBytes), Palette.viz3)
                 }
                 GridRow {
-                    memoryLegend("Compressed", "1.3 GB", Palette.viz2)
-                    memoryLegend("Cached", "1.4 GB", Palette.viz4)
+                    memoryLegend("Compressed", gb(m.compressedBytes), Palette.viz2)
+                    memoryLegend("Cached", gb(m.cachedBytes), Palette.viz4)
                 }
+            }
+            if m.swapUsedBytes > 0 {
+                Text("Swap used \(gb(m.swapUsedBytes))").font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
             }
         }
         .padding(.horizontal, 18)
@@ -144,7 +177,7 @@ struct MonitorView: View {
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 8, height: 8)
             Text(label).foregroundStyle(Palette.textSecondary).lineLimit(1).fixedSize()
             Spacer(minLength: 4)
-            Text(value).foregroundStyle(Palette.textPrimary).lineLimit(1).fixedSize()
+            Text(value).monospacedDigit().foregroundStyle(Palette.textPrimary).lineLimit(1).fixedSize()
         }
         .font(Typo.caption)
     }
@@ -166,7 +199,7 @@ struct MonitorView: View {
             HStack {
                 Text("\(ByteFormat.string(v?.purgeableBytes ?? 0)) purgeable")
                 Spacer()
-                Text("R 12 MB/s · W 3 MB/s")
+                Text("R \(ByteFormat.rate(stats.disk.read)) · W \(ByteFormat.rate(stats.disk.written))")
             }
             .lineLimit(1)
             .font(Typo.caption.monospacedDigit())
@@ -177,7 +210,11 @@ struct MonitorView: View {
 
     private var batteryCard: some View {
         VStack(alignment: .leading, spacing: 6) {
-            cardLabel("Battery", Symbol.battery)
+            HStack {
+                cardLabel("Battery", Symbol.battery)
+                Spacer()
+                SampleDataTag()
+            }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(stats.batteryPercent)%").font(Typo.number(24))
                 Text("On battery · 5:40 left").font(Typo.caption).foregroundStyle(Palette.textTertiary)
@@ -212,7 +249,7 @@ struct MonitorView: View {
             HStack {
                 cardLabel("Network", Symbol.network)
                 Spacer()
-                Text("Wi-Fi · en0").font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                SampleDataTag()
             }
             HStack(spacing: Space.m) {
                 Label(ByteFormat.rate(stats.downNow * 1e6), systemImage: "arrow.down").labelStyle(TightLabelStyle())
@@ -235,48 +272,24 @@ struct MonitorView: View {
     private var processTable: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text("Process").frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 3) { Text("CPU"); Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)) }
-                    .foregroundStyle(Palette.textSecondary).frame(width: 80, alignment: .trailing)
-                Text("Memory").frame(width: 90, alignment: .trailing)
+                sortHeader("Process", .name, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+                sortHeader("CPU", .cpu, alignment: .trailing).frame(width: 80, alignment: .trailing)
+                sortHeader("Memory", .memory, alignment: .trailing).frame(width: 90, alignment: .trailing)
                 Text("User").frame(width: 110, alignment: .leading)
-                Color.clear.frame(width: 180)
+                Text(stats.processes.isEmpty ? "" : "\(stats.processes.count) processes")
+                    .frame(width: 180, alignment: .trailing)
             }
             .font(Typo.caption2)
             .foregroundStyle(Palette.textTertiary)
             .padding(.horizontal, 18)
             .frame(height: 34)
             .bottomHairline()
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(SampleData.processes) { p in
-                        let hovered = hoveredProcess == p.id
-                        HStack(spacing: 12) {
-                            HStack(spacing: 9) {
-                                Image(systemName: p.symbol).font(.system(size: 15)).foregroundStyle(p.isOwn ? Palette.viz1 : Palette.textTertiary).frame(width: 18)
-                                Text(p.name).lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(String(format: "%.1f%%", p.cpu)).monospacedDigit().frame(width: 80, alignment: .trailing)
-                            Text(ByteFormat.string(p.memory)).monospacedDigit().foregroundStyle(Palette.textSecondary).frame(width: 90, alignment: .trailing)
-                            Text(p.user).font(Typo.caption).foregroundStyle(Palette.textTertiary).frame(width: 110, alignment: .leading)
-                            HStack(spacing: 6) {
-                                Spacer()
-                                Button("Quit") { app.showToast("Sample data: quitting processes arrives with WP5.") }
-                                    .buttonStyle(CAButtonStyle(.secondary, size: .small))
-                                Button("Force Quit") { app.showToast("Sample data: quitting processes arrives with WP5.") }
-                                    .buttonStyle(CAButtonStyle(.destructive, size: .small))
-                            }
-                            .disabled(!p.isOwn)
-                            .opacity(hovered ? 1 : 0)
-                            .frame(width: 180)
-                        }
-                        .font(Typo.body)
-                        .padding(.horizontal, 18)
-                        .frame(height: 36)
-                        .background(hovered ? Palette.fillTrack : .clear)
-                        .bottomHairline()
-                        .onHover { inside in hoveredProcess = inside ? p.id : nil }
+            if stats.processes.isEmpty {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(stats.processes) { p in processRow(p) }
                     }
                 }
             }
@@ -284,6 +297,128 @@ struct MonitorView: View {
         .frame(maxHeight: .infinity)
         .background(Palette.surfaceCard)
         .clipShape(RoundedRectangle(cornerRadius: Radius.hero))
+    }
+
+    private func sortHeader(_ title: String, _ sort: ProcessSort, alignment: HorizontalAlignment) -> some View {
+        Button {
+            stats.processSort = sort
+        } label: {
+            HStack(spacing: 3) {
+                Text(title)
+                if stats.processSort == sort {
+                    Image(systemName: sort == .name ? "chevron.up" : "chevron.down").font(.system(size: 8, weight: .bold))
+                }
+            }
+            .foregroundStyle(stats.processSort == sort ? Palette.textSecondary : Palette.textTertiary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func processRow(_ p: ProcessEntry) -> some View {
+        let hovered = hoveredProcess == p.pid
+        let refusal = stats.canTerminate(p)
+        return HStack(spacing: 12) {
+            HStack(spacing: 9) {
+                processIcon(p).frame(width: 18, height: 18)
+                Text(p.name).lineLimit(1).truncationMode(.middle)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .help(p.executablePath ?? p.name)
+            Text(p.cpu.map { String(format: "%.1f%%", $0 * 100) } ?? "…")
+                .monospacedDigit().frame(width: 80, alignment: .trailing)
+            Text(p.memoryBytes.map(ByteFormat.string) ?? "n/a")
+                .monospacedDigit().foregroundStyle(Palette.textSecondary).frame(width: 90, alignment: .trailing)
+            Text(p.userName).font(Typo.caption).foregroundStyle(Palette.textTertiary).lineLimit(1).frame(width: 110, alignment: .leading)
+            HStack(spacing: 6) {
+                Spacer()
+                Button("Quit") { quit(p, force: false) }
+                    .buttonStyle(CAButtonStyle(.secondary, size: .small))
+                Button("Force Quit") { forceQuitCandidate = p }
+                    .buttonStyle(CAButtonStyle(.destructive, size: .small))
+            }
+            .disabled(refusal != nil)
+            .help(refusal?.description ?? "")
+            .opacity(hovered ? (refusal == nil ? 1 : 0.4) : 0)
+            .frame(width: 180)
+        }
+        .font(Typo.body)
+        .padding(.horizontal, 18)
+        .frame(height: 36)
+        .background(hovered ? Palette.fillTrack : .clear)
+        .bottomHairline()
+        .onHover { inside in
+            if inside { hoveredProcess = p.pid } else if hoveredProcess == p.pid { hoveredProcess = nil }
+        }
+    }
+
+    @ViewBuilder
+    private func processIcon(_ p: ProcessEntry) -> some View {
+        if let icon = stats.icon(for: p) {
+            Image(nsImage: icon).resizable().interpolation(.high)
+        } else {
+            Image(systemName: p.isOwnedByCurrentUser ? "terminal" : "gearshape.fill")
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.textTertiary)
+        }
+    }
+
+    private func quit(_ p: ProcessEntry, force: Bool) {
+        do {
+            try stats.terminate(p, force: force)
+            app.showToast(force ? "Force quit \(p.name)." : (p.isApp ? "Asked \(p.name) to quit." : "Sent quit to \(p.name)."))
+        } catch {
+            app.showToast(error.description)
+        }
+    }
+}
+
+/// Stacked system + user area with the total on top. X is seconds relative to now.
+private struct CPUHistoryChart: View {
+    let total: [Double]
+    let system: [Double]
+
+    private struct Point: Identifiable {
+        let id: Int
+        let second: Int
+        let kind: String
+        let value: Double
+    }
+
+    private var points: [Point] {
+        let n = min(total.count, system.count)
+        let t = Array(total.suffix(n)), s = Array(system.suffix(n))
+        let systemPoints = (0..<n).map { Point(id: $0, second: $0 - n + 1, kind: "System", value: s[$0]) }
+        let userPoints = (0..<n).map { Point(id: n + $0, second: $0 - n + 1, kind: "User", value: max(0, t[$0] - s[$0])) }
+        return systemPoints + userPoints
+    }
+
+    var body: some View {
+        let n = min(total.count, system.count)
+        Chart {
+            ForEach(points) { p in
+                AreaMark(x: .value("Second", p.second), y: .value("Load", p.value), stacking: .standard)
+                    .foregroundStyle(by: .value("Kind", p.kind))
+                    .interpolationMethod(.monotone)
+            }
+            ForEach(Array(total.suffix(n).enumerated()), id: \.offset) { i, v in
+                LineMark(x: .value("Second", i - n + 1), y: .value("Load", v), series: .value("Series", "Total"))
+                    .foregroundStyle(Palette.accent)
+                    .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                    .interpolationMethod(.monotone)
+            }
+        }
+        .chartForegroundStyleScale(["System": Palette.viz3.opacity(0.5), "User": Palette.accent.opacity(0.16)])
+        .chartLegend(.hidden)
+        .chartXScale(domain: -(StatsModel.historyLength - 1)...0)
+        .chartYScale(domain: 0...100)
+        .chartXAxis(.hidden)
+        .chartYAxis {
+            AxisMarks(values: [25, 50, 75, 100]) { _ in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Palette.separator)
+            }
+        }
+        .chartPlotStyle { $0.overlay(alignment: .bottom) { Rectangle().fill(Palette.separatorStrong).frame(height: 1) } }
     }
 }
 
@@ -293,6 +428,17 @@ private extension View {
             .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.hero))
+    }
+}
+
+extension SystemSnapshot.MemoryPressure {
+    /// Same green / yellow / red as the gauge bands.
+    var color: Color {
+        switch self {
+        case .normal: Palette.riskSafe
+        case .warning: Palette.riskReview
+        case .critical: Palette.riskCaution
+        }
     }
 }
 

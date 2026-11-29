@@ -11,6 +11,8 @@ struct AppEnvironment: Sendable {
     let volumes: VolumeInfoService
     let log: OperationLogging
     let rules: [CleanupRule]
+    let systemStats: SystemStatsService
+    let processes: ProcessService
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -23,6 +25,8 @@ struct AppEnvironment: Sendable {
             volumes: MacVolumeInfo(),
             log: JSONLOperationLog(fileURL: JSONLOperationLog.defaultURL(home: home)),
             rules: (try? RuleLoader.bundled().rules) ?? [],
+            systemStats: MacSystemStats(),
+            processes: MacProcessService(),
             isDemo: false
         )
     }
@@ -37,6 +41,9 @@ struct AppEnvironment: Sendable {
             volumes: DemoVolumes(),
             log: InMemoryOperationLog(records: SampleData.historyRecords),
             rules: (try? RuleLoader.bundled().rules) ?? [],
+            // Demo data only fakes the file system; system readings stay live.
+            systemStats: MacSystemStats(),
+            processes: MacProcessService(),
             isDemo: true
         )
     }
