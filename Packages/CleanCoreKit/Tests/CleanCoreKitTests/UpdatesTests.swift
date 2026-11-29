@@ -228,6 +228,19 @@ struct UpdateCheckerTests {
         #expect(!UpdateChecker.prefer(sparkle, over: brew))
     }
 
+    @Test func caskAppsDoNotShowAsSparkleWhileHomebrewIsPending() async {
+        let figma = app("com.figma.Desktop", "Figma", version: "125.10", source: .homebrew, cask: "figma")
+        let brew = DemoHomebrewUpdates(outdatedOutput: """
+        {"formulae": [], "casks": [{"name": "figma", "installed_versions": ["125.10"], "current_version": "999.0"}]}
+        """)
+        let checker = UpdateChecker(sparkle: DemoSparkleReader(), fetcher: DemoFeedFetcher(), homebrew: brew, mas: nil, osVersion: "27.2")
+        var found: [UpdateSource] = []
+        for await event in checker.check(apps: [figma]) {
+            if case let .found(update) = event { found.append(update.source) }
+        }
+        #expect(found == [.homebrew])
+    }
+
     @Test func brewFailureIsReported() async {
         let a = app("com.x.app", "X", version: "1.0", source: .homebrew, cask: "x")
         let brew = DemoHomebrewUpdates(outdatedOutput: "Error: Homebrew is broken")

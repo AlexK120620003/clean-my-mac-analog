@@ -55,6 +55,8 @@ public struct UpdateChecker: Sendable {
         var problem: UpdateSourceProblem?
         /// Sparkle feed that could not be read (aggregated into one problem).
         var unreachableFeed: String?
+        /// Set by the Homebrew job, which may replace Sparkle rows of cask apps.
+        var isHomebrew = false
     }
 
     /// Which checks will run for these apps. Exposed for tests and the progress counter.
@@ -114,6 +116,10 @@ public struct UpdateChecker: Sendable {
         var problems: [UpdateSourceProblem] = []
         var unreachable: [String] = []
         var done = 0
+        // Sparkle rows of Homebrew casks wait for the Homebrew job, so a row does not show up as
+        // Sparkle and then jump to Homebrew halfway through the check.
+        var homebrewPending = jobs.contains { if case .homebrew = $0 { true } else { false } }
+        var held: Set<String> = []
         let checker = self
         await withTaskGroup(of: JobResult.self) { group in
             var iterator = jobs.makeIterator()
@@ -132,7 +138,17 @@ public struct UpdateChecker: Sendable {
                 done += 1
                 for update in result.updates where Self.prefer(update, over: best[update.id]) {
                     best[update.id] = update
-                    continuation.yield(.found(update))
+                    if homebrewPending, update.source == .sparkle, update.app.homebrewCask != nil {
+                        held.insert(update.id)
+                    } else {
+                        held.remove(update.id)
+                        continuation.yield(.found(update))
+                    }
+                }
+                if result.isHomebrew {
+                    homebrewPending = false
+                    for id in held.sorted() { if let update = best[id] { continuation.yield(.found(update)) } }
+                    held = []
                 }
                 if let problem = result.problem {
                     problems.append(problem)
@@ -143,6 +159,7 @@ public struct UpdateChecker: Sendable {
                 _ = addNext()
             }
         }
+        for id in held.sorted() { if let update = best[id] { continuation.yield(.found(update)) } }
         if !unreachable.isEmpty {
             let names = unreachable.sorted().prefix(3).joined(separator: ", ")
             let more = unreachable.count > 3 ? " and \(unreachable.count - 3) more" : ""
@@ -222,9 +239,10 @@ public struct UpdateChecker: Sendable {
         if refreshHomebrew { _ = await homebrew.refresh() }
         let result = await homebrew.outdatedCasks()
         guard result.succeeded, let casks = try? HomebrewOutdatedParser.parse(result.output) else {
-            return JobResult(problem: UpdateSourceProblem(source: .homebrew, message: "brew outdated failed: \(Self.lastLine(result.output))"))
+            return JobResult(problem: UpdateSourceProblem(source: .homebrew, message: "brew outdated failed: \(Self.lastLine(result.output))"),
+                             isHomebrew: true)
         }
-        return JobResult(updates: Self.homebrewUpdates(casks, apps: apps))
+        return JobResult(updates: Self.homebrewUpdates(casks, apps: apps), isHomebrew: true)
     }
 
     static func homebrewUpdates(_ casks: [HomebrewOutdatedCask], apps: [InstalledApp]) -> [AppUpdate] {

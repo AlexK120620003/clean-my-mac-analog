@@ -116,13 +116,16 @@ final class UpdatesModel {
             guard let self, !Task.isCancelled else { return }
             self.appCount = apps.count
             var fresh: [String: AppUpdate] = [:]
+            // A re-check keeps the previous list (and the sidebar badge) until it finishes;
+            // only the first check fills the list as results come in.
+            let live = self.checkedAt == nil
             for await event in env.updateChecker().check(apps: apps) {
                 switch event {
                 case let .progress(done, total):
                     self.phase = .checking(done: done, total: total)
                 case let .found(update):
                     fresh[update.id] = update
-                    self.updatesByID[update.id] = update
+                    if live { self.updatesByID[update.id] = update }
                 case let .problem(problem):
                     self.problems.append(problem)
                 case let .finished(summary):
