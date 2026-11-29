@@ -10,11 +10,6 @@ private func gb(_ v: Double) -> Int64 { Int64(v * 1e9) }
 private func daysAgo(_ d: Double) -> Date { Date().addingTimeInterval(-d * 86_400) }
 
 enum SampleData {
-    static let sidebarBadges: [SidebarItem: String] = [
-        .downloads: "7.4 GB",
-        .startupItems: "3 new",
-    ]
-
     // MARK: Downloads & Installers (WP2/WP13)
 
     struct Download: Identifiable {

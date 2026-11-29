@@ -50,7 +50,7 @@ struct DownloadsView: View {
             }
             SelectionFooter(summary: Text("Selected ") + Text(CountFormat.items(selection.count)).fontWeight(.medium),
                             note: tab == .installers ? "Installers for apps you already have are safe to remove." : "Files go to Trash.") {
-                Button { notWiredYet(app, "WP2") } label: { Label("Move to Trash", systemImage: Symbol.trash) }
+                Button { notWiredYet(app, "WP13") } label: { Label("Move to Trash", systemImage: Symbol.trash) }
                     .buttonStyle(CAButtonStyle(.primary, size: .large))
                     .disabled(selection.isEmpty)
             }

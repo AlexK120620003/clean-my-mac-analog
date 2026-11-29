@@ -37,4 +37,10 @@ else
   codesign --force --deep --sign - "$APP"
   echo "Signed ad-hoc (no Apple Development certificate found)"
 fi
+# macOS treats every copy with this bundle id as one app: if an older build (Xcode, a worktree)
+# is still running, `open dist/CleanAnalog.app` just brings that one to the front. Quit it.
+if pgrep -x CleanAnalog >/dev/null; then
+  osascript -e 'quit app id "dev.alex.CleanAnalog"' 2>/dev/null || pkill -x CleanAnalog || true
+  echo "Quit the running CleanAnalog; start the new build with: open $APP"
+fi
 echo "Built $APP"

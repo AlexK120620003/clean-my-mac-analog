@@ -1,4 +1,6 @@
 import AppKit
+import CleanUI
+import SwiftUI
 
 /// Menu bar status icon: the app icon's crescent and sparkle as an 18 pt monochrome template,
 /// so macOS tints it for light, dark and highlighted menu bars. Drawn in code (no asset needed
@@ -46,5 +48,23 @@ enum MenuBarIcon {
         path.curve(to: NSPoint(x: x, y: y - s), controlPoint1: NSPoint(x: x - c, y: y - c), controlPoint2: NSPoint(x: x - c, y: y - c))
         path.close()
         return path
+    }
+}
+
+/// The crescent mark in an accent tile, for in-app headers (menu bar popover, onboarding).
+/// Same shape as the status item, so the app reads as one brand instead of a generic SF Symbol.
+struct BrandTile: View {
+    var size: CGFloat = 26
+
+    var body: some View {
+        Image(nsImage: MenuBarIcon.image)
+            .renderingMode(.template)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size * 0.62, height: size * 0.62)
+            .foregroundStyle(Palette.accentText)
+            .frame(width: size, height: size)
+            .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: size >= 40 ? Radius.callout : 7))
+            .accessibilityHidden(true)
     }
 }

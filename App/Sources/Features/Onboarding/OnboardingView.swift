@@ -60,7 +60,7 @@ struct OnboardingView: View {
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            IconTile("sparkles", size: 48)
+            BrandTile(size: 48)
             Text("Welcome to CleanAnalog").font(Typo.title2)
             Text("A calm maintenance tool for your Mac: junk cleanup, disk map, app uninstaller, startup items, monitor and more.")
                 .font(Typo.body).foregroundStyle(Palette.textSecondary)
