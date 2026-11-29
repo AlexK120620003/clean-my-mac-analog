@@ -2,52 +2,75 @@ import CleanCoreKit
 import CleanUI
 import SwiftUI
 
-/// Mockups 1b (after Smart Scan) and 1c (scanning).
+/// Mockups 1b (after Smart Scan) and 1c (scanning). WP-I1: every card shows real module data
+/// through `SmartScanModel`; "Run safe actions" only touches System Junk marked Safe.
 struct OverviewView: View {
     @Environment(AppModel.self) private var app
 
-    private var junk: JunkModel { app.junk }
-    private var isScanning: Bool { if case .scanning = junk.phase { true } else { false } }
+    private var scan: SmartScanModel { app.smartScan }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ModuleHeader("Overview", subtitle: "Disk usage, findings from the last scan, and live health.", meta: meta) {
-                if isScanning {
-                    Button("Cancel") { junk.cancelScan() }.buttonStyle(CAButtonStyle(.secondary))
-                } else if junk.result == nil {
-                    Button { junk.startScan(settings: app.settings) } label: { Label("Smart Scan", systemImage: Symbol.smartScan) }
-                        .buttonStyle(CAButtonStyle(.primary))
-                } else {
-                    Button { junk.startScan(settings: app.settings) } label: { Label("Rescan", systemImage: Symbol.rescan) }
-                        .buttonStyle(CAButtonStyle(.secondary))
-                }
-            }
-            HStack(alignment: .top, spacing: Space.l) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Space.l) {
-                        DiskHero(volume: app.volume, junkBytes: junk.result?.totalBytes, scanning: isScanning, demo: app.env.isDemo)
-                        if isScanning {
-                            smartScanProgress
-                        } else if junk.result != nil {
-                            findings
-                        } else {
-                            startCard
-                        }
+        ZStack {
+            VStack(spacing: 0) {
+                ModuleHeader("Overview", subtitle: "Disk usage, findings from the last scan, and live health.", meta: meta) {
+                    if scan.isRunning {
+                        Button("Cancel") { scan.cancel() }.buttonStyle(CAButtonStyle(.secondary))
+                    } else if !scan.hasFindings {
+                        Button { scan.start(app: app) } label: { Label("Smart Scan", systemImage: Symbol.smartScan) }
+                            .buttonStyle(CAButtonStyle(.primary))
+                    } else {
+                        Button { scan.start(app: app) } label: { Label("Rescan", systemImage: Symbol.rescan) }
+                            .buttonStyle(CAButtonStyle(.secondary))
                     }
                 }
-                .scrollIndicators(.never)
-                healthStrip.frame(width: 236)
+                HStack(alignment: .top, spacing: Space.l) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Space.l) {
+                            DiskHero(volume: app.volume, junkBytes: scan.junkFinding?.totalBytes, appsBytes: scan.appBundleBytes,
+                                     scanning: scan.status(of: .junk).isRunning, demo: app.env.isDemo)
+                            if scan.isRunning {
+                                smartScanProgress
+                            }
+                            if let report = scan.lastReport, !scan.isRunning {
+                                ResultSummaryView(report: report, onUndo: nil) { app.selection = .history }
+                            }
+                            if scan.hasFindings {
+                                findings
+                            } else if !scan.isRunning {
+                                startCard
+                            }
+                        }
+                    }
+                    .scrollIndicators(.never)
+                    healthStrip.frame(width: 236)
+                }
+                .padding(.horizontal, Space.gutter)
+                .padding(.bottom, Space.gutter)
             }
-            .padding(.horizontal, Space.gutter)
-            .padding(.bottom, Space.gutter)
+            if scan.isConfirming {
+                ConfirmRemovalDialog(
+                    count: scan.safeItems.count,
+                    bytes: scan.safeBytes,
+                    rows: scan.confirmRows(settings: app.settings),
+                    dryRun: app.settings.dryRun,
+                    deletesPermanently: scan.deletesPermanently(settings: app.settings),
+                    dontAskAgain: Binding(get: { app.settings.dontAskForSafe }, set: { app.settings.dontAskForSafe = $0 }),
+                    onCancel: { scan.isConfirming = false },
+                    onConfirm: { Task { await scan.runSafeActions(app: app) } }
+                )
+                .transition(.opacity)
+            }
         }
+        .animation(.easeOut(duration: 0.15), value: scan.isConfirming)
         .onAppear { app.stats.start() }
     }
 
     private var meta: String {
-        if isScanning { return "Started \(Date().formatted(date: .omitted, time: .shortened))" }
-        guard let finished = junk.result?.finishedAt else { return "Not scanned yet" }
-        return "Last scan " + finished.formatted(.relative(presentation: .named))
+        if scan.isRunning, let started = scan.startedAt {
+            return "Started \(started.formatted(date: .omitted, time: .shortened))"
+        }
+        guard let last = scan.last else { return scan.hasFindings ? "Module scans only" : "Not scanned yet" }
+        return "Last Smart Scan " + last.finishedAt.formatted(.relative(presentation: .named)) + (app.env.isDemo ? " · demo data" : "")
     }
 
     // MARK: Before the first scan
@@ -57,28 +80,48 @@ struct OverviewView: View {
             IconTile(Symbol.smartScan, size: 40)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Run a Smart Scan").font(Typo.headline)
-                Text("Looks for junk, large files, startup items, updates and maintenance in one pass. Nothing changes until you review it.")
-                    .font(Typo.body).foregroundStyle(Palette.textSecondary)
+                Text(startCardText).font(Typo.body).foregroundStyle(Palette.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { junk.startScan(settings: app.settings) } label: { Label("Smart Scan", systemImage: Symbol.smartScan) }
+            Button { scan.start(app: app) } label: { Label("Smart Scan", systemImage: Symbol.smartScan) }
                 .buttonStyle(CAButtonStyle(.primary, size: .large))
         }
         .card(radius: Radius.hero, padding: 22)
     }
 
+    private var startCardText: String {
+        let base = "Looks for junk, large files, unused apps, startup items and maintenance in one pass. Nothing changes until you review it."
+        guard let last = scan.last else { return base }
+        let when = last.finishedAt.formatted(.relative(presentation: .named))
+        return "Last scan \(when): \(last.headline). Run it again to review the details."
+    }
+
     // MARK: Scanning (1c)
 
     private var smartScanProgress: some View {
-        let progress: ScanProgress? = { if case let .scanning(p) = junk.phase { return p } else { return nil } }()
-        let areas = ["User caches", "System caches", "Logs", "Developer caches", "Large & old files", "Startup items", "App updates", "Maintenance"]
-        let done = Int((progress?.fraction ?? 0) * Double(areas.count))
-        return ScanProgressPanel(title: "Smart Scan in progress", progress: progress) {
+        ScanProgressPanel(title: "Smart Scan in progress", progress: scan.progress) {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 24), GridItem(.flexible(), spacing: 24)], alignment: .leading, spacing: 10) {
-                ForEach(Array(areas.enumerated()), id: \.offset) { index, area in
-                    ScanStepRow(area, state: index < done ? .done : index == done ? .running : .pending, note: index < done ? "done" : "")
+                ForEach(SmartScanArea.allCases, id: \.self) { area in
+                    let status = scan.status(of: area)
+                    ScanStepRow(area.title, state: stepState(status), note: stepNote(area, status))
                 }
             }
+        }
+    }
+
+    private func stepState(_ status: SmartScanAreaStatus) -> ScanStepRow.State {
+        switch status {
+        case .pending: .pending
+        case .running: .running
+        case .done, .failed: .done
+        }
+    }
+
+    private func stepNote(_ area: SmartScanArea, _ status: SmartScanAreaStatus) -> String {
+        switch status {
+        case .failed: return "failed"
+        case .done: return scan.cardText(for: area)?.value ?? "done"
+        case .pending, .running: return ""
         }
     }
 
@@ -91,38 +134,43 @@ struct OverviewView: View {
                 Text("Nothing changes until you review it.").font(Typo.caption).foregroundStyle(Palette.textTertiary)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                let total = junk.result?.totalBytes ?? 0
-                FindingCard(symbol: Symbol.junk, title: "System Junk", value: ByteFormat.string(junk.safeBytes),
-                            detail: "Safe to clean. \(ByteFormat.string(total)) found in total, the rest needs your review.") { app.selection = .junk }
-                FindingCard(symbol: Symbol.largeFiles, title: "Large & Old Files", value: "23 items",
-                            detail: "About 11.6 GB not opened in 6 months.", sample: true) { app.selection = .largeFiles }
-                FindingCard(symbol: Symbol.startupItems, title: "Startup Items", value: "3 new",
-                            detail: "One unsigned, its target is missing.", sample: true) { app.selection = .startupItems }
-                FindingCard(symbol: "arrow.up.circle", title: "Updates", value: "4 available",
-                            detail: "2 via Homebrew, 1 Sparkle, 1 App Store.", sample: true) { app.selection = .updates }
-                FindingCard(symbol: Symbol.maintenance, title: "Maintenance", value: "1 recommended",
-                            detail: "Thin 6 local Time Machine snapshots, about 21 GB.", sample: true) { app.selection = .maintenance }
+                ForEach(SmartScanArea.allCases, id: \.self) { area in
+                    FindingCard(symbol: Symbol.module(area.moduleID), title: area.title, text: scan.cardText(for: area),
+                                status: scan.status(of: area)) {
+                        if let item = SidebarItem(rawValue: area.moduleID.rawValue) { app.selection = item }
+                    }
+                }
                 safeActionsCard
             }
         }
     }
 
     private var safeActionsCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let bytes = scan.safeBytes
+        let ready = scan.status(of: .junk) == .done
+        let text: String = {
+            if !ready { return "Waiting for System Junk. Only Safe junk is cleaned from here." }
+            if bytes == 0 { return "No Safe junk right now. Review the other areas on their screens." }
+            let destination = scan.deletesPermanently(settings: app.settings)
+                ? "Rebuildable caches are deleted, the rest goes to Trash."
+                : "Everything goes to Trash."
+            let dry = app.settings.dryRun ? " Dry run is on, so nothing changes." : ""
+            return "Cleans \(ByteFormat.string(bytes)) of Safe junk. \(destination) Review and Caution items stay as they are.\(dry)"
+        }()
+        return VStack(alignment: .leading, spacing: 10) {
             Label("Safe actions only", systemImage: Symbol.checkCircle)
                 .labelStyle(TightLabelStyle())
                 .font(Typo.caption)
                 .foregroundStyle(Palette.accentText)
-            Text("Moves \(ByteFormat.string(junk.safeBytes)) of Safe junk to Trash. Review and Caution items stay as they are.")
+            Text(text)
                 .font(Typo.caption)
                 .foregroundStyle(Palette.textSecondary)
                 .frame(maxHeight: .infinity, alignment: .topLeading)
             Button("Run safe actions") {
-                junk.requestSafeCleanup()
-                app.selection = .junk
+                scan.requestSafeActions(app: app)
             }
             .buttonStyle(CAButtonStyle(.primary, fullWidth: true))
-            .disabled(junk.safeBytes == 0)
+            .disabled(!ready || bytes == 0 || scan.isRunning || scan.isCleaning)
         }
         .padding(Space.m)
         .frame(minHeight: 132)
@@ -159,6 +207,8 @@ struct OverviewView: View {
 private struct DiskHero: View {
     let volume: VolumeUsage?
     let junkBytes: Int64?
+    /// App bundles, once the Uninstaller has sized them (Smart Scan).
+    let appsBytes: Int64?
     let scanning: Bool
     let demo: Bool
 
@@ -202,8 +252,14 @@ private struct DiskHero: View {
                 segs.append(BarSegment(label, value: gb * 1e9, color: color, detail: "\(Int(gb)) GB"))
             }
         } else {
-            let other = max(0, Double(volume.usedBytes) - junk - purgeable)
-            segs.append(BarSegment("Used", value: other, color: Palette.viz1, detail: ByteFormat.string(Int64(other))))
+            // Live: what Smart Scan measured, the rest of the used space stays one segment.
+            let apps = Double(appsBytes ?? 0)
+            if apps > 0 {
+                segs.append(BarSegment("Apps", value: apps, color: Palette.viz1, detail: ByteFormat.string(Int64(apps))))
+            }
+            let other = max(0, Double(volume.usedBytes) - junk - purgeable - apps)
+            segs.append(BarSegment(apps > 0 ? "Other used" : "Used", value: other, color: apps > 0 ? Palette.viz2 : Palette.viz1,
+                                   detail: ByteFormat.string(Int64(other))))
         }
         if junkBytes != nil || scanning {
             segs.append(BarSegment(junkLabel, value: junk, color: Palette.riskReview, hatched: scanning, detail: junkDetail))
@@ -267,9 +323,8 @@ struct WrapLayout: Layout {
 private struct FindingCard: View {
     let symbol: String
     let title: String
-    let value: String
-    let detail: String
-    var sample = false
+    let text: SmartScanCardText?
+    let status: SmartScanAreaStatus
     let onReview: () -> Void
 
     var body: some View {
@@ -277,17 +332,27 @@ private struct FindingCard: View {
             HStack(spacing: 8) {
                 IconTile(symbol)
                 Text(title).font(Typo.caption).foregroundStyle(Palette.textSecondary)
-                if sample {
-                    Spacer()
-                    Text("sample").font(.system(size: 10)).foregroundStyle(Palette.textTertiary)
-                }
+                Spacer(minLength: 0)
+                if status.isRunning { ProgressView().controlSize(.mini) }
             }
-            Text(value).font(Typo.number(22))
+            Text(value).font(Typo.number(22)).foregroundStyle(text == nil ? Palette.textTertiary : Palette.textPrimary)
             Text(detail).font(Typo.caption).foregroundStyle(Palette.textTertiary).frame(maxHeight: .infinity, alignment: .topLeading)
             LinkButton("Review", action: onReview)
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
         .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+    }
+
+    private var value: String {
+        if let text, !status.isRunning { return text.value }
+        if case let .running(note) = status { return note ?? "Scanning…" }
+        return text?.value ?? "Not scanned"
+    }
+
+    private var detail: String {
+        if case let .failed(message) = status { return "Scan failed: \(message)" }
+        if status.isRunning { return text.map { "Last result: \($0.value)" } ?? "Scanning…" }
+        return text?.detail ?? "Not part of a scan yet. Run Smart Scan or open the screen."
     }
 }
