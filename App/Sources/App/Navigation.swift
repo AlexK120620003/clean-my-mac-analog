@@ -175,6 +175,8 @@ struct SidebarView: View {
             return ByteFormat.string(result.totalBytes)
         }
         if item == .maintenance { return model.maintenance.sidebarBadge }
+        if item == .updates { return model.updates.sidebarBadge }
+        if item == .leftovers { return model.leftovers.sidebarBadge }
         if item == .duplicates {
             return model.duplicates.result != nil && model.duplicates.wastedBytes > 0 ? ByteFormat.string(model.duplicates.wastedBytes) : nil
         }

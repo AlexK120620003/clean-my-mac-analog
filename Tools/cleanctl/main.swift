@@ -28,6 +28,10 @@ commands:
                             show the leftovers the Uninstaller finds for that app. Read-only.
   privacy [--demo]          Browsers (per profile and kind), recent items, saved Wi-Fi networks
                             and app permissions (TCC), as the Privacy screen sees them. Read-only.
+  updates [--demo] [--no-brew-update]
+                            Check Sparkle feeds, Homebrew casks and the App Store for newer
+                            versions of installed apps. Read-only (never installs anything).
+  leftovers [--demo]        List data in ~/Library from apps that are no longer installed. Read-only.
 
 options:
   --demo    Use the fake home folder from the fixtures instead of your real one
@@ -311,6 +315,51 @@ case "privacy":
             return (marks[e.authorization] ?? "?") + e.client + (e.indirectObject.map { " -> \($0)" } ?? "")
         }
         print("  \(pad(group.service.title, 22)) \(clients.joined(separator: ", "))")
+    }
+
+case "updates", "leftovers":
+    let noBrewUpdate = flag("--no-brew-update")
+    let inventory: AppScanner
+    if let demoHome {
+        AppDemo.install(into: demoHome)
+        OrphanDemo.install(into: demoHome)
+        inventory = AppScanner(fileSystem: demoHome, reader: AppDemo.reader(home: demoHome.homeDirectory.path),
+                               homebrew: DemoHomebrew(fileSystem: demoHome))
+    } else {
+        inventory = AppScanner(fileSystem: fileSystem, reader: MacAppMetadataReader(), homebrew: MacHomebrewService())
+    }
+    let installed = await inventory.installedApps()
+    let homePath = fileSystem.homeDirectory.path
+    if command == "updates" {
+        let checker = demo ? UpdatesDemo.checker()
+            : UpdateChecker(sparkle: MacSparkleInfoReader(), fetcher: URLSessionFeedFetcher(), homebrew: MacHomebrewUpdates(),
+                            mas: MacMasService(), osVersion: MacSystemUpdateStatusReader.currentVersion(),
+                            country: UpdateLinks.storeCountry, refreshHomebrew: !noBrewUpdate)
+        let system = demo ? DemoSystemUpdateStatus().status() : MacSystemUpdateStatusReader().status()
+        print("macOS \(system.currentVersion): \(system.pending.isEmpty ? "no pending updates" : system.pending.joined(separator: ", "))")
+        let summary = await checker.checkToCompletion(apps: installed)
+        for u in summary.updates {
+            print("\(pad(u.source.title, 10)) \(pad(u.app.name, 32)) \(u.installedVersion) -> \(u.availableVersion)")
+            if let cask = u.caskToken { print("           \(HomebrewUpdateCommand.upgrade(cask: cask))") }
+        }
+        for p in summary.problems { print("note: \(p.message)") }
+        let counts = UpdateSource.allCases.compactMap { s in summary.checkedCounts[s].map { "\($0) \(s.title)" } }.joined(separator: ", ")
+        print("\n\(summary.updates.count) updates. Checked: \(counts.isEmpty ? "nothing" : counts).")
+    } else {
+        let finder = demo
+            ? OrphanFinder(fileSystem: fileSystem, readData: OrphanDemo.readData(home: homePath))
+            : OrphanFinder(fileSystem: fileSystem, locator: MacBundleLocator(), readData: MacSmallFileReader.read)
+        let result = finder.find(installedApps: installed)
+        for g in result.groups {
+            print("\(lpad(ByteFormat.string(g.totalBytes), 9))  \(pad(g.confidence.rawValue, 5)) \(g.name) (\(g.bundleIDs.joined(separator: ", "))): \(g.reason)")
+            for item in g.items {
+                print("             \(lpad(ByteFormat.string(item.sizeBytes), 9))  \(PathFormat.abbreviated(item.url.path, home: homePath))")
+            }
+        }
+        print("\n\(result.groups.count) removed apps, \(ByteFormat.about(result.totalBytes)). Nothing was changed.")
+        if !result.inaccessible.isEmpty {
+            print("Skipped \(result.inaccessible.count) locations without permission (grant Full Disk Access to your terminal to include them).")
+        }
     }
 
 default:

@@ -11,6 +11,7 @@ public enum SmartScanArea: String, CaseIterable, Sendable, Codable, Hashable {
     case applications
     case startupItems
     case maintenance
+    case updates
 
     public var title: String {
         switch self {
@@ -19,6 +20,7 @@ public enum SmartScanArea: String, CaseIterable, Sendable, Codable, Hashable {
         case .applications: "Applications"
         case .startupItems: "Startup Items"
         case .maintenance: "Maintenance"
+        case .updates: "App Updates"
         }
     }
 
@@ -30,6 +32,7 @@ public enum SmartScanArea: String, CaseIterable, Sendable, Codable, Hashable {
         case .applications: .uninstaller
         case .startupItems: .startupItems
         case .maintenance: .maintenance
+        case .updates: .updates
         }
     }
 }
@@ -210,6 +213,36 @@ public struct MaintenanceFinding: Sendable, Equatable, Codable {
     }
 }
 
+/// WP9: newer versions of installed apps.
+public struct UpdatesFinding: Sendable, Equatable, Codable {
+    public let count: Int
+    public let homebrewCount: Int
+    public let sparkleCount: Int
+    public let appStoreCount: Int
+    /// Sources that could not be checked (feeds down, brew failed).
+    public let problemCount: Int
+
+    public init(updates: [AppUpdate], problemCount: Int = 0) {
+        count = updates.count
+        homebrewCount = updates.filter { $0.source == .homebrew }.count
+        sparkleCount = updates.filter { $0.source == .sparkle }.count
+        appStoreCount = updates.filter { $0.source == .appStore }.count
+        self.problemCount = problemCount
+    }
+
+    public var card: SmartScanCardText {
+        if count == 0 {
+            let note = problemCount > 0 ? " Some sources could not be checked." : ""
+            return SmartScanCardText(value: "Up to date", detail: "No newer versions found.\(note)")
+        }
+        var parts: [String] = []
+        if homebrewCount > 0 { parts.append("\(homebrewCount) via Homebrew") }
+        if sparkleCount > 0 { parts.append("\(sparkleCount) Sparkle") }
+        if appStoreCount > 0 { parts.append("\(appStoreCount) App Store") }
+        return SmartScanCardText(value: "\(count) \(count == 1 ? "update" : "updates")", detail: parts.joined(separator: ", ") + ".")
+    }
+}
+
 // MARK: - Safe actions
 
 /// What "Run safe actions" is allowed to touch: System Junk items marked Safe that need no
@@ -232,9 +265,12 @@ public struct SmartScanSnapshot: Sendable, Equatable, Codable {
     public var applications: ApplicationsFinding?
     public var startup: StartupFinding?
     public var maintenance: MaintenanceFinding?
+    /// WP9. Optional, so snapshots saved before it existed still decode.
+    public var updates: UpdatesFinding?
 
     public init(startedAt: Date, finishedAt: Date, junk: JunkFinding? = nil, largeFiles: LargeFilesFinding? = nil,
-                applications: ApplicationsFinding? = nil, startup: StartupFinding? = nil, maintenance: MaintenanceFinding? = nil) {
+                applications: ApplicationsFinding? = nil, startup: StartupFinding? = nil, maintenance: MaintenanceFinding? = nil,
+                updates: UpdatesFinding? = nil) {
         self.startedAt = startedAt
         self.finishedAt = finishedAt
         self.junk = junk
@@ -242,6 +278,7 @@ public struct SmartScanSnapshot: Sendable, Equatable, Codable {
         self.applications = applications
         self.startup = startup
         self.maintenance = maintenance
+        self.updates = updates
     }
 
     public var safeBytes: Int64 { junk?.safeBytes ?? 0 }
@@ -254,6 +291,7 @@ public struct SmartScanSnapshot: Sendable, Equatable, Codable {
         if (applications?.unusedCount ?? 0) > 0 { n += 1 }
         if let s = startup, s.newCount + s.brokenCount + s.suspiciousCount > 0 { n += 1 }
         if !(maintenance?.recommended.isEmpty ?? true) { n += 1 }
+        if (updates?.count ?? 0) > 0 { n += 1 }
         return n
     }
 
