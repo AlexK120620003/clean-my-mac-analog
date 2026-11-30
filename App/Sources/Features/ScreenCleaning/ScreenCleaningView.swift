@@ -25,7 +25,7 @@ struct ScreenCleaningView: View {
                         howItWorks.frame(maxWidth: .infinity)
                         options(model: model).frame(width: 340)
                     }
-                    InfoCallout("The power button, Touch ID and Force Quit (Option + Command + Escape) keep working. "
+                    InfoCallout("The power button and Touch ID keep working. "
                         + "If macOS switches the lock off or CleanAnalog stops responding, the screen comes back on its own.",
                         symbol: "lifepreserver")
                 }
