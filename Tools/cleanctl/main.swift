@@ -30,6 +30,8 @@ commands:
                             show the leftovers the Uninstaller finds for that app. Read-only.
   privacy [--demo]          Browsers (per profile and kind), recent items, saved Wi-Fi networks
                             and app permissions (TCC), as the Privacy screen sees them. Read-only.
+  permissions [--demo]      App permissions (TCC) grouped by app, as the App Permissions screen
+                            shows them; flags apps that are no longer installed. Read-only.
   updates [--demo] [--no-brew-update]
                             Check Sparkle feeds, Homebrew casks and the App Store for newer
                             versions of installed apps. Read-only (never installs anything).
@@ -360,6 +362,26 @@ case "privacy":
         }
         print("  \(pad(group.service.title, 22)) \(clients.joined(separator: ", "))")
     }
+
+case "permissions":
+    let tccReader: TCCDatabaseReading = demoHome != nil ? PrivacyDemo.TCCReader() : MacPrivacyData()
+    let tcc = TCCPermissions(reader: tccReader, processRunner: FoundationProcessRunner(), privileged: SimulatedPrivilegedRunner(),
+                             log: nil, home: fileSystem.homeDirectory).snapshot()
+    if let error = tcc.userError { print("user database: \(error.localizedDescription)") }
+    if let error = tcc.systemError { print("system database: \(error.localizedDescription)") }
+    let marks: [TCCAuthorization: String] = [.allowed: "+", .denied: "-", .limited: "~", .unknown: "?"]
+    for permissions in tcc.apps {
+        let installed = permissions.clientIsPath ? FileManager.default.fileExists(atPath: permissions.client)
+            : (demoHome != nil || AppNames.name(forBundleID: permissions.client) != nil)
+        let name = permissions.clientIsPath ? AppNames.name(forPath: permissions.client)
+            : (demoHome == nil ? AppNames.name(forBundleID: permissions.client) : nil) ?? permissions.client
+        print("\(name)  [\(permissions.client)]\(installed ? "" : "  NOT INSTALLED")  \(permissions.granted.count)/\(permissions.entries.count) allowed")
+        for entry in permissions.entries {
+            let target = entry.indirectObject.map { " -> \($0)" } ?? ""
+            print("  \(marks[entry.authorization] ?? "?") \(pad(entry.service.title + target, 40)) \(entry.scope.rawValue)\(entry.canReset ? "" : "  (System Settings only)")")
+        }
+    }
+    print("\n\(tcc.apps.count) apps, \(tcc.apps.filter { !$0.granted.isEmpty }.count) with access")
 
 case "updates", "leftovers":
     let noBrewUpdate = flag("--no-brew-update")

@@ -142,6 +142,8 @@ public enum PrivacyDemo {
                 row("Microphone", "us.zoom.xos"), row("Microphone", "ru.keepcoder.Telegram"), row("Microphone", "com.google.Chrome"),
                 row("Microphone", "com.docker.docker", 0),
                 row("AppleEvents", "com.apple.Terminal", target: "com.apple.systemevents"),
+                // An app that was removed but whose decision macOS still keeps.
+                row("Microphone", "com.skype.skype"),
             ]
         }
     }
