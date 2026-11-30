@@ -87,12 +87,21 @@ struct AIClutterScannerTests {
         #expect(chats.allSatisfy { $0.kind == .history && $0.risk == .review })
         // "diploma" exists on disk; "old-prototype" does not, so its dashes stay as they are.
         #expect(Set(chats.map(\.title)) == ["~/Programs/diploma", "~/Programs-old-prototype"])
+        #expect(chats.first { $0.title == "~/Programs-old-prototype" }?.detail == "Folder not found")
+        #expect(chats.first { $0.title == "~/Programs/diploma" }?.detail == nil)
     }
 
     @Test func claudeProjectPathKeepsDashesInsideNames() {
         let fs = InMemoryFileSystem(home: home)
         fs.addDirectory(home + "/Programs/clean-my-mac-analog")
         #expect(ClaudeProjectName.path(for: "-Users-alex-Programs-clean-my-mac-analog", home: home, fileSystem: fs) == "~/Programs/clean-my-mac-analog")
+        fs.addDirectory("/Volumes/MSI DATAMAG/Programs/Product.Practice")
+        fs.addDirectory(home + "/.config/app")
+        fs.addDirectory(home + "/Учёба")
+        #expect(ClaudeProjectName.resolve("-Volumes-MSI-DATAMAG-Programs-Product-Practice", fileSystem: fs) == "/Volumes/MSI DATAMAG/Programs/Product.Practice")
+        #expect(ClaudeProjectName.resolve("-Users-alex--config-app", fileSystem: fs) == home + "/.config/app")
+        #expect(ClaudeProjectName.resolve("-Users-alex------", fileSystem: fs) == home + "/Учёба")
+        #expect(ClaudeProjectName.resolve("-Users-alex-Programs-gone", fileSystem: fs) == nil)
     }
 
     @Test func emptyHomeFindsNothing() {

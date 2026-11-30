@@ -90,7 +90,8 @@ public struct AIClutterScanner: Sendable {
         case "lmstudio-models":
             return (url.deletingLastPathComponent().lastPathComponent + "/" + name, nil)
         case "claudecode-projects":
-            return (ClaudeProjectName.path(for: name, home: home, fileSystem: fileSystem), nil)
+            let found = ClaudeProjectName.resolve(name, fileSystem: fileSystem) != nil
+            return (ClaudeProjectName.path(for: name, home: home, fileSystem: fileSystem), found ? nil : "Folder not found")
         case "claude-old-versions", "claudecode-old-versions":
             let parent = url.deletingLastPathComponent().lastPathComponent
             return ("Claude Code \(name)", parent == "claude-code-vm" ? "VM build" : nil)
@@ -114,33 +115,48 @@ public enum HuggingFaceName {
     }
 }
 
-/// Claude Code names a project folder after its path with "/" (and other symbols) turned
-/// into "-": "/Users/alex/Programs/clean-my-mac" -> "-Users-alex-Programs-clean-my-mac". The
-/// dashes are ambiguous, so the path is rebuilt only where folders exist on disk.
+/// Claude Code names a project folder after its path with every character other than an
+/// ASCII letter or digit turned into "-": "/Users/alex/Programs/clean-my-mac" becomes
+/// "-Users-alex-Programs-clean-my-mac". That is ambiguous, so the path is rebuilt by matching
+/// folders that exist on disk; nil when the folder is gone (or its drive is not connected).
 public enum ClaudeProjectName {
+    public static func resolve(_ folder: String, fileSystem: FileSystem) -> String? {
+        guard folder.hasPrefix("-") else { return nil }
+        return resolve(Substring(folder), base: "/", fileSystem: fileSystem, depth: 0)
+    }
+
+    /// Title for the row: the real path when found, otherwise the stored name with the home prefix shortened.
     public static func path(for folder: String, home: String, fileSystem: FileSystem) -> String {
-        let tokens = folder.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
-        guard tokens.first == "" else { return folder }
-        if let resolved = resolve(Array(tokens.dropFirst()), base: "", fileSystem: fileSystem, depth: 0) {
-            return PathFormat.abbreviated(resolved, home: home)
-        }
-        // Folder no longer exists: show the name without the home prefix.
-        let homePrefix = home.replacingOccurrences(of: "/", with: "-") + "-"
+        if let path = resolve(folder, fileSystem: fileSystem) { return PathFormat.abbreviated(path, home: home) }
+        let homePrefix = sanitize(home) + "-"
         return folder.hasPrefix(homePrefix) ? "~/" + folder.dropFirst(homePrefix.count) : folder
     }
 
-    /// Joins tokens into existing directories, trying "-" inside names before "/" between them.
-    static func resolve(_ tokens: [String], base: String, fileSystem: FileSystem, depth: Int) -> String? {
-        guard !tokens.isEmpty else { return base.isEmpty ? nil : base }
-        guard depth < 24 else { return nil }
-        for count in stride(from: tokens.count, through: 1, by: -1) {
-            let name = tokens.prefix(count).joined(separator: "-")
-            guard !name.isEmpty else { continue }
-            let candidate = base + "/" + name
-            guard let info = try? fileSystem.info(at: URL(fileURLWithPath: candidate)), info.isDirectory else { continue }
-            if let full = resolve(Array(tokens.dropFirst(count)), base: candidate, fileSystem: fileSystem, depth: depth + 1) {
-                return full
-            }
+    /// The same replacement Claude Code does (per UTF-16 unit, like a JavaScript regex).
+    public static func sanitize(_ name: String) -> String {
+        var out = ""
+        for scalar in name.unicodeScalars {
+            let v = scalar.value
+            let isAlnum = (48...57).contains(v) || (65...90).contains(v) || (97...122).contains(v)
+            out += isAlnum ? String(scalar) : String(repeating: "-", count: String(scalar).utf16.count)
+        }
+        return out
+    }
+
+    /// `remaining` starts with the "-" that stood for "/". Longer folder names are tried first.
+    static func resolve(_ remaining: Substring, base: String, fileSystem: FileSystem, depth: Int) -> String? {
+        guard remaining.hasPrefix("-"), depth < 32 else { return nil }
+        let rest = remaining.dropFirst()
+        guard !rest.isEmpty, let children = try? fileSystem.contentsOfDirectory(at: URL(fileURLWithPath: base, isDirectory: true)) else { return nil }
+        let candidates = children.map { ($0, sanitize($0.lastPathComponent)) }
+            .filter { !$0.1.isEmpty && rest.hasPrefix($0.1) }
+            .sorted { $0.1.count > $1.1.count }
+        for (url, name) in candidates {
+            guard let info = try? fileSystem.info(at: url), info.isDirectory, !info.isSymlink else { continue }
+            let path = DiskPath.join(base, url.lastPathComponent)
+            let after = rest.dropFirst(name.count)
+            if after.isEmpty { return path }
+            if let full = resolve(after, base: path, fileSystem: fileSystem, depth: depth + 1) { return full }
         }
         return nil
     }
