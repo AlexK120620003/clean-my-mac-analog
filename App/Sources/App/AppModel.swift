@@ -88,6 +88,8 @@ final class AppModel {
     let schedule = ScheduleModel()
     /// Menu bar detail panels (Disk, Memory, CPU, Battery, Network, Devices, Health).
     let menuBarDetails = MenuBarDetailModel()
+    /// Tools: black overlay with keyboard and trackpad locked for wiping them.
+    let screenCleaning = ScreenCleaningModel()
 
     init() {
         let settings = self.settings

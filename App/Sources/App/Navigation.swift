@@ -9,6 +9,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case uninstaller, updates, leftovers
     case startupItems, maintenance, monitor
     case privacy, security
+    case screenCleaning
     case history, settings
 
     var id: String { rawValue }
@@ -32,12 +33,13 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .monitor: "Monitor"
         case .privacy: "Privacy"
         case .security: "Security"
+        case .screenCleaning: "Screen Cleaning"
         case .history: "History"
         case .settings: "Settings"
         }
     }
 
-    var symbol: String { Symbol.module(module) }
+    var symbol: String { self == .screenCleaning ? "display" : Symbol.module(module) }
 
     static let sections: [(String?, [SidebarItem])] = [
         (nil, [.overview]),
@@ -46,6 +48,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         ("Applications", [.uninstaller, .updates, .leftovers]),
         ("Performance", [.startupItems, .maintenance, .monitor]),
         ("Protection", [.privacy, .security]),
+        ("Tools", [.screenCleaning]),
         (nil, [.history, .settings]),
     ]
 }
@@ -114,6 +117,7 @@ struct RootView: View {
         case .monitor: MonitorView()
         case .privacy: PrivacyView()
         case .security: SecurityView()
+        case .screenCleaning: ScreenCleaningView()
         case .history: HistoryView()
         case .settings: SettingsView()
         }
