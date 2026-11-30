@@ -7,7 +7,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case overview, junk, largeFiles, duplicates, downloads, aiClutter, cloud
     case spaceMap
     case uninstaller, updates, leftovers
-    case startupItems, maintenance, monitor
+    case startupItems, maintenance, monitor, browsers
     case privacy, permissions, security
     case screenCleaning
     case history, settings
@@ -32,6 +32,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .startupItems: "Startup Items"
         case .maintenance: "Maintenance"
         case .monitor: "Monitor"
+        case .browsers: "Browsers"
         case .privacy: "Privacy"
         case .permissions: "App Permissions"
         case .security: "Security"
@@ -56,7 +57,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         ("Cleanup", [.junk, .largeFiles, .duplicates, .downloads, .aiClutter, .cloud]),
         (nil, [.spaceMap]),
         ("Applications", [.uninstaller, .updates, .leftovers]),
-        ("Performance", [.startupItems, .maintenance, .monitor]),
+        ("Performance", [.startupItems, .maintenance, .monitor, .browsers]),
         ("Protection", [.privacy, .permissions, .security]),
         ("Tools", [.screenCleaning]),
         (nil, [.history, .settings]),
@@ -126,6 +127,7 @@ struct RootView: View {
         case .startupItems: StartupItemsView()
         case .maintenance: MaintenanceView()
         case .monitor: MonitorView()
+        case .browsers: BrowserCareView()
         case .privacy: PrivacyView()
         case .permissions: AppPermissionsView()
         case .security: SecurityView()
