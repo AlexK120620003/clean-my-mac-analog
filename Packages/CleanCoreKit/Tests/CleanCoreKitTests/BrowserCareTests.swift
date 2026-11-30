@@ -71,7 +71,7 @@ struct BrowserTabTests {
 
 @Suite("Browser processes")
 struct BrowserProcessTests {
-    private func process(_ pid: Int32, _ name: String, path: String?, memory: Int64 = 100, cpu: Double? = 0.1) -> ProcessEntry {
+    private func process(_ pid: Int32, _ name: String, path: String?, memory: Int64? = 100, cpu: Double? = 0.1) -> ProcessEntry {
         ProcessEntry(pid: pid, name: name, executablePath: path, uid: 501, userName: "alex", cpu: cpu, memoryBytes: memory, isOwnedByCurrentUser: true)
     }
 
