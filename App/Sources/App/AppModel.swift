@@ -78,6 +78,7 @@ final class AppModel {
     let maintenance: MaintenanceModel
     let startup: StartupModel
     let privacy: PrivacyModel
+    let permissions: AppPermissionsModel
     let updates: UpdatesModel
     let leftovers: LeftoversModel
     let duplicates: DuplicatesModel
@@ -102,6 +103,7 @@ final class AppModel {
         self.maintenance = MaintenanceModel(env: env)
         self.startup = StartupModel(env: env)
         self.privacy = PrivacyModel(env: env)
+        self.permissions = AppPermissionsModel(env: env)
         self.updates = UpdatesModel(env: env)
         self.leftovers = LeftoversModel(env: env)
         self.duplicates = DuplicatesModel(env: env)
@@ -138,6 +140,7 @@ final class AppModel {
         maintenance.reset(env: env)
         startup.reset(env: env)
         privacy.reset(env: env)
+        permissions.reset(env: env)
         updates.reset(env: env)
         leftovers.reset(env: env)
         duplicates.reset(env: env)

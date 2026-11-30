@@ -8,7 +8,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case spaceMap
     case uninstaller, updates, leftovers
     case startupItems, maintenance, monitor
-    case privacy, security
+    case privacy, permissions, security
     case history, settings
 
     var id: String { rawValue }
@@ -31,13 +31,15 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .maintenance: "Maintenance"
         case .monitor: "Monitor"
         case .privacy: "Privacy"
+        case .permissions: "App Permissions"
         case .security: "Security"
         case .history: "History"
         case .settings: "Settings"
         }
     }
 
-    var symbol: String { Symbol.module(module) }
+    /// App Permissions has no ModuleID of its own (its resets are logged under Privacy).
+    var symbol: String { self == .permissions ? "lock.shield" : Symbol.module(module) }
 
     static let sections: [(String?, [SidebarItem])] = [
         (nil, [.overview]),
@@ -45,7 +47,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         (nil, [.spaceMap]),
         ("Applications", [.uninstaller, .updates, .leftovers]),
         ("Performance", [.startupItems, .maintenance, .monitor]),
-        ("Protection", [.privacy, .security]),
+        ("Protection", [.privacy, .permissions, .security]),
         (nil, [.history, .settings]),
     ]
 }
@@ -113,6 +115,7 @@ struct RootView: View {
         case .maintenance: MaintenanceView()
         case .monitor: MonitorView()
         case .privacy: PrivacyView()
+        case .permissions: AppPermissionsView()
         case .security: SecurityView()
         case .history: HistoryView()
         case .settings: SettingsView()
