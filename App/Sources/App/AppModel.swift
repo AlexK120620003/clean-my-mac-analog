@@ -81,6 +81,7 @@ final class AppModel {
     let updates: UpdatesModel
     let leftovers: LeftoversModel
     let duplicates: DuplicatesModel
+    let browserCare: BrowserCareModel
     /// WP-I1: runs the module scans above together for the Overview.
     let smartScan: SmartScanModel
     /// WP11: health score, alerts and notifications; scheduled cleanup and launch at login.
@@ -105,6 +106,7 @@ final class AppModel {
         self.updates = UpdatesModel(env: env)
         self.leftovers = LeftoversModel(env: env)
         self.duplicates = DuplicatesModel(env: env)
+        self.browserCare = BrowserCareModel(env: env)
         self.smartScan = SmartScanModel(junk: junk, largeFiles: largeFiles, uninstaller: uninstaller,
                                         startup: startup, maintenance: maintenance, updates: updates, persists: !env.isDemo)
         self.showOnboarding = !settings.onboardingDone
@@ -141,6 +143,7 @@ final class AppModel {
         updates.reset(env: env)
         leftovers.reset(env: env)
         duplicates.reset(env: env)
+        browserCare.reset(env: env)
         smartScan.reset(persists: !env.isDemo)
         refreshSystemState()
         refreshMaintenance()

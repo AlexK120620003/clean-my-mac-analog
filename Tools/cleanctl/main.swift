@@ -33,6 +33,8 @@ commands:
                             Check Sparkle feeds, Homebrew casks and the App Store for newer
                             versions of installed apps. Read-only (never installs anything).
   leftovers [--demo]        List data in ~/Library from apps that are no longer installed. Read-only.
+  browsers [--tabs]         Installed browsers, their processes and memory, extensions. --tabs also
+                            reads open tabs of running browsers (asks for Automation). Read-only.
 
 options:
   --demo    Use the fake home folder from the fixtures instead of your real one
@@ -340,6 +342,49 @@ case "privacy":
             return (marks[e.authorization] ?? "?") + e.client + (e.indirectObject.map { " -> \($0)" } ?? "")
         }
         print("  \(pad(group.service.title, 22)) \(clients.joined(separator: ", "))")
+    }
+
+case "browsers":
+    let automation = MacBrowserAutomation()
+    let locator = BrowserLocator(fileSystem: fileSystem, reader: MacPrivacyData())
+    let extensionReader = BrowserExtensionReader(locator: locator)
+    let processes = MacProcessService()
+    _ = processes.processes()
+    try? await Task.sleep(for: .seconds(1))
+    let all = processes.processes()
+    for browser in BrowserDefinition.all {
+        guard let path = automation.appPath(bundleID: browser.bundleID) else { continue }
+        let pids = Set(automation.runningPIDs(bundleID: browser.bundleID))
+        print("\(browser.name)  \(path)")
+        if pids.isEmpty {
+            print("  not running")
+        } else {
+            let usage = BrowserProcessMatcher.usage(appPath: path, mainPIDs: pids, processes: all,
+                                                    responsiblePID: browser.engine == .safari ? { automation.responsiblePID($0) } : { _ in nil })
+            print("  \(usage.processes.count) processes, \(ByteFormat.string(usage.memoryBytes)), CPU \(usage.cpu.map { String(format: "%.0f%%", $0 * 100) } ?? "?")")
+            for kind in BrowserProcessKind.allCases where !usage.processes(kind).isEmpty {
+                print("    \(pad(kind.title, 22)) \(lpad("\(usage.processes(kind).count)", 3))  \(ByteFormat.string(usage.memory(kind)))")
+            }
+            if flag("--tabs") {
+                print("  automation: \(automation.access(bundleID: browser.bundleID, ask: true).rawValue)")
+                do {
+                    let tabs = try automation.tabs(browser)
+                    print("  \(tabs.count) tabs, \(TabAnalysis.duplicates(tabs).count) duplicates")
+                    for site in TabAnalysis.topSites(tabs) { print("    \(pad(site.host, 30)) \(site.count)") }
+                } catch let error as BrowserTabError {
+                    print("  tabs: \(error.description)")
+                }
+            }
+        }
+        let extensions = browser.engine == .safari ? automation.safariExtensions() : extensionReader.extensions(for: browser)
+        let report = locator.report(for: browser)
+        if report?.isAccessible == false { print("  profile folder not readable (Full Disk Access)") }
+        if let report, report.isAccessible { print("  cache \(ByteFormat.string(report.bytes(.cache)))") }
+        print("  \(extensions.count) extensions")
+        for ext in extensions {
+            let state = ext.isEnabled.map { $0 ? "on " : "off" } ?? "?  "
+            print("    \(state) \(lpad(ext.sizeBytes > 0 ? ByteFormat.string(ext.sizeBytes) : "", 9))  \(pad(ext.name, 36)) \(ext.hasAllSitesAccess ? "all sites" : "")\(ext.containingApp.map { " (\($0))" } ?? "")")
+        }
     }
 
 case "updates", "leftovers":

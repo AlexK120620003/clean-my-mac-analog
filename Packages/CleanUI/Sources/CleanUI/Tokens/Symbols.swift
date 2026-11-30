@@ -15,6 +15,7 @@ public enum Symbol {
     public static let startupItems = "power"
     public static let maintenance = "wrench.and.screwdriver"
     public static let monitor = "waveform.path.ecg"
+    public static let browsers = "globe"
     public static let privacy = "hand.raised"
     public static let security = "checkmark.shield"
     public static let history = "clock.arrow.circlepath"
@@ -60,6 +61,7 @@ public enum Symbol {
         case .startupItems: startupItems
         case .maintenance: maintenance
         case .monitor: monitor
+        case .browsers: browsers
         case .privacy: privacy
         case .security: security
         case .history: history

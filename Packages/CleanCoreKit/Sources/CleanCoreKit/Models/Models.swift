@@ -48,6 +48,7 @@ public enum ModuleID: String, Codable, Sendable, CaseIterable, Hashable {
     case startupItems
     case maintenance
     case monitor
+    case browsers
     case privacy
     case security
     case history

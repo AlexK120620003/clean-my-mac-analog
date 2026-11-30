@@ -38,6 +38,8 @@ struct AppEnvironment: Sendable {
     let downloadSources: DownloadSourceReader
     /// Menu bar detail panels: drive status, volumes, Wi-Fi, speed test, USB, per-process power.
     let details: DetailReadingService
+    /// Browsers screen: tabs over Apple Events, helper attribution, Safari extensions.
+    let browsers: BrowserAutomation
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -78,6 +80,7 @@ struct AppEnvironment: Sendable {
             devices: .live(),
             downloadSources: MacDownloadSources(),
             details: MacDetailServices(),
+            browsers: MacBrowserAutomation(),
             isDemo: false
         )
     }
@@ -122,6 +125,7 @@ struct AppEnvironment: Sendable {
             devices: .live(),
             downloadSources: downloadSources,
             details: MacDetailServices(),
+            browsers: DemoBrowserAutomation(),
             isDemo: true
         )
     }
