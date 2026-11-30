@@ -9,6 +9,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case uninstaller, updates, leftovers
     case startupItems, maintenance, monitor
     case privacy, permissions, security
+    case screenCleaning
     case history, settings
 
     var id: String { rawValue }
@@ -34,13 +35,21 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .privacy: "Privacy"
         case .permissions: "App Permissions"
         case .security: "Security"
+        case .screenCleaning: "Screen Cleaning"
         case .history: "History"
         case .settings: "Settings"
         }
     }
 
-    /// App Permissions has no ModuleID of its own (its resets are logged under Privacy).
-    var symbol: String { self == .permissions ? "lock.shield" : Symbol.module(module) }
+    /// App Permissions and Screen Cleaning have no ModuleID of their own
+    /// (App Permissions resets are logged under Privacy).
+    var symbol: String {
+        switch self {
+        case .permissions: "lock.shield"
+        case .screenCleaning: "display"
+        default: Symbol.module(module)
+        }
+    }
 
     static let sections: [(String?, [SidebarItem])] = [
         (nil, [.overview]),
@@ -49,6 +58,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         ("Applications", [.uninstaller, .updates, .leftovers]),
         ("Performance", [.startupItems, .maintenance, .monitor]),
         ("Protection", [.privacy, .permissions, .security]),
+        ("Tools", [.screenCleaning]),
         (nil, [.history, .settings]),
     ]
 }
@@ -119,6 +129,7 @@ struct RootView: View {
         case .privacy: PrivacyView()
         case .permissions: AppPermissionsView()
         case .security: SecurityView()
+        case .screenCleaning: ScreenCleaningView()
         case .history: HistoryView()
         case .settings: SettingsView()
         }
