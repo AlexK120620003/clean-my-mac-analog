@@ -40,6 +40,7 @@ public enum ModuleID: String, Codable, Sendable, CaseIterable, Hashable {
     case largeFiles
     case duplicates
     case downloads
+    case aiClutter
     case cloud
     case spaceMap
     case uninstaller
