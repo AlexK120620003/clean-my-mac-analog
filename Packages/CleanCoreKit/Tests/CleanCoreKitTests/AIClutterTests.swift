@@ -63,7 +63,7 @@ struct AIClutterScannerTests {
         let cache = result.entries.first { $0.id == "claude-cache" }!
         #expect(cache.title == "App cache")
         #expect(cache.items.map(\.url.lastPathComponent).sorted() == ["Cache", "Code Cache"])
-        #expect(cache.items.allSatisfy(\.selectedByDefault))
+        #expect(cache.items.allSatisfy { $0.selectedByDefault })
     }
 
     @Test func runningAppIsNotPreselected() {
