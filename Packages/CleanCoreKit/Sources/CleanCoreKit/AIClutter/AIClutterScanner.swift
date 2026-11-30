@@ -148,7 +148,11 @@ public enum ClaudeProjectName {
         guard remaining.hasPrefix("-"), depth < 32 else { return nil }
         let rest = remaining.dropFirst()
         guard !rest.isEmpty, let children = try? fileSystem.contentsOfDirectory(at: URL(fileURLWithPath: base, isDirectory: true)) else { return nil }
-        let candidates = children.map { ($0, sanitize($0.lastPathComponent)) }
+        // A name can reach Claude Code composed or decomposed ("ё" vs "е" + combining mark): try both.
+        let candidates = children.flatMap { url in
+            Set([url.lastPathComponent.precomposedStringWithCanonicalMapping, url.lastPathComponent.decomposedStringWithCanonicalMapping])
+                .map { (url, sanitize($0)) }
+        }
             .filter { !$0.1.isEmpty && rest.hasPrefix($0.1) }
             .sorted { $0.1.count > $1.1.count }
         for (url, name) in candidates {
