@@ -36,6 +36,7 @@ public enum JunkCatalog {
         "Developer Caches": "Package manager and build tool caches. Tools download or rebuild them when needed.",
         "iOS Backups": "Local iPhone and iPad backups and downloaded firmware. Backups are often tens of gigabytes.",
         "System Caches & Logs": "Caches and logs shared by all users. Removing them needs your admin password.",
+        "Trash Bins": "Items you already moved to the Trash, on this Mac and on connected drives. Emptying is permanent.",
     ]
 
     /// Groups scan items by the rules' display group, in rule order. Empty groups are dropped,
@@ -83,6 +84,9 @@ public enum JunkCatalog {
             return exactPaths.count == 1 ? rule.title : "\(rule.title) (\(PathFormat.shortParent(of: item.url)))"
         }
         if rule.id == "xcode-derived-data" { return stripDerivedDataHash(name) }
+        if rule.id == JunkRules.volumeTrashRuleID, let drive = JunkRules.volumeName(ofTrashItem: item.url) {
+            return "\(name) (on \(drive))"
+        }
         return name
     }
 

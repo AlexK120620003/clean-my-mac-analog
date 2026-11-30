@@ -43,4 +43,46 @@ public enum JunkRules {
         guard value.split(separator: "/").count >= 3 else { return nil }
         return value + rest
     }
+
+    // MARK: Trash on other drives
+
+    public static let volumeTrashRuleID = "volume-trash"
+
+    /// Rule for the per-user Trash folders on other drives (`/Volumes/<drive>/.Trashes/<uid>`).
+    /// Built in code rather than JSON because its paths depend on which drives are mounted now.
+    /// Folders that do not have that exact shape are ignored; nil when none is left.
+    public static func volumeTrashRule(trashFolders: [String]) -> CleanupRule? {
+        let folders = trashFolders
+            .map { path -> String in
+                var p = path
+                while p.count > 1, p.hasSuffix("/") { p.removeLast() }
+                return p
+            }
+            .filter(SafetyPolicy.isVolumeTrashFolder)
+        guard !folders.isEmpty else { return nil }
+        return CleanupRule(
+            id: volumeTrashRuleID,
+            module: .junk,
+            title: "Trash on other drives",
+            group: "Trash Bins",
+            symbol: "externaldrive",
+            paths: Array(Set(folders)).sorted().map { $0 + "/*" },
+            risk: .review,
+            mode: .delete,
+            reason: "Already in the Trash on a connected drive. Emptying is permanent."
+        )
+    }
+
+    /// Bundled rules plus the Trash rule for the given drive Trash folders.
+    public static func withVolumeTrashes(_ rules: [CleanupRule], trashFolders: [String]) -> [CleanupRule] {
+        guard let extra = volumeTrashRule(trashFolders: trashFolders) else { return rules }
+        return rules.filter { $0.id != volumeTrashRuleID } + [extra]
+    }
+
+    /// "/Volumes/Backup/.Trashes/501" -> "Backup".
+    public static func volumeName(ofTrashItem url: URL) -> String? {
+        let parts = url.path.split(separator: "/")
+        guard parts.count >= 3, parts[0] == "Volumes", parts[2] == ".Trashes" else { return nil }
+        return String(parts[1])
+    }
 }

@@ -72,6 +72,7 @@ final class AppModel {
     let junk: JunkModel
     let spaceMap: SpaceMapModel
     let largeFiles: LargeFilesModel
+    let downloads: DownloadsModel
     let uninstaller: UninstallerModel
     let stats: StatsModel
     let maintenance: MaintenanceModel
@@ -95,6 +96,7 @@ final class AppModel {
         self.junk = JunkModel(env: env)
         self.spaceMap = SpaceMapModel(env: env)
         self.largeFiles = LargeFilesModel(env: env)
+        self.downloads = DownloadsModel(env: env)
         self.uninstaller = UninstallerModel(env: env)
         self.stats = StatsModel(service: env.systemStats, processes: env.processes, devices: env.devices)
         self.maintenance = MaintenanceModel(env: env)
@@ -131,6 +133,7 @@ final class AppModel {
         junk.reset(env: env)
         spaceMap.reset(env: env)
         largeFiles.reset(env: env)
+        downloads.reset(env: env)
         uninstaller.reset(env: env)
         maintenance.reset(env: env)
         startup.reset(env: env)

@@ -74,7 +74,9 @@ public struct SafetyPolicy: Sendable {
         for component in path.split(separator: "/") where component.hasSuffix(".photoslibrary") {
             return .blocked("Inside a Photos library")
         }
+        // The Trash on another drive is the one place under /Volumes a rule may clean.
         let isSystemAllowed = SafetyPolicy.systemAllowlist.contains { SafetyPolicy.isInside(path, $0) }
+            || SafetyPolicy.isInsideVolumeTrash(path)
         if !isSystemAllowed, let hit = SafetyPolicy.systemBlocklist.first(where: { SafetyPolicy.isInside(path, $0) }) {
             return .blocked("System location \(hit)")
         }
@@ -97,6 +99,23 @@ public struct SafetyPolicy: Sendable {
     }
 
     // MARK: Helpers
+
+    /// "/Volumes/<drive>/.Trashes/<uid>": the per-user Trash folder on another drive.
+    public static func isVolumeTrashFolder(_ path: String) -> Bool {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        // ["", "Volumes", drive, ".Trashes", uid]
+        guard parts.count == 5, parts[0].isEmpty, parts[1] == "Volumes", parts[3] == ".Trashes" else { return false }
+        let drive = parts[2]
+        guard !drive.isEmpty, drive != ".", drive != ".." else { return false }
+        return !parts[4].isEmpty && parts[4].allSatisfy(\.isASCII) && parts[4].allSatisfy(\.isNumber)
+    }
+
+    /// Strictly inside a drive Trash folder (an item in it, never the folder itself).
+    static func isInsideVolumeTrash(_ path: String) -> Bool {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count > 5 else { return false }
+        return isVolumeTrashFolder(parts.prefix(5).joined(separator: "/"))
+    }
 
     /// "~/Library/Caches/*" -> "/Users/x/Library/Caches"; "~/.npm/_cacache" -> "/Users/x/.npm/_cacache".
     public static func fixedPrefix(of pattern: String) -> String {
