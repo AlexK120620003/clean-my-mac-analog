@@ -128,6 +128,8 @@ struct AIClutterView: View {
     private var entryColumn: some View {
         if let tool = model.activeTool {
             let entries = model.entries(for: tool)
+            // A kind tag only helps when a tool mixes kinds (Claude Code: chats, logs, versions).
+            let mixedKinds = Set(entries.map(\.kind)).count > 1
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -151,7 +153,7 @@ struct AIClutterView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(entries) { entry in
-                            EntryRow(entry: entry, home: app.env.fileSystem.homeDirectory.path,
+                            EntryRow(entry: entry, home: app.env.fileSystem.homeDirectory.path, showsKind: mixedKinds,
                                      isSelected: model.selection.contains(entry.id), isSelectable: model.isSelectable(entry),
                                      isHovered: hovered == entry.id,
                                      onToggle: { model.toggle(entry) },
@@ -245,6 +247,7 @@ private struct ToolRow: View {
 private struct EntryRow: View {
     let entry: AIClutterEntry
     let home: String
+    let showsKind: Bool
     let isSelected: Bool
     let isSelectable: Bool
     let isHovered: Bool
@@ -264,7 +267,7 @@ private struct EntryRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
                         Text(entry.title).font(Typo.body).lineLimit(1).truncationMode(.middle)
-                        Tag(text: entry.kind.title)
+                        if showsKind { Tag(text: entry.kind.title) }
                         if let detail = entry.detail { Tag(text: detail) }
                         if !isSelectable { Tag(text: "Excluded", symbol: "lock").help("Excluded in Settings, so it cannot be removed here.") }
                     }
