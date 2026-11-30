@@ -152,7 +152,7 @@ struct JunkCatalogTests {
         let (_, result, rules) = try await scanDemo()
         let groups = JunkCatalog.group(result.items, rules: rules)
         #expect(Array(groups.map(\.id).prefix(4)) == ["User Caches", "Logs", "Temporary Files", "Xcode"])
-        #expect(groups.last?.id == "Trash")
+        #expect(groups.last?.id == "Trash Bins")
 
         let xcode = try #require(groups.first { $0.id == "Xcode" })
         #expect(xcode.risk == .caution) // archives are in there
