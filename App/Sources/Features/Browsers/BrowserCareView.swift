@@ -365,7 +365,10 @@ struct BrowserCareView: View {
                     .topHairline()
             }
         } else {
-            let list = entry.extensions.sorted { ($0.isEnabled ?? true, $0.sizeBytes) > ($1.isEnabled ?? true, $1.sizeBytes) }
+            let list = entry.extensions.sorted { a, b in
+                let (onA, onB) = (a.isEnabled ?? true, b.isEnabled ?? true)
+                return onA != onB ? onA : a.sizeBytes > b.sizeBytes
+            }
             let profiles = Set(list.map(\.profile)).count
             VStack(spacing: 0) {
                 TableHeader(columns: [Column("Extension"), Column(profiles > 1 ? "Profile" : "Version", 120), Column("Access", 120),
