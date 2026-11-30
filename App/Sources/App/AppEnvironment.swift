@@ -11,6 +11,8 @@ struct AppEnvironment: Sendable {
     let volumes: VolumeInfoService
     let log: OperationLogging
     let rules: [CleanupRule]
+    /// Trash folders on connected drives, read when a junk scan starts (drives come and go).
+    let volumeTrashes: @Sendable () -> [String]
     /// System Junk item details that need file contents (iOS backup names). WP1.
     let junkDetails: JunkDetailsProvider
     /// WP2: directory walker, Space Map tree service (with cache), Spotlight "last opened".
@@ -32,6 +34,8 @@ struct AppEnvironment: Sendable {
     let duplicates: DuplicateServices
     /// Battery, network throughput, Bluetooth devices. WP12.
     let devices: DeviceServices
+    /// Downloads screen: where downloaded files came from (kMDItemWhereFroms).
+    let downloadSources: DownloadSourceReader
     /// Menu bar detail panels: drive status, volumes, Wi-Fi, speed test, USB, per-process power.
     let details: DetailReadingService
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
@@ -50,6 +54,7 @@ struct AppEnvironment: Sendable {
             volumes: MacVolumeInfo(),
             log: log,
             rules: (try? JunkRules.bundled()) ?? [],
+            volumeTrashes: { MacVolumeTrashes.current() },
             junkDetails: MacJunkDetails(),
             disk: MacDiskServices.live(home: home),
             systemStats: MacSystemStats(),
@@ -71,6 +76,7 @@ struct AppEnvironment: Sendable {
             updates: .live(),
             duplicates: MacDuplicateServices.live(),
             devices: .live(),
+            downloadSources: MacDownloadSources(),
             details: MacDetailServices(),
             isDemo: false
         )
@@ -80,6 +86,7 @@ struct AppEnvironment: Sendable {
     static func demo() -> AppEnvironment {
         let fake = FakeHome.makeWithJunk()
         let duplicateContents = FakeHome.addDuplicates(to: fake)
+        let downloadSources = FakeHome.addDownloads(to: fake)
         let log = InMemoryOperationLog(records: SampleData.historyRecords)
         // Never executes anything: answers with "[demo] ... (not executed)".
         let privileged = SimulatedPrivilegedRunner(delay: .milliseconds(700))
@@ -90,6 +97,7 @@ struct AppEnvironment: Sendable {
             volumes: DemoVolumes(),
             log: log,
             rules: (try? JunkRules.bundled(variables: FakeHome.junkVariables)) ?? [],
+            volumeTrashes: { [] },
             junkDetails: FakeHome.demoJunkDetails(),
             disk: .inMemory(fake),
             // Demo data only fakes the file system; system readings stay live.
@@ -112,13 +120,19 @@ struct AppEnvironment: Sendable {
             updates: .demo(fake),
             duplicates: DuplicateServices(contentReader: duplicateContents, imageFeatures: nil),
             devices: .live(),
+            downloadSources: downloadSources,
             details: MacDetailServices(),
             isDemo: true
         )
     }
 
+    /// Junk rules for a scan right now: the bundled ones plus the Trash on connected drives.
+    func junkRules() -> [CleanupRule] {
+        JunkRules.withVolumeTrashes(rules, trashFolders: volumeTrashes())
+    }
+
     func remover(module: ModuleID, exclusions: [String]) -> SafeRemover {
-        let moduleRules = rules.filter { $0.module == module }
+        let moduleRules = (module == .junk ? junkRules() : rules).filter { $0.module == module }
         return SafeRemover(
             fileSystem: fileSystem,
             operations: operations,

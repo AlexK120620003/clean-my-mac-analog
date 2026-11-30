@@ -10,33 +10,6 @@ private func gb(_ v: Double) -> Int64 { Int64(v * 1e9) }
 private func daysAgo(_ d: Double) -> Date { Date().addingTimeInterval(-d * 86_400) }
 
 enum SampleData {
-    // MARK: Downloads & Installers (WP2/WP13)
-
-    struct Download: Identifiable {
-        let id = UUID()
-        let name: String
-        let source: String
-        let date: Date
-        let size: Int64
-        let installedApp: String?
-        let symbol: String
-    }
-
-    static let downloads: [Download] = [
-        .init(name: "ubuntu-24.04-desktop-arm64.iso", source: "ubuntu.com", date: daysAgo(190), size: gb(3.1), installedApp: nil, symbol: "opticaldiscdrive"),
-        .init(name: "Screenshot bundle.zip", source: "drive.google.com", date: daysAgo(12), size: 640 * M, installedApp: nil, symbol: "doc.zipper"),
-        .init(name: "Statement_October.pdf", source: "mail.google.com", date: daysAgo(28), size: 3 * M, installedApp: nil, symbol: "doc.richtext"),
-        .init(name: "dataset-sample.csv", source: "kaggle.com", date: daysAgo(64), size: 420 * M, installedApp: nil, symbol: "tablecells"),
-    ]
-
-    static let installers: [Download] = [
-        .init(name: "Docker.dmg", source: "docker.com", date: daysAgo(70), size: 760 * M, installedApp: "Docker 4.50", symbol: "opticaldiscdrive"),
-        .init(name: "Figma-125.10.dmg", source: "figma.com", date: daysAgo(30), size: 310 * M, installedApp: "Figma 125.10", symbol: "opticaldiscdrive"),
-        .init(name: "Parallels Desktop.dmg", source: "parallels.com", date: daysAgo(120), size: 420 * M, installedApp: "Parallels Desktop 26", symbol: "opticaldiscdrive"),
-        .init(name: "PowerBI-Tools.pkg", source: "microsoft.com", date: daysAgo(200), size: 180 * M, installedApp: nil, symbol: "shippingbox"),
-        .init(name: "Xcode_26.1.xip", source: "developer.apple.com", date: daysAgo(80), size: gb(1.6), installedApp: "Xcode 27.2 (newer)", symbol: "doc.zipper"),
-    ]
-
     // MARK: Cloud (WP13)
 
     struct CloudFolder: Identifiable {

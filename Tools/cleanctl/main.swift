@@ -20,6 +20,7 @@ commands:
                             Walk a folder (default: home) like Space Map and print the biggest
                             folders with timings. --posix uses readdir instead of getattrlistbulk.
   large [--min MB]          List Large & Old Files candidates in your home folder
+  downloads [--demo]        Downloads with their source, installers matched to apps, Mail attachments
   dupes [path] [--min KB]   Find identical files (default: home, 100 KB+). Read-only.
   similar [path] [--level strict|balanced|loose]
                             Group photos that look alike with Vision. Read-only.
@@ -58,7 +59,8 @@ args.removeFirst()
 let demo = flag("--demo")
 let rules: [CleanupRule]
 do {
-    rules = try JunkRules.bundled(variables: demo ? FakeHome.junkVariables : JunkRules.liveVariables())
+    let bundled = try JunkRules.bundled(variables: demo ? FakeHome.junkVariables : JunkRules.liveVariables())
+    rules = demo ? bundled : JunkRules.withVolumeTrashes(bundled, trashFolders: MacVolumeTrashes.current())
 } catch {
     FileHandle.standardError.write(Data("Could not load rules: \(error)\n".utf8))
     exit(2)
@@ -170,6 +172,29 @@ case "large":
         print("\(lpad(ByteFormat.string(item.sizeBytes), 9))  \(pad(item.categoryID, 10)) \(pad(item.reason, 44)) \(PathFormat.abbreviated(item.url.path, home: homePath))")
     }
     print("\n\(CountFormat.items(result.items.count)), \(ByteFormat.about(result.totalBytes)).")
+
+case "downloads":
+    let scanner: AppScanner
+    let sources: DownloadSourceReader
+    if let demoHome {
+        AppDemo.install(into: demoHome)
+        sources = FakeHome.addDownloads(to: demoHome)
+        scanner = AppScanner(fileSystem: demoHome, reader: AppDemo.reader(home: demoHome.homeDirectory.path),
+                             homebrew: DemoHomebrew(fileSystem: demoHome))
+    } else {
+        sources = MacDownloadSources()
+        scanner = AppScanner(fileSystem: fileSystem, reader: MacAppMetadataReader(), homebrew: MacHomebrewService())
+    }
+    let apps = await scanner.installedApps()
+    let result = DownloadsScanner(fileSystem: fileSystem, sources: sources, installedApps: apps).scan()
+    let homePath = fileSystem.homeDirectory.path
+    for entry in result.downloads + result.mailAttachments {
+        let detail = entry.kind == .installer ? (entry.installedApp.map { "installed: \($0)" } ?? "not installed") : (entry.source ?? "-")
+        print("\(lpad(ByteFormat.string(entry.item.sizeBytes), 9))  \(pad(entry.kind.rawValue, 15)) \(pad(detail, 32)) \(PathFormat.abbreviated(entry.item.url.path, home: homePath))")
+    }
+    if result.downloadsUnreadable { print("~/Downloads is not readable (Files and Folders permission).") }
+    if result.mailUnreadable { print("~/Library/Mail is not readable (needs Full Disk Access).") }
+    print("\n\(CountFormat.items(result.downloads.count)) in Downloads (\(result.installers.count) installers), \(CountFormat.items(result.mailAttachments.count)) Mail attachments.")
 
 case "dupes":
     let minimum = Int64(option("--min") ?? "100") ?? 100

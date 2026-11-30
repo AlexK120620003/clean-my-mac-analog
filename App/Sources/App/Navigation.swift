@@ -21,7 +21,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .junk: "System Junk"
         case .largeFiles: "Large & Old Files"
         case .duplicates: "Duplicates"
-        case .downloads: "Downloads & Installers"
+        case .downloads: "Downloads"
         case .cloud: "Cloud"
         case .spaceMap: "Space Map"
         case .uninstaller: "Uninstaller"
@@ -185,7 +185,7 @@ struct SidebarView: View {
             let n = model.startup.newIDs.count
             return model.startup.hasLoaded && n > 0 ? "\(n) new" : nil
         }
-        // Downloads, Cloud and Security still show sample data (WP10/WP13), so they get no badge:
+        // Cloud and Security still show sample data (WP10/WP13), so they get no badge:
         // a fake size in the sidebar would look like a real reading.
         return nil
     }

@@ -303,9 +303,21 @@
       "reason": "System-wide logs and rotated log archives. Removing them needs your admin password."
     },
     {
+      "id": "mail-downloads",
+      "module": "junk",
+      "title": "Mail Downloads",
+      "symbol": "envelope",
+      "paths": ["~/Library/Containers/com.apple.mail/Data/Library/Mail Downloads/*"],
+      "risk": "review",
+      "mode": "trash",
+      "skipIfRunning": ["com.apple.mail"],
+      "reason": "Copies Mail made when you opened an attachment. The original stays in the message. Check it first if you edited an attachment in place."
+    },
+    {
       "id": "user-trash",
       "module": "junk",
       "title": "Trash",
+      "group": "Trash Bins",
       "symbol": "trash",
       "paths": ["~/.Trash/*"],
       "risk": "review",

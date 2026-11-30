@@ -30,7 +30,7 @@ enum ScheduledCleanup {
         let exclusions = defaults.stringArray(forKey: "exclusions") ?? []
 
         let env = AppEnvironment.live()
-        let scanner = JunkScanner(rules: env.rules, fileSystem: env.fileSystem)
+        let scanner = JunkScanner(rules: env.junkRules(), fileSystem: env.fileSystem)
         let options = ScanOptions(exclusions: exclusions, runningBundleIDs: RunningApps.bundleIdentifiers())
         var items: [ScanItem] = []
         do {

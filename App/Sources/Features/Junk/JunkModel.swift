@@ -35,15 +35,19 @@ final class JunkModel {
     var pendingConfirm = false
     /// Readable names for iOS backups, keyed by item id. Filled after each scan.
     private(set) var backupNames: [ScanItem.ID: IOSBackupInfo] = [:]
+    /// Rules of the last scan: bundled ones plus the Trash on drives mounted at that moment.
+    private(set) var rules: [CleanupRule]
     private var scanTask: Task<Void, Never>?
 
     init(env: AppEnvironment) {
         self.env = env
+        rules = env.rules
     }
 
     func reset(env: AppEnvironment) {
         scanTask?.cancel()
         self.env = env
+        rules = env.rules
         phase = .idle
         result = nil
         categories = []
@@ -72,7 +76,8 @@ final class JunkModel {
         scanTask?.cancel()
         phase = .scanning(nil)
         lastReport = nil
-        let scanner = JunkScanner(rules: env.rules, fileSystem: env.fileSystem)
+        rules = env.junkRules()
+        let scanner = JunkScanner(rules: rules, fileSystem: env.fileSystem)
         let options = ScanOptions(exclusions: settings.exclusions, runningBundleIDs: RunningApps.bundleIdentifiers())
         scanTask = Task { [weak self] in
             do {
@@ -100,7 +105,7 @@ final class JunkModel {
 
     private func apply(_ result: ScanResult) {
         self.result = result
-        categories = JunkCatalog.group(result.items, rules: env.rules)
+        categories = JunkCatalog.group(result.items, rules: rules)
         let details = env.junkDetails
         backupNames = Dictionary(uniqueKeysWithValues: result.items
             .filter { $0.categoryID == "ios-backups" }
@@ -151,13 +156,13 @@ final class JunkModel {
     }
 
     func displayName(for item: ScanItem) -> String {
-        JunkCatalog.displayName(for: item, rule: env.rules.first { $0.id == item.categoryID }, backup: backupNames[item.id])
+        JunkCatalog.displayName(for: item, rule: rules.first { $0.id == item.categoryID }, backup: backupNames[item.id])
     }
 
     /// "Trash and iOS Backups were skipped." for the Full Disk Access callout.
     var skippedLocationsSentence: String? {
         guard let result else { return nil }
-        let titles = JunkCatalog.inaccessibleTitles(result.inaccessible, rules: env.rules, home: env.fileSystem.homeDirectory.path)
+        let titles = JunkCatalog.inaccessibleTitles(result.inaccessible, rules: rules, home: env.fileSystem.homeDirectory.path)
         return JunkCatalog.skippedSentence(titles)
     }
 

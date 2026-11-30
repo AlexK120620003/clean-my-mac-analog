@@ -7,7 +7,7 @@ import Foundation
 /// moving them "to the Trash" does nothing, so they always use their rule's own mode (delete).
 public enum JunkRemovalPlan {
     /// Categories whose items always use the rule's own mode, whatever the user's preference.
-    public static let ownModeCategories: Set<String> = ["user-trash"]
+    public static let ownModeCategories: Set<String> = ["user-trash", JunkRules.volumeTrashRuleID]
 
     /// - Parameter preferTrash: true when everything else should go to the Trash.
     public static func requests(for items: [ScanItem], preferTrash: Bool, dryRun: Bool) -> [RemoveRequest] {
