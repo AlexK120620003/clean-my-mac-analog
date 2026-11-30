@@ -83,7 +83,7 @@ struct BrowserCareView: View {
         let tabValue: String = {
             if !running { return "–" }
             if case .loaded = model.tabsState(of: entry) { return "\(tabs.count)" }
-            return "?"
+            return "–"
         }()
         return HStack(spacing: Space.s) {
             StatTile(symbol: "square.on.square", label: "Open tabs", value: tabValue,
