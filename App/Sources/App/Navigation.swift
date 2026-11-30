@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Sidebar entries, grouped as in the mockups (CA Sidebar).
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
-    case overview, junk, largeFiles, duplicates, downloads, cloud
+    case overview, junk, largeFiles, duplicates, downloads, aiClutter, cloud
     case spaceMap
     case uninstaller, updates, leftovers
     case startupItems, maintenance, monitor
@@ -22,6 +22,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .largeFiles: "Large & Old Files"
         case .duplicates: "Duplicates"
         case .downloads: "Downloads"
+        case .aiClutter: "AI Clutter"
         case .cloud: "Cloud"
         case .spaceMap: "Space Map"
         case .uninstaller: "Uninstaller"
@@ -43,7 +44,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
 
     static let sections: [(String?, [SidebarItem])] = [
         (nil, [.overview]),
-        ("Cleanup", [.junk, .largeFiles, .duplicates, .downloads, .cloud]),
+        ("Cleanup", [.junk, .largeFiles, .duplicates, .downloads, .aiClutter, .cloud]),
         (nil, [.spaceMap]),
         ("Applications", [.uninstaller, .updates, .leftovers]),
         ("Performance", [.startupItems, .maintenance, .monitor]),
@@ -106,6 +107,7 @@ struct RootView: View {
         case .largeFiles: LargeFilesView()
         case .duplicates: DuplicatesView()
         case .downloads: DownloadsView()
+        case .aiClutter: AIClutterView()
         case .cloud: CloudView()
         case .spaceMap: SpaceMapView()
         case .uninstaller: UninstallerView()

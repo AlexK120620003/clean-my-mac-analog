@@ -21,6 +21,7 @@ commands:
                             folders with timings. --posix uses readdir instead of getattrlistbulk.
   large [--min MB]          List Large & Old Files candidates in your home folder
   downloads [--demo]        Downloads with their source, installers matched to apps, Mail attachments
+  ai [--demo]               Models, caches, logs and chats of AI tools (Ollama, Hugging Face, Claude...). Read-only.
   dupes [path] [--min KB]   Find identical files (default: home, 100 KB+). Read-only.
   similar [path] [--level strict|balanced|loose]
                             Group photos that look alike with Vision. Read-only.
@@ -197,6 +198,24 @@ case "downloads":
     if result.downloadsUnreadable { print("~/Downloads is not readable (Files and Folders permission).") }
     if result.mailUnreadable { print("~/Library/Mail is not readable (needs Full Disk Access).") }
     print("\n\(CountFormat.items(result.downloads.count)) in Downloads (\(result.installers.count) installers), \(CountFormat.items(result.mailAttachments.count)) Mail attachments.")
+
+case "ai":
+    if let demoHome { FakeHome.addAIClutter(to: demoHome) }
+    var running: Set<String> = []
+    if !demo { running = await MainActor.run { RunningApps.bundleIdentifiers() } }
+    let readData: @Sendable (URL) -> Data? = demo ? FakeHome.aiClutterReadData(home: fileSystem.homeDirectory.path) : MacSmallFileReader.read
+    let result = AIClutterScanner(fileSystem: fileSystem, readData: readData, runningBundleIDs: running).scan()
+    let homePath = fileSystem.homeDirectory.path
+    for tool in result.tools {
+        print("\(tool.name): \(ByteFormat.string(result.bytes(for: tool)))\(running.isDisjoint(with: tool.bundleIDs) ? "" : " (running)")")
+        for entry in result.entries(for: tool) {
+            let paths = entry.urls.count == 1 ? PathFormat.abbreviated(entry.urls[0].path, home: homePath) : "\(entry.urls.count) paths"
+            let detail = entry.detail.map { " [\($0)]" } ?? ""
+            print("  \(lpad(ByteFormat.string(entry.sizeBytes), 9))  \(pad(entry.kind.rawValue, 10)) \(pad(entry.risk.rawValue, 7)) \(entry.title)\(detail)  \(paths)")
+        }
+    }
+    for url in result.inaccessible { print("not readable (needs Full Disk Access): \(PathFormat.abbreviated(url.path, home: homePath))") }
+    print("\n\(result.entries.count) rows in \(result.tools.count) tools, \(ByteFormat.about(result.totalBytes)). Nothing was changed.")
 
 case "dupes":
     let minimum = Int64(option("--min") ?? "100") ?? 100
