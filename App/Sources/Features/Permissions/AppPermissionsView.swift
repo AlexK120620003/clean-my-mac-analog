@@ -390,7 +390,8 @@ private struct PermissionEntryRow: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 12.5)).lineLimit(1).truncationMode(.middle)
-                if entry.scope == .system {
+                // The permission drawer says it once in its header.
+                if entry.scope == .system, !showAppIcon {
                     Text("System-wide").font(Typo.caption2).foregroundStyle(Palette.textTertiary)
                 }
             }
