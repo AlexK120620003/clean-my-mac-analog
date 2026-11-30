@@ -94,6 +94,12 @@ final class AppPermissionsModel {
         }
     }
 
+    /// Panes macOS kept from us, so the screen can still open them.
+    var visibleHiddenPanes: [TCCServiceInfo] {
+        let needle = query.search.trimmingCharacters(in: .whitespaces)
+        return (snapshot?.hiddenPanes ?? []).filter { needle.isEmpty || $0.title.localizedCaseInsensitiveContains(needle) }
+    }
+
     var selectedApp: TCCAppPermissions? {
         guard let selectedClient else { return nil }
         return allApps.first { $0.client == selectedClient }

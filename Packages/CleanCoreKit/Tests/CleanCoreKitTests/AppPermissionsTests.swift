@@ -91,6 +91,29 @@ struct AppPermissionsTests {
         #expect(Set(byService.map(\.client)) == ["us.zoom.xos", "com.figma.Desktop", "pl.maketheweb.cleanshotx"])
     }
 
+    @Test func hiddenPanesLinkToWhatCouldNotBeRead() {
+        let readable = service().snapshot()
+        #expect(readable.hiddenPanes.isEmpty)
+
+        // macOS 27 hides the user's database even with Full Disk Access.
+        let rows = PrivacyDemo.TCCReader()
+        struct UserHidden: TCCDatabaseReading {
+            let inner: PrivacyDemo.TCCReader
+            func rows(in database: URL) throws -> [TCCRow] {
+                if database.path.hasPrefix("/Library/") { return try inner.rows(in: database) }
+                throw TCCReadError.noAccess
+            }
+        }
+        let snapshot = TCCPermissions(reader: UserHidden(inner: rows), processRunner: TCCUtilRecorder(), privileged: SimulatedPrivilegedRunner(),
+                                      log: nil, home: URL(fileURLWithPath: "/Users/alex")).snapshot()
+        let titles = snapshot.hiddenPanes.map(\.title)
+        #expect(Array(titles.prefix(2)) == ["Camera", "Microphone"])
+        #expect(titles.filter { $0 == "Files and Folders" }.count == 1)
+        #expect(!titles.contains("Screen Recording"))
+        #expect(!titles.contains("Accessibility"))
+        #expect(snapshot.hiddenPanes.allSatisfy { !$0.isSystemWide })
+    }
+
     @Test func resetPlanCollapsesAutomationTargets() {
         let entry = { (target: String) in
             TCCEntry(service: .info(for: "kTCCServiceAppleEvents"), client: "com.apple.Terminal", clientIsPath: false,

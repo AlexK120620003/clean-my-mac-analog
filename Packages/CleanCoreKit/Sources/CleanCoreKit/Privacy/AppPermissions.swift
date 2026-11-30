@@ -13,6 +13,38 @@ extension TCCServiceInfo {
     ].map { TCCServiceInfo.prefix + $0 })
 }
 
+extension TCCServiceInfo {
+    /// Kept in /Library/Application Support/com.apple.TCC/TCC.db (one list for the whole Mac);
+    /// everything else lives in the user's own database.
+    public var isSystemWide: Bool { Self.systemWideIDs.contains(id) }
+
+    static let systemWideIDs: Set<String> = Set([
+        "ScreenCapture", "SystemPolicyAllFiles", "Accessibility", "ListenEvent", "PostEvent",
+        "SystemPolicyAppBundles", "DeveloperTool",
+    ].map { TCCServiceInfo.prefix + $0 })
+}
+
+extension TCCSnapshot {
+    /// Known permissions in a database this read could not open, one per System Settings pane,
+    /// so the screen can still link to them. Panes that already show decisions are left out.
+    public var hiddenPanes: [TCCServiceInfo] {
+        let shown = Set(entries.map(\.service.settingsAnchor))
+        var anchors = Set<String>()
+        return TCCServiceInfo.known
+            .filter { service in
+                let error = service.isSystemWide ? systemError : userError
+                guard error != nil, !service.settingsAnchor.isEmpty, !shown.contains(service.settingsAnchor) else { return false }
+                return anchors.insert(service.settingsAnchor).inserted
+            }
+            .map { service in
+                // Desktop, Documents, Downloads, volumes and cloud files share one pane.
+                service.settingsAnchor == "Privacy_FilesAndFolders"
+                    ? TCCServiceInfo(id: service.id, title: "Files and Folders", symbol: "folder", settingsAnchor: service.settingsAnchor, order: service.order)
+                    : service
+            }
+    }
+}
+
 extension TCCAuthorization {
     /// Allowed or limited: the app can use it right now.
     public var grantsAccess: Bool { self == .allowed || self == .limited }

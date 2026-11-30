@@ -25,8 +25,8 @@ struct AppPermissionsView: View {
                     PermissionCallout(message: "macOS hides the permission lists until CleanAnalog has it.", action: app.openFullDiskAccess)
                         .padding(.horizontal, Space.gutter)
                         .padding(.bottom, 14)
-                } else if model.snapshot?.systemError != nil, model.snapshot?.userError == nil {
-                    InfoCallout(systemHiddenText)
+                } else if let hiddenText {
+                    InfoCallout(hiddenText)
                         .padding(.horizontal, Space.gutter)
                         .padding(.bottom, 14)
                 }
@@ -57,15 +57,26 @@ struct AppPermissionsView: View {
         return snapshot.needsFullDiskAccess
     }
 
-    private var systemHiddenText: String {
-        "This Mac keeps the system-wide list (Screen Recording, Full Disk Access, Accessibility) private. "
-            + "Those permissions are not shown here; check them in Privacy & Security."
+    /// What macOS kept from us even with access granted (macOS 27 hides the user's own list).
+    private var hiddenText: String? {
+        guard let snapshot = model.snapshot else { return nil }
+        let user = snapshot.userError != nil
+        let system = snapshot.systemError != nil
+        if user && system { return "macOS keeps the permission lists private on this Mac. Open each one from By permission." }
+        if user {
+            return "macOS keeps your account's permissions (Camera, Microphone, Photos, Files and Folders and others) private, "
+                + "so only system-wide ones are listed. Open the others from By permission."
+        }
+        if system {
+            return "macOS keeps the system-wide list (Screen Recording, Full Disk Access, Accessibility) private. Open it from By permission."
+        }
+        return nil
     }
 
     @ViewBuilder
     private var content: some View {
         if let snapshot = model.snapshot {
-            if snapshot.entries.isEmpty {
+            if snapshot.entries.isEmpty && snapshot.hiddenPanes.isEmpty {
                 EmptyStateView(symbol: snapshot.userError == nil ? Symbol.checkCircle : "lock",
                                title: snapshot.userError == nil ? "No permissions yet" : "Permissions are not readable",
                                message: snapshot.userError == nil ? "No app has asked for a protected permission on this Mac."
@@ -176,7 +187,8 @@ struct AppPermissionsView: View {
         VStack(spacing: 0) {
             TableHeader(columns: [Column("Permission"), Column("Apps allowed", 100, .trailing)])
             let groups = model.visibleServices
-            if groups.isEmpty {
+            let hidden = model.visibleHiddenPanes
+            if groups.isEmpty && hidden.isEmpty {
                 EmptyStateView(symbol: Symbol.search, title: "Nothing matches", message: "Try another search.")
             } else {
                 ScrollView {
@@ -200,6 +212,25 @@ struct AppPermissionsView: View {
                             }
                             .onTapGesture { model.selectedService = group.service.id }
                             .accessibleRow(isSelected: selected) { model.selectedService = group.service.id }
+                        }
+                        if !hidden.isEmpty {
+                            Text("Not readable here · opens in System Settings")
+                                .font(Typo.caption2).foregroundStyle(Palette.textTertiary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, Space.l)
+                                .frame(height: 28)
+                                .bottomHairline()
+                            ForEach(hidden) { service in
+                                HoverRow(minHeight: 36) {
+                                    Image(systemName: service.symbol).font(.system(size: 14)).foregroundStyle(Palette.textTertiary).frame(width: 22)
+                                    Text(service.title).font(Typo.body).foregroundStyle(Palette.textSecondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Image(systemName: Symbol.reveal).font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+                                }
+                                .onTapGesture { model.openSettings(service) }
+                                .accessibleRow { model.openSettings(service) }
+                                .help("Open \(service.title) in System Settings")
+                            }
                         }
                     }
                 }
