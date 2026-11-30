@@ -8,7 +8,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case spaceMap
     case uninstaller, updates, leftovers
     case startupItems, maintenance, monitor
-    case privacy, security
+    case privacy, permissions, security
     case screenCleaning
     case history, settings
 
@@ -33,6 +33,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .maintenance: "Maintenance"
         case .monitor: "Monitor"
         case .privacy: "Privacy"
+        case .permissions: "App Permissions"
         case .security: "Security"
         case .screenCleaning: "Screen Cleaning"
         case .history: "History"
@@ -40,7 +41,15 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var symbol: String { self == .screenCleaning ? "display" : Symbol.module(module) }
+    /// App Permissions and Screen Cleaning have no ModuleID of their own
+    /// (App Permissions resets are logged under Privacy).
+    var symbol: String {
+        switch self {
+        case .permissions: "lock.shield"
+        case .screenCleaning: "display"
+        default: Symbol.module(module)
+        }
+    }
 
     static let sections: [(String?, [SidebarItem])] = [
         (nil, [.overview]),
@@ -48,7 +57,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         (nil, [.spaceMap]),
         ("Applications", [.uninstaller, .updates, .leftovers]),
         ("Performance", [.startupItems, .maintenance, .monitor]),
-        ("Protection", [.privacy, .security]),
+        ("Protection", [.privacy, .permissions, .security]),
         ("Tools", [.screenCleaning]),
         (nil, [.history, .settings]),
     ]
@@ -118,6 +127,7 @@ struct RootView: View {
         case .maintenance: MaintenanceView()
         case .monitor: MonitorView()
         case .privacy: PrivacyView()
+        case .permissions: AppPermissionsView()
         case .security: SecurityView()
         case .screenCleaning: ScreenCleaningView()
         case .history: HistoryView()
