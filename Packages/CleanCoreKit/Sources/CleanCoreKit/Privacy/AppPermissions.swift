@@ -93,7 +93,10 @@ public struct AppPermissionsQuery: Sendable, Equatable {
                     || app.client.localizedCaseInsensitiveContains(needle)
                     || app.entries.contains { $0.service.title.localizedCaseInsensitiveContains(needle) }
             }
-            .sorted { name($0).localizedCaseInsensitiveCompare(name($1)) == .orderedAscending }
+            // Installed apps first, by name; removed apps (often bare identifiers) after them.
+            .map { (app: $0, gone: !isInstalled($0), name: name($0)) }
+            .sorted { $0.gone != $1.gone ? !$0.gone : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            .map { $0.app }
     }
 }
 

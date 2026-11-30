@@ -41,6 +41,8 @@ final class AppPermissionsModel {
 
     init(env: AppEnvironment) {
         self.env = env
+        // Screenshot helper, like `-startScreen`: `--args -startScreen permissions -permissionsMode services`.
+        if UserDefaults.standard.string(forKey: "permissionsMode") == "services" { mode = .services }
     }
 
     func reset(env: AppEnvironment) {

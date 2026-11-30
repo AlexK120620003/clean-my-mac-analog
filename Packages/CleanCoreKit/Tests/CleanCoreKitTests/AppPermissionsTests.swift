@@ -77,6 +77,7 @@ struct AppPermissionsTests {
         let order = all.map(name)
         #expect(try #require(order.firstIndex(of: "Docker")) < #require(order.firstIndex(of: "Google Chrome")))
         #expect(try #require(order.firstIndex(of: "Google Chrome")) < #require(order.firstIndex(of: "zoom.us")))
+        #expect(all.last?.client == "com.skype.skype")
 
         let granted = AppPermissionsQuery(filter: .granted).apply(apps, name: name, isInstalled: installed)
         #expect(!granted.contains { $0.client == "com.docker.docker" })

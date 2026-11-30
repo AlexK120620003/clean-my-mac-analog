@@ -14,7 +14,7 @@ struct AppPermissionsView: View {
     var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                ModuleHeader("App Permissions", subtitle: "What each app may use: camera, microphone, screen, files and more.", meta: meta) {
+                ModuleHeader("App Permissions", subtitle: "What each app is allowed to use, and where to change it.", meta: meta) {
                     Button { model.openPrivacySettings() } label: { Label("Privacy & Security", systemImage: Symbol.reveal) }
                         .buttonStyle(CAButtonStyle(.secondary))
                     Button { app.refreshSystemState(); Task { await model.reload() } } label: { Label("Rescan", systemImage: Symbol.rescan) }
