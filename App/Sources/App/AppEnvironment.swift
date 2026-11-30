@@ -87,6 +87,7 @@ struct AppEnvironment: Sendable {
         let fake = FakeHome.makeWithJunk()
         let duplicateContents = FakeHome.addDuplicates(to: fake)
         let downloadSources = FakeHome.addDownloads(to: fake)
+        FakeHome.addAIClutter(to: fake)
         let log = InMemoryOperationLog(records: SampleData.historyRecords)
         // Never executes anything: answers with "[demo] ... (not executed)".
         let privileged = SimulatedPrivilegedRunner(delay: .milliseconds(700))
