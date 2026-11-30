@@ -7,6 +7,7 @@ public enum Symbol {
     public static let largeFiles = "doc.badge.clock"
     public static let duplicates = "square.on.square"
     public static let downloads = "arrow.down.circle"
+    public static let aiClutter = "brain"
     public static let cloud = "icloud"
     public static let spaceMap = "square.grid.2x2"
     public static let uninstaller = "app.dashed"
@@ -53,6 +54,7 @@ public enum Symbol {
         case .largeFiles: largeFiles
         case .duplicates: duplicates
         case .downloads: downloads
+        case .aiClutter: aiClutter
         case .cloud: cloud
         case .spaceMap: spaceMap
         case .uninstaller: uninstaller

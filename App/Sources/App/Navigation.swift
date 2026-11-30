@@ -4,11 +4,11 @@ import SwiftUI
 
 /// Sidebar entries, grouped as in the mockups (CA Sidebar).
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
-    case overview, junk, largeFiles, duplicates, downloads, cloud
+    case overview, junk, largeFiles, duplicates, downloads, aiClutter, cloud
     case spaceMap
     case uninstaller, updates, leftovers
     case startupItems, maintenance, monitor, browsers
-    case privacy, security
+    case privacy, permissions, security
     case history, settings
 
     var id: String { rawValue }
@@ -22,6 +22,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .largeFiles: "Large & Old Files"
         case .duplicates: "Duplicates"
         case .downloads: "Downloads"
+        case .aiClutter: "AI Clutter"
         case .cloud: "Cloud"
         case .spaceMap: "Space Map"
         case .uninstaller: "Uninstaller"
@@ -32,21 +33,23 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .monitor: "Monitor"
         case .browsers: "Browsers"
         case .privacy: "Privacy"
+        case .permissions: "App Permissions"
         case .security: "Security"
         case .history: "History"
         case .settings: "Settings"
         }
     }
 
-    var symbol: String { Symbol.module(module) }
+    /// App Permissions has no ModuleID of its own (its resets are logged under Privacy).
+    var symbol: String { self == .permissions ? "lock.shield" : Symbol.module(module) }
 
     static let sections: [(String?, [SidebarItem])] = [
         (nil, [.overview]),
-        ("Cleanup", [.junk, .largeFiles, .duplicates, .downloads, .cloud]),
+        ("Cleanup", [.junk, .largeFiles, .duplicates, .downloads, .aiClutter, .cloud]),
         (nil, [.spaceMap]),
         ("Applications", [.uninstaller, .updates, .leftovers]),
         ("Performance", [.startupItems, .maintenance, .monitor, .browsers]),
-        ("Protection", [.privacy, .security]),
+        ("Protection", [.privacy, .permissions, .security]),
         (nil, [.history, .settings]),
     ]
 }
@@ -105,6 +108,7 @@ struct RootView: View {
         case .largeFiles: LargeFilesView()
         case .duplicates: DuplicatesView()
         case .downloads: DownloadsView()
+        case .aiClutter: AIClutterView()
         case .cloud: CloudView()
         case .spaceMap: SpaceMapView()
         case .uninstaller: UninstallerView()
@@ -115,6 +119,7 @@ struct RootView: View {
         case .monitor: MonitorView()
         case .browsers: BrowserCareView()
         case .privacy: PrivacyView()
+        case .permissions: AppPermissionsView()
         case .security: SecurityView()
         case .history: HistoryView()
         case .settings: SettingsView()

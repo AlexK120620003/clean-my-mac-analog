@@ -21,6 +21,7 @@ commands:
                             folders with timings. --posix uses readdir instead of getattrlistbulk.
   large [--min MB]          List Large & Old Files candidates in your home folder
   downloads [--demo]        Downloads with their source, installers matched to apps, Mail attachments
+  ai [--demo]               Models, caches, logs and chats of AI tools (Ollama, Hugging Face, Claude...). Read-only.
   dupes [path] [--min KB]   Find identical files (default: home, 100 KB+). Read-only.
   similar [path] [--level strict|balanced|loose]
                             Group photos that look alike with Vision. Read-only.
@@ -29,6 +30,8 @@ commands:
                             show the leftovers the Uninstaller finds for that app. Read-only.
   privacy [--demo]          Browsers (per profile and kind), recent items, saved Wi-Fi networks
                             and app permissions (TCC), as the Privacy screen sees them. Read-only.
+  permissions [--demo]      App permissions (TCC) grouped by app, as the App Permissions screen
+                            shows them; flags apps that are no longer installed. Read-only.
   updates [--demo] [--no-brew-update]
                             Check Sparkle feeds, Homebrew casks and the App Store for newer
                             versions of installed apps. Read-only (never installs anything).
@@ -197,6 +200,24 @@ case "downloads":
     if result.downloadsUnreadable { print("~/Downloads is not readable (Files and Folders permission).") }
     if result.mailUnreadable { print("~/Library/Mail is not readable (needs Full Disk Access).") }
     print("\n\(CountFormat.items(result.downloads.count)) in Downloads (\(result.installers.count) installers), \(CountFormat.items(result.mailAttachments.count)) Mail attachments.")
+
+case "ai":
+    if let demoHome { FakeHome.addAIClutter(to: demoHome) }
+    var running: Set<String> = []
+    if !demo { running = await MainActor.run { RunningApps.bundleIdentifiers() } }
+    let readData: @Sendable (URL) -> Data? = demo ? FakeHome.aiClutterReadData(home: fileSystem.homeDirectory.path) : MacSmallFileReader.read
+    let result = AIClutterScanner(fileSystem: fileSystem, readData: readData, runningBundleIDs: running).scan()
+    let homePath = fileSystem.homeDirectory.path
+    for tool in result.tools {
+        print("\(tool.name): \(ByteFormat.string(result.bytes(for: tool)))\(running.isDisjoint(with: tool.bundleIDs) ? "" : " (running)")")
+        for entry in result.entries(for: tool) {
+            let paths = entry.urls.count == 1 ? PathFormat.abbreviated(entry.urls[0].path, home: homePath) : "\(entry.urls.count) paths"
+            let detail = entry.detail.map { " [\($0)]" } ?? ""
+            print("  \(lpad(ByteFormat.string(entry.sizeBytes), 9))  \(pad(entry.kind.rawValue, 10)) \(pad(entry.risk.rawValue, 7)) \(entry.title)\(detail)  \(paths)")
+        }
+    }
+    for url in result.inaccessible { print("not readable (needs Full Disk Access): \(PathFormat.abbreviated(url.path, home: homePath))") }
+    print("\n\(result.entries.count) rows in \(result.tools.count) tools, \(ByteFormat.about(result.totalBytes)). Nothing was changed.")
 
 case "dupes":
     let minimum = Int64(option("--min") ?? "100") ?? 100
@@ -386,6 +407,26 @@ case "browsers":
             print("    \(state) \(lpad(ext.sizeBytes > 0 ? ByteFormat.string(ext.sizeBytes) : "", 9))  \(pad(ext.name, 36)) \(ext.hasAllSitesAccess ? "all sites" : "")\(ext.containingApp.map { " (\($0))" } ?? "")")
         }
     }
+
+case "permissions":
+    let tccReader: TCCDatabaseReading = demoHome != nil ? PrivacyDemo.TCCReader() : MacPrivacyData()
+    let tcc = TCCPermissions(reader: tccReader, processRunner: FoundationProcessRunner(), privileged: SimulatedPrivilegedRunner(),
+                             log: nil, home: fileSystem.homeDirectory).snapshot()
+    if let error = tcc.userError { print("user database: \(error.localizedDescription)") }
+    if let error = tcc.systemError { print("system database: \(error.localizedDescription)") }
+    let marks: [TCCAuthorization: String] = [.allowed: "+", .denied: "-", .limited: "~", .unknown: "?"]
+    for permissions in tcc.apps {
+        let installed = permissions.clientIsPath ? FileManager.default.fileExists(atPath: permissions.client)
+            : (demoHome != nil || AppNames.name(forBundleID: permissions.client) != nil)
+        let name = permissions.clientIsPath ? AppNames.name(forPath: permissions.client)
+            : (demoHome == nil ? AppNames.name(forBundleID: permissions.client) : nil) ?? permissions.client
+        print("\(name)  [\(permissions.client)]\(installed ? "" : "  NOT INSTALLED")  \(permissions.granted.count)/\(permissions.entries.count) allowed")
+        for entry in permissions.entries {
+            let target = entry.indirectObject.map { " -> \($0)" } ?? ""
+            print("  \(marks[entry.authorization] ?? "?") \(pad(entry.service.title + target, 40)) \(entry.scope.rawValue)\(entry.canReset ? "" : "  (System Settings only)")")
+        }
+    }
+    print("\n\(tcc.apps.count) apps, \(tcc.apps.filter { !$0.granted.isEmpty }.count) with access")
 
 case "updates", "leftovers":
     let noBrewUpdate = flag("--no-brew-update")

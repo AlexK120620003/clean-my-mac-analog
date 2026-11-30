@@ -73,11 +73,13 @@ final class AppModel {
     let spaceMap: SpaceMapModel
     let largeFiles: LargeFilesModel
     let downloads: DownloadsModel
+    let aiClutter: AIClutterModel
     let uninstaller: UninstallerModel
     let stats: StatsModel
     let maintenance: MaintenanceModel
     let startup: StartupModel
     let privacy: PrivacyModel
+    let permissions: AppPermissionsModel
     let updates: UpdatesModel
     let leftovers: LeftoversModel
     let duplicates: DuplicatesModel
@@ -98,11 +100,13 @@ final class AppModel {
         self.spaceMap = SpaceMapModel(env: env)
         self.largeFiles = LargeFilesModel(env: env)
         self.downloads = DownloadsModel(env: env)
+        self.aiClutter = AIClutterModel(env: env)
         self.uninstaller = UninstallerModel(env: env)
         self.stats = StatsModel(service: env.systemStats, processes: env.processes, devices: env.devices)
         self.maintenance = MaintenanceModel(env: env)
         self.startup = StartupModel(env: env)
         self.privacy = PrivacyModel(env: env)
+        self.permissions = AppPermissionsModel(env: env)
         self.updates = UpdatesModel(env: env)
         self.leftovers = LeftoversModel(env: env)
         self.duplicates = DuplicatesModel(env: env)
@@ -136,10 +140,12 @@ final class AppModel {
         spaceMap.reset(env: env)
         largeFiles.reset(env: env)
         downloads.reset(env: env)
+        aiClutter.reset(env: env)
         uninstaller.reset(env: env)
         maintenance.reset(env: env)
         startup.reset(env: env)
         privacy.reset(env: env)
+        permissions.reset(env: env)
         updates.reset(env: env)
         leftovers.reset(env: env)
         duplicates.reset(env: env)
