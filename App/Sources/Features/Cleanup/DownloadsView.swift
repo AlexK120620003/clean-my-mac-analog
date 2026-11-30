@@ -17,7 +17,7 @@ struct DownloadsView: View {
         @Bindable var model = model
         ZStack {
             VStack(spacing: 0) {
-                ModuleHeader("Downloads", subtitle: "Files you downloaded, installers for apps you already have, and attachments Mail keeps on this Mac.",
+                ModuleHeader("Downloads", subtitle: "Downloaded files, installers of apps you have, and Mail attachments.",
                              meta: meta) {
                     if model.phase == .scanning {
                         ProgressView().controlSize(.small)
