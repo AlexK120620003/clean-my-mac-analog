@@ -30,7 +30,9 @@ done
 # App icon: actool compiles the Icon Composer document (light and dark drawings, so Finder,
 # Launchpad and Spotlight follow the system appearance) into Assets.car plus a fallback .icns.
 # Without Xcode's actool, fall back to the light-only App/AppIcon.icns.
-if xcrun --find actool >/dev/null 2>&1 && xcrun actool App/AppIcon.icon --compile "$APP/Contents/Resources" \
+# Absolute paths: actool hands the work to a long-lived agent that resolves relative paths
+# against its own working directory, not ours.
+if xcrun --find actool >/dev/null 2>&1 && xcrun actool "$PWD/App/AppIcon.icon" --compile "$PWD/$APP/Contents/Resources" \
      --platform macosx --minimum-deployment-target 14.0 --app-icon AppIcon \
      --output-partial-info-plist "$(mktemp -t AppIconPlist)" >/dev/null; then
   :
