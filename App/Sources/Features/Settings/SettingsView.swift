@@ -34,7 +34,7 @@ struct SettingsView: View {
                             Spacer()
                             SegmentedPill(NavigationStyle.allCases.map { ($0, $0.title, $0.symbol) },
                                           selection: Binding(get: { settings.navigationStyle },
-                                                             set: { new in withAnimation(Motion.screen) { settings.navigationStyle = new } }))
+                                                             set: { new in withAnimation(Motion.rebuild) { settings.navigationStyle = new } }))
                         }
                         .padding(.vertical, 8)
                     }

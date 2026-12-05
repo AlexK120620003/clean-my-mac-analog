@@ -12,6 +12,56 @@ public enum Motion {
     public static let counter = Animation.snappy(duration: 0.35)
     /// Selection pills sliding between tabs.
     public static let highlight = Animation.spring(response: 0.34, dampingFraction: 0.82)
+    /// The whole window re-laying itself out (navigation style change).
+    public static let rebuild = Animation.spring(response: 0.55, dampingFraction: 0.86)
+}
+
+// MARK: - Rebuild pulse
+
+/// When `trigger` changes, the content dips back a little, softens, and settles into its new
+/// frame, so a layout change reads as the window rebuilding itself rather than a jump.
+public struct RebuildPulse<Trigger: Equatable>: ViewModifier {
+    let trigger: Trigger
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public func body(content: Content) -> some View {
+        if reduceMotion {
+            content
+        } else {
+            content.keyframeAnimator(initialValue: PulseValues(), trigger: trigger) { view, v in
+                view
+                    .scaleEffect(v.scale, anchor: .center)
+                    .blur(radius: v.blur)
+                    .opacity(v.opacity)
+            } keyframes: { _ in
+                KeyframeTrack(\.scale) {
+                    CubicKeyframe(0.965, duration: 0.18)
+                    SpringKeyframe(1, duration: 0.45, spring: .snappy)
+                }
+                KeyframeTrack(\.blur) {
+                    CubicKeyframe(6, duration: 0.18)
+                    CubicKeyframe(0, duration: 0.32)
+                }
+                KeyframeTrack(\.opacity) {
+                    CubicKeyframe(0.55, duration: 0.18)
+                    CubicKeyframe(1, duration: 0.32)
+                }
+            }
+        }
+    }
+}
+
+public struct PulseValues: Sendable {
+    public var scale: CGFloat = 1
+    public var blur: CGFloat = 0
+    public var opacity: Double = 1
+    public init() {}
+}
+
+public extension View {
+    func rebuildPulse<T: Equatable>(trigger: T) -> some View {
+        modifier(RebuildPulse(trigger: trigger))
+    }
 }
 
 // MARK: - Reveal on appear

@@ -163,7 +163,7 @@ struct RootView: View {
             .background(TideWindowBackground())
             .ignoresSafeArea()
             .animation(Motion.screen, value: model.selection)
-            .animation(Motion.screen, value: style)
+            .animation(Motion.rebuild, value: style)
             .overlay(alignment: .bottom) {
                 if let toast = model.toast {
                     ToastView(toast.text, undo: toast.undo.map { undo in { model.toast = nil; undo() } },
@@ -184,18 +184,28 @@ struct RootView: View {
             }
     }
 
-    @ViewBuilder
+    /// One layout for all three styles, so switching only moves the chrome: the sidebar slides in
+    /// from the left, tabs drop from the top, the dock rises from the bottom, and the screen in
+    /// the middle keeps its identity and reflows with a short "rebuild" pulse.
     private var chrome: some View {
-        switch style {
-        case .sidebar:
+        VStack(spacing: 0) {
+            if style == .tabs {
+                TopTabsBar()
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            if style == .dock {
+                // Room for the traffic lights: the window has no title bar.
+                Color.clear.frame(height: 30)
+            }
             HStack(spacing: 0) {
-                if sidebarVisible {
+                if style == .sidebar && sidebarVisible {
                     SidebarView(sidebarVisible: $sidebarVisible)
-                        .transition(.move(edge: .leading))
+                        .transition(.move(edge: .leading).combined(with: .opacity))
                 }
                 ZStack(alignment: .topLeading) {
                     animatedDetail
-                    if !sidebarVisible {
+                        .rebuildPulse(trigger: style)
+                    if style == .sidebar && !sidebarVisible {
                         Button { withAnimation(.easeOut(duration: 0.2)) { sidebarVisible = true } } label: {
                             Image(systemName: Symbol.sidebar).font(.system(size: 15)).foregroundStyle(Palette.textTertiary)
                         }
@@ -205,23 +215,12 @@ struct RootView: View {
                     }
                 }
             }
-            .transition(.opacity)
-        case .tabs:
-            VStack(spacing: 0) {
-                TopTabsBar()
-                animatedDetail
-            }
-            .transition(.opacity)
-        case .dock:
-            VStack(spacing: 0) {
-                // Room for the traffic lights: the window has no title bar.
-                Color.clear.frame(height: 30)
-                animatedDetail
+            if style == .dock {
                 DockBar()
                     .padding(.top, 6)
                     .padding(.bottom, 14)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .transition(.opacity)
         }
     }
 
