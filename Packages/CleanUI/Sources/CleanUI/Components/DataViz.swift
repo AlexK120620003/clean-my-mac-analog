@@ -90,7 +90,8 @@ public struct StatTile: View {
             HStack(alignment: .bottom, spacing: 10) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(value).font(Typo.number(22)).foregroundStyle(Palette.textPrimary)
-                    Text(caption).font(.system(size: 11.5)).foregroundStyle(Palette.textTertiary).lineLimit(1)
+                    Text(caption).font(.system(size: 11.5)).foregroundStyle(Palette.textTertiary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if !series.isEmpty {

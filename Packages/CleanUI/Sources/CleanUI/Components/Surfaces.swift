@@ -21,7 +21,8 @@ public struct ModuleHeader<Trailing: View>: View {
         HStack(alignment: .bottom, spacing: Space.m) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(Typo.title2).tracking(-0.3).foregroundStyle(Palette.textPrimary)
-                Text(subtitle).font(Typo.body).foregroundStyle(Palette.textSecondary).lineLimit(1)
+                Text(subtitle).font(Typo.body).foregroundStyle(Palette.textSecondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let meta {
