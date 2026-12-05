@@ -50,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSApp.activate(ignoringOtherApps: true)
         // Hide the Dock icon when the window closes; the app stays in the menu bar.
         dockPresence.start()
+        // The Dock icon chosen in Settings, light or dark to match the system.
+        AppIconController.shared.start()
         // WP11: show alert banners while the app is in front, and open the right screen on click.
         if SystemNotifications.isAvailable { UNUserNotificationCenter.current().delegate = self }
     }
