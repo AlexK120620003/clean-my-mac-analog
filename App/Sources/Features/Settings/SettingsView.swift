@@ -71,13 +71,7 @@ struct SettingsView: View {
                             .padding(.vertical, 6)
                     }
                     group("Permissions") {
-                        permissionRow("Full Disk Access", status: app.fullDiskAccess, detail: "Needed for Mail, Safari, the Trash and iOS backups") {
-                            app.openFullDiskAccess()
-                        }
-                        permissionRow("Automation", status: .unknown, detail: "Asked the first time an app needs to be quit") {
-                            SystemSettings.open(.automation)
-                        }
-                        permissionRow("Administrator tasks", status: .unknown, detail: "Uses the standard macOS password prompt per task") {}
+                        PermissionSettingsRows()
                         Button("Show onboarding again") { app.showOnboarding = true }
                             .buttonStyle(CAButtonStyle(.plain, size: .small)).padding(.vertical, 6)
                     }
@@ -116,23 +110,6 @@ struct SettingsView: View {
                 .padding(.vertical, 4)
                 .tideSurface(radius: Radius.card)
         }
-    }
-
-    private func permissionRow(_ title: String, status: PermissionStatus, detail: String, fix: @escaping () -> Void) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: status == .granted ? Symbol.checkCircleFill : status == .denied ? "xmark.circle.fill" : "circle.dotted")
-                .foregroundStyle(status == .granted ? Palette.riskSafe : status == .denied ? Palette.riskReview : Palette.textTertiary)
-                .frame(width: 20)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(Typo.body)
-                Text(detail).font(Typo.caption).foregroundStyle(Palette.textTertiary)
-            }
-            Spacer()
-            if status != .granted {
-                Button("Fix…", action: fix).buttonStyle(CAButtonStyle(.secondary, size: .small))
-            }
-        }
-        .padding(.vertical, 8)
     }
 
     private func addExclusion() {
