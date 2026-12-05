@@ -64,6 +64,7 @@ public extension View {
                 .shadow(color: Palette.cardShadow, radius: 10, y: 3)
         )
         .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Palette.cardEdge))
+        .revealOnAppear()
     }
 
     /// Surface-filled card. Radius 12 for cards, 14 for hero sections.

@@ -252,6 +252,7 @@ public struct RiskBadge: View {
 public struct SegmentedPill<Value: Hashable>: View {
     let options: [(Value, String, String?)]
     @Binding var selection: Value
+    @Namespace private var pill
 
     public init(_ options: [(Value, String, String?)], selection: Binding<Value>) {
         self.options = options
@@ -263,7 +264,7 @@ public struct SegmentedPill<Value: Hashable>: View {
             ForEach(options, id: \.0) { value, title, symbol in
                 let on = value == selection
                 Button {
-                    selection = value
+                    withAnimation(Motion.highlight) { selection = value }
                 } label: {
                     HStack(spacing: 5) {
                         if let symbol { Image(systemName: symbol) }
@@ -273,8 +274,13 @@ public struct SegmentedPill<Value: Hashable>: View {
                     .foregroundStyle(on ? Palette.accentText : Palette.textSecondary)
                     .padding(.horizontal, 12)
                     .frame(height: 28)
-                    .background(on ? Palette.surfaceCard : .clear, in: Capsule())
-                    .shadow(color: on ? Palette.cardShadow : .clear, radius: 3, y: 1)
+                    .background {
+                        if on {
+                            Capsule().fill(Palette.surfaceCard)
+                                .shadow(color: Palette.cardShadow, radius: 3, y: 1)
+                                .matchedGeometryEffect(id: "pill", in: pill)
+                        }
+                    }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

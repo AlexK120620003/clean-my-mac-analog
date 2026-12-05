@@ -16,6 +16,26 @@ enum ThemePreference: String, CaseIterable, Identifiable {
     }
 }
 
+/// How the module menu is shown (Settings > General > Navigation).
+enum NavigationStyle: String, CaseIterable, Identifiable {
+    case sidebar, tabs, dock
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .sidebar: "Sidebar"
+        case .tabs: "Tabs"
+        case .dock: "Dock"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .sidebar: "sidebar.left"
+        case .tabs: "menubar.rectangle"
+        case .dock: "dock.rectangle"
+        }
+    }
+}
+
 /// User settings persisted in UserDefaults.
 @MainActor
 @Observable
@@ -25,6 +45,7 @@ final class AppSettings {
     var dryRun: Bool { didSet { defaults.set(dryRun, forKey: "dryRun") } }
     var demoData: Bool { didSet { defaults.set(demoData, forKey: "demoData") } }
     var theme: ThemePreference { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
+    var navigationStyle: NavigationStyle { didSet { defaults.set(navigationStyle.rawValue, forKey: "navigationStyle") } }
     var onboardingDone: Bool { didSet { defaults.set(onboardingDone, forKey: "onboardingDone") } }
     var showMenuBarIcon: Bool { didSet { defaults.set(showMenuBarIcon, forKey: "showMenuBarIcon") } }
     var dontAskForSafe: Bool { didSet { defaults.set(dontAskForSafe, forKey: "dontAskForSafe") } }
@@ -40,6 +61,7 @@ final class AppSettings {
         dryRun = defaults.bool(forKey: "dryRun")
         demoData = defaults.bool(forKey: "demoData")
         theme = ThemePreference(rawValue: defaults.string(forKey: "theme") ?? "") ?? .system
+        navigationStyle = NavigationStyle(rawValue: defaults.string(forKey: "navigationStyle") ?? "") ?? .sidebar
         onboardingDone = defaults.bool(forKey: "onboardingDone")
         showMenuBarIcon = defaults.bool(forKey: "showMenuBarIcon")
         dontAskForSafe = defaults.bool(forKey: "dontAskForSafe")

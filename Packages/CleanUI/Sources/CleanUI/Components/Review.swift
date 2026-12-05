@@ -19,13 +19,16 @@ public struct ScanProgressPanel<Steps: View>: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .bottom, spacing: Space.m) {
+            HStack(alignment: .center, spacing: Space.m) {
+                ScanPulse(size: 40)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(Typo.headline)
                     Text(PathFormat.middleTruncated(progress?.currentPath ?? "Preparing…", max: 74))
                         .font(Typo.mono)
                         .foregroundStyle(Palette.textTertiary)
                         .lineLimit(1)
+                        .contentTransition(.opacity)
+                        .animation(.easeOut(duration: 0.2), value: progress?.currentPath)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 counter(CountFormat.grouped(progress?.itemsFound ?? 0), "items found")
@@ -39,11 +42,12 @@ public struct ScanProgressPanel<Steps: View>: View {
         }
         .padding(22)
         .tideSurface(radius: Radius.hero)
+        .revealOnAppear()
     }
 
     private func counter(_ value: String, _ label: String) -> some View {
         VStack(alignment: .trailing, spacing: 3) {
-            Text(value).font(Typo.number(22)).contentTransition(.numericText())
+            Text(value).font(Typo.number(22)).contentTransition(.numericText()).animation(Motion.counter, value: value)
             Text(label).font(Typo.caption).foregroundStyle(Palette.textTertiary)
         }
     }
@@ -71,7 +75,8 @@ public struct ProgressBar: View {
                 if let fraction {
                     Capsule().fill(Palette.accent)
                         .frame(width: max(6, geo.size.width * CGFloat(min(max(fraction, 0), 1))))
-                        .animation(.easeOut(duration: 0.3), value: fraction)
+                        .shimmer(fraction < 1)
+                        .animation(.smooth(duration: 0.5), value: fraction)
                 } else {
                     Capsule().fill(Palette.accent)
                         .frame(width: geo.size.width * 0.3)
@@ -261,7 +266,7 @@ public struct ResultSummaryView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(ByteFormat.string(report.freedBytes)).font(Typo.display)
+                CountUpBytes(report.freedBytes).font(Typo.number(30))
                 Text(freedCaption)
                     .font(Typo.body).foregroundStyle(Palette.textSecondary)
             }

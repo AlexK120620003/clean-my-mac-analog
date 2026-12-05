@@ -228,7 +228,7 @@ private struct DiskHero: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(ByteFormat.string(volume?.availableBytes ?? 0))
+                    CountUpBytes(volume?.availableBytes ?? 0)
                         .font(Typo.number(40))
                         .foregroundStyle(Palette.textPrimary)
                     Text("free · plus \(ByteFormat.about(volume?.purgeableBytes ?? 0)) purgeable")

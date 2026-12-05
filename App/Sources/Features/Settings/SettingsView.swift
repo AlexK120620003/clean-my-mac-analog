@@ -25,6 +25,18 @@ struct SettingsView: View {
                             SegmentedPill(ThemePreference.allCases.map { ($0, $0.title, nil) }, selection: $settings.theme)
                         }
                         .padding(.vertical, 8)
+                        HStack {
+                            Image(systemName: settings.navigationStyle.symbol).foregroundStyle(Palette.textSecondary).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Navigation").font(Typo.body)
+                                Text("Sidebar with every module, section tabs on top, or a floating dock").font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                            }
+                            Spacer()
+                            SegmentedPill(NavigationStyle.allCases.map { ($0, $0.title, $0.symbol) },
+                                          selection: Binding(get: { settings.navigationStyle },
+                                                             set: { new in withAnimation(Motion.screen) { settings.navigationStyle = new } }))
+                        }
+                        .padding(.vertical, 8)
                     }
                     group("Cleanup") {
                         ToggleRow("Dry run", detail: "Cleanups only report what they would do. Recommended until each module is verified.", symbol: "eye", isOn: $settings.dryRun)
