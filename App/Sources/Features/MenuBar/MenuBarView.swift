@@ -15,7 +15,7 @@ struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Image(nsImage: MenuBarIcon.image)
+        Image(nsImage: MenuBarIcon.image(for: app.settings.appIcon))
             .onReceive(NotificationCenter.default.publisher(for: .openScreenRequest)) { note in
                 if let raw = note.userInfo?["screen"] as? String, let item = SidebarItem(rawValue: raw) {
                     app.selection = item
@@ -47,7 +47,10 @@ struct MenuBarView: View {
                 popover
             }
         }
-        .frame(width: Metrics.menuBarPopover.width, height: Metrics.menuBarPopover.height)
+        // Each layout is as tall as its content; a detail panel shown in place keeps the full height.
+        .frame(width: Metrics.menuBarPopover.width, height: details.inPlace && details.selected != nil ? Metrics.menuBarPopover.height : nil)
+        .fixedSize(horizontal: false, vertical: true)
+        .animation(Motion.rebuild, value: style)
         .background(Palette.surfaceCard)
         .background(WindowReader { details.popoverWindow = $0 })
         .onAppear {
@@ -65,7 +68,18 @@ struct MenuBarView: View {
         }
     }
 
-    private var popover: some View {
+    private var style: MenuBarStyle { app.settings.menuBarStyle }
+
+    @ViewBuilder private var popover: some View {
+        switch style {
+        case .classic: classic
+        case .tide: tide
+        case .tiles: tiles
+        case .compact: compact
+        }
+    }
+
+    private var classic: some View {
         VStack(spacing: 0) {
             header
 
@@ -101,28 +115,34 @@ struct MenuBarView: View {
             alertsSection
                 .padding(.horizontal, 12)
                 .padding(.top, 6)
-                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.bottom, 10)
 
-            HStack(spacing: 8) {
-                Button {
-                    open(.overview)
-                    scan.start(app: app)
-                } label: { Label(scan.isRunning ? "Scanning…" : "Smart Scan", systemImage: Symbol.smartScan) }
-                .buttonStyle(CAButtonStyle(.primary, size: .large, fullWidth: true))
-                .disabled(scan.isRunning)
-                Button("Open CleanAnalog") { open(nil) }
-                    .buttonStyle(CAButtonStyle(.secondary, size: .large, fullWidth: true))
-            }
-            .padding(12)
-            .topHairline()
+            footer
         }
+    }
+
+    /// Smart Scan and Open, shared by every layout.
+    private var footer: some View {
+        HStack(spacing: 8) {
+            Button {
+                open(.overview)
+                scan.start(app: app)
+            } label: { Label(scan.isRunning ? "Scanning…" : "Smart Scan", systemImage: Symbol.smartScan) }
+            .buttonStyle(CAButtonStyle(.primary, size: .large, fullWidth: true))
+            .disabled(scan.isRunning)
+            Button { open(nil) } label: { Text("Open App").lineLimit(1) }
+                .buttonStyle(CAButtonStyle(.secondary, size: .large, fullWidth: true))
+                .help("Open CleanAnalog")
+        }
+        .padding(12)
+        .topHairline()
     }
 
     // MARK: Sections
 
     private var header: some View {
         HStack(spacing: 8) {
-            BrandTile(size: 22)
+            BrandTile(size: 22, style: app.settings.appIcon)
             Text("CleanAnalog").font(Typo.bodyMedium).frame(maxWidth: .infinity, alignment: .leading)
             Button { details.toggle(.health, app: app) } label: {
                 HStack(spacing: 5) {
@@ -380,6 +400,213 @@ struct MenuBarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Alternative layouts (Settings > General > Menu bar window)
+
+extension MenuBarView {
+    /// Tide: a sky-and-waves hero with free space and the health ring, then the usual rows.
+    fileprivate var tide: some View {
+        VStack(spacing: 0) {
+            header
+            Button { details.toggle(.disk, app: app) } label: {
+                HStack(alignment: .center, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(app.volume?.name ?? "Disk").font(Typo.caption).foregroundStyle(Palette.textSecondary)
+                        CountUpBytes(availableBytes).font(Typo.number(30)).foregroundStyle(Palette.textPrimary)
+                        Text("available").font(Typo.caption).foregroundStyle(Palette.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    healthRing(size: 66, lineWidth: 7, fontSize: 19)
+                }
+                .padding(.horizontal, 16)
+                .frame(height: 112)
+                .background(TideBackdrop(showSun: false))
+                .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Palette.cardEdge))
+                .contentShape(RoundedRectangle(cornerRadius: Radius.card))
+            }
+            .buttonStyle(TileButtonStyle(cornerRadius: Radius.card))
+            .padding(.horizontal, 12)
+            .revealOnAppear(distance: 6)
+
+            HStack(spacing: 8) {
+                miniChart(.cpu, "CPU", value: Text("\(Int(stats.cpuNow))%"), series: Array(stats.cpu.suffix(18)), color: Palette.accent,
+                          range: (0, max(25, stats.cpu.suffix(18).max() ?? 0)))
+                miniChart(.memory, "Memory", value: Text(stats.pressure.title).foregroundColor(stats.pressure.color),
+                          series: Array(stats.memory.suffix(18)), color: stats.pressure.color, range: (0, 100))
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 8)
+
+            VStack(spacing: 0) {
+                trashRow
+                row(.battery, Symbol.battery, stats.battery == nil && stats.batteryChecked ? "Power adapter" : "Battery", divider: true) {
+                    batteryValue
+                }
+                row(.network, Symbol.network, networkName, divider: true) {
+                    Label(ByteFormat.rate(stats.downNow * 1e6), systemImage: "arrow.down").labelStyle(TightLabelStyle()).monospacedDigit()
+                }
+                devicesRow
+                scanRow
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
+            .padding(.bottom, 8)
+
+            footer
+        }
+    }
+
+    /// Tiles: every metric as a Control Center style tile, two per row.
+    fileprivate var tiles: some View {
+        VStack(spacing: 0) {
+            header
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                tile(.cpu, "cpu", "CPU", "\(Int(stats.cpuNow))%")
+                tile(.memory, "memorychip", "Memory", stats.pressure.title, tint: stats.pressure.color)
+                tile(.disk, Symbol.disk, app.volume?.name ?? "Disk", ByteFormat.string(availableBytes) + " free")
+                tile(.disk, Symbol.trash, "Trash", health.trashBytes.map(ByteFormat.string) ?? "No access")
+                tile(.battery, Symbol.battery, "Battery", stats.battery.map { "\($0.chargePercent)%" } ?? (stats.batteryChecked ? "Adapter" : "…"))
+                tile(.network, Symbol.network, networkName, "↓ " + ByteFormat.rate(stats.downNow * 1e6))
+                tile(.devices, "cable.connector.horizontal", "Devices", devicesSummary)
+                scanTile
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 2)
+
+            if let alert = health.alerts.first {
+                alertRow(alert) { open(alert.kind.screen) }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+            }
+            Color.clear.frame(height: 12)
+            footer
+        }
+    }
+
+    /// Compact: the health ring, one line of status and three numbers.
+    fileprivate var compact: some View {
+        VStack(spacing: 0) {
+            header
+            HStack(spacing: 14) {
+                healthRing(size: 58, lineWidth: 6, fontSize: 17)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(health.alerts.isEmpty ? "Your Mac is in good shape" : "\(health.alerts.count) thing\(health.alerts.count == 1 ? "" : "s") to look at")
+                        .font(Typo.bodyMedium).foregroundStyle(Palette.textPrimary)
+                    Text(scanDetail).font(Typo.caption).foregroundStyle(Palette.textSecondary).lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+
+            HStack(spacing: 8) {
+                chip(.cpu, "CPU", "\(Int(stats.cpuNow))%")
+                chip(.memory, "Memory", stats.pressure.title, tint: stats.pressure.color)
+                chip(.disk, "Free", ByteFormat.string(availableBytes))
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 8)
+
+            if let alert = health.alerts.first {
+                alertRow(alert) { open(alert.kind.screen) }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+            }
+            Color.clear.frame(height: 12)
+            footer
+        }
+    }
+
+    // MARK: Pieces
+
+    private func healthRing(size: CGFloat, lineWidth: CGFloat, fontSize: CGFloat) -> some View {
+        Button { details.toggle(.health, app: app) } label: {
+            ProgressRing(Double(health.score.value) / 100, color: health.score.grade.color, lineWidth: lineWidth) {
+                Text("\(health.score.value)").font(Typo.number(fontSize)).foregroundStyle(Palette.textPrimary)
+            }
+            .frame(width: size, height: size)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(health.score.summary)
+        .accessibilityLabel("Health score \(health.score.value), \(health.score.grade.title). Open the Health panel")
+    }
+
+    private var devicesSummary: String {
+        let connected = stats.bluetoothDevices.filter(\.isConnected).count
+        let drives = details.volumes.filter { $0.kind != .diskImage }.count
+        let count = connected + drives
+        return count == 0 ? "None" : "\(count) connected"
+    }
+
+    private func tile(_ panel: DetailPanel, _ symbol: String, _ title: String, _ value: String, tint: Color = Palette.textPrimary) -> some View {
+        let selected = details.selected == panel
+        return Button { details.toggle(panel, app: app) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(selected ? Palette.onAccent : Palette.accentText)
+                    .frame(width: 30, height: 30)
+                    .background(selected ? Palette.accentFill : Palette.accentSoft, in: Circle())
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(Typo.caption).foregroundStyle(Palette.textSecondary).lineLimit(1)
+                    Text(value).font(Typo.bodyMedium.monospacedDigit()).foregroundStyle(tint).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 52)
+            .background(Palette.fillTrack, in: RoundedRectangle(cornerRadius: Radius.callout, style: .continuous))
+            .overlay {
+                if selected { RoundedRectangle(cornerRadius: Radius.callout).strokeBorder(Palette.accent, lineWidth: 1.5) }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: Radius.callout))
+        }
+        .buttonStyle(TileButtonStyle(cornerRadius: Radius.callout))
+        .accessibilityLabel("\(title), \(value)")
+    }
+
+    private var scanTile: some View {
+        Button { open(.overview) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: Symbol.smartScan).font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.onAccent)
+                    .frame(width: 30, height: 30)
+                    .background(Palette.accentFill, in: Circle())
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Smart Scan").font(Typo.caption).foregroundStyle(Palette.textSecondary)
+                    Text(scan.isRunning ? "Scanning…" : scan.last.map { $0.attentionCount > 0 ? "\($0.attentionCount) to review" : "All clear" } ?? "Not run yet")
+                        .font(Typo.bodyMedium).foregroundStyle(Palette.textPrimary).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 52)
+            .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: Radius.callout, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.callout))
+        }
+        .buttonStyle(TileButtonStyle(cornerRadius: Radius.callout))
+    }
+
+    private func chip(_ panel: DetailPanel, _ title: String, _ value: String, tint: Color = Palette.textPrimary) -> some View {
+        let selected = details.selected == panel
+        return Button { details.toggle(panel, app: app) } label: {
+            VStack(spacing: 2) {
+                Text(value).font(Typo.number(15)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(Typo.caption).foregroundStyle(Palette.textSecondary)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 50)
+            .background(selected ? Palette.accentSoft : Palette.fillTrack, in: RoundedRectangle(cornerRadius: Radius.callout, style: .continuous))
+            .overlay {
+                if selected { RoundedRectangle(cornerRadius: Radius.callout).strokeBorder(Palette.accent, lineWidth: 1.5) }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: Radius.callout))
+        }
+        .buttonStyle(TileButtonStyle(cornerRadius: Radius.callout))
+        .accessibilityLabel("\(title), \(value)")
     }
 }
 

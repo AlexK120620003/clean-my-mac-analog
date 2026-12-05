@@ -13,6 +13,8 @@ struct SettingsView: View {
         @Bindable var settings = app.settings
         VStack(spacing: 0) {
             ModuleHeader("Settings", subtitle: "How CleanAnalog behaves, what it never touches, and what it is allowed to do.")
+                .frame(maxWidth: 720 + Space.gutter * 2)
+                .contentColumn()
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
                     group("General") {
@@ -23,6 +25,38 @@ struct SettingsView: View {
                             Text("Appearance").font(Typo.body)
                             Spacer()
                             SegmentedPill(ThemePreference.allCases.map { ($0, $0.title, nil) }, selection: $settings.theme)
+                        }
+                        .padding(.vertical, 8)
+                        HStack {
+                            Image(systemName: settings.navigationStyle.symbol).foregroundStyle(Palette.textSecondary).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Navigation").font(Typo.body)
+                                Text("Sidebar with every module, section tabs on top, or a floating dock").font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                            }
+                            Spacer()
+                            SegmentedPill(NavigationStyle.allCases.map { ($0, $0.title, $0.symbol) },
+                                          selection: Binding(get: { settings.navigationStyle },
+                                                             set: { new in withAnimation(Motion.rebuild) { settings.navigationStyle = new } }))
+                        }
+                        .padding(.vertical, 8)
+                        HStack {
+                            Image(systemName: settings.menuBarStyle.symbol).foregroundStyle(Palette.textSecondary).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Menu bar window").font(Typo.body)
+                                Text("Layout of the window under the menu bar icon. Light or dark follows the system.").font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                            }
+                            Spacer()
+                            SegmentedPill(MenuBarStyle.allCases.map { ($0, $0.title, nil) }, selection: $settings.menuBarStyle)
+                        }
+                        .padding(.vertical, 8)
+                        HStack(alignment: .center) {
+                            Image(systemName: "app.badge").foregroundStyle(Palette.textSecondary).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("App icon").font(Typo.body)
+                                Text("Changes the Dock icon right away. Light or dark follows the system.").font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                            }
+                            Spacer()
+                            AppIconPicker(selection: $settings.appIcon)
                         }
                         .padding(.vertical, 8)
                     }
@@ -85,7 +119,7 @@ struct SettingsView: View {
                 .frame(maxWidth: 720, alignment: .leading)
                 .padding(.horizontal, Space.gutter)
                 .padding(.bottom, Space.gutter)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentColumn()
             }
         }
     }
@@ -96,7 +130,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 0) { content() }
                 .padding(.horizontal, Space.m)
                 .padding(.vertical, 4)
-                .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+                .tideSurface(radius: Radius.card)
         }
     }
 
@@ -115,5 +149,49 @@ struct SettingsView: View {
         let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/CleanAnalog")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         NSWorkspace.shared.open(dir)
+    }
+}
+
+/// Four icon tiles; the chosen one gets a sliding sea-teal ring.
+private struct AppIconPicker: View {
+    @Binding var selection: AppIconStyle
+    @Environment(\.colorScheme) private var colorScheme
+    @Namespace private var ring
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(AppIconStyle.allCases) { style in
+                let on = selection == style
+                Button {
+                    withAnimation(Motion.highlight) { selection = style }
+                } label: {
+                    VStack(spacing: 4) {
+                        Group {
+                            if let image = AppIconController.image(for: style, dark: colorScheme == .dark) {
+                                Image(nsImage: image).resizable().interpolation(.high)
+                            } else {
+                                Image(systemName: "app.dashed").resizable().foregroundStyle(Palette.textTertiary)
+                            }
+                        }
+                        .frame(width: 44, height: 44)
+                        .scaleEffect(on ? 1 : 0.92)
+                        .padding(4)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(Palette.accent, lineWidth: 2)
+                                    .matchedGeometryEffect(id: "ring", in: ring)
+                            }
+                        }
+                        Text(style.title).font(Typo.caption)
+                            .foregroundStyle(on ? Palette.accentText : Palette.textSecondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(style.title) icon")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
     }
 }

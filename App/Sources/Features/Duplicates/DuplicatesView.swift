@@ -375,6 +375,6 @@ struct DuplicateProgressPanel: View {
             Text(detail).font(Typo.caption).foregroundStyle(Palette.textSecondary)
         }
         .padding(22)
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.hero))
+        .tideSurface(radius: Radius.hero)
     }
 }

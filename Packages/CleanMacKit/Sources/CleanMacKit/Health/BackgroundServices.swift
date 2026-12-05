@@ -37,7 +37,14 @@ public enum BackgroundServices {
     public static var isBundled: Bool { Bundle.main.bundleURL.pathExtension == "app" }
 
     public static var launchAtLogin: BackgroundServiceStatus {
-        isBundled ? BackgroundServiceStatus(SMAppService.mainApp.status) : .unavailable
+        guard isBundled else { return .unavailable }
+        return registrable(SMAppService.mainApp.status)
+    }
+
+    /// Inside a bundle that has the service, macOS reports `.notFound` until the first `register()`
+    /// (seen for `mainApp` on macOS 14+), so treat it as "off" there instead of disabling the switch.
+    static func registrable(_ status: SMAppService.Status) -> BackgroundServiceStatus {
+        status == .notFound ? .off : BackgroundServiceStatus(status)
     }
 
     public static func setLaunchAtLogin(_ on: Bool) throws {
@@ -49,7 +56,7 @@ public enum BackgroundServices {
         guard isBundled else { return .unavailable }
         let plist = Bundle.main.bundleURL.appendingPathComponent("Contents/Library/LaunchAgents/\(cleanupAgentLabel).plist")
         guard FileManager.default.fileExists(atPath: plist.path) else { return .unavailable }
-        return BackgroundServiceStatus(agent.status)
+        return registrable(agent.status)
     }
 
     public static func setCleanupAgent(_ on: Bool) throws {

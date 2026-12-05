@@ -400,7 +400,7 @@ struct SpaceMapView: View {
             .disabled(map.basket.isEmpty || map.isRemoving || map.phase != .ready)
         }
         .padding(Space.s)
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+        .tideSurface(radius: Radius.card)
         .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.separator))
         .padding(8)
     }

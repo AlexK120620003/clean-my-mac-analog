@@ -209,7 +209,7 @@ private struct WiFiSection: View {
                     ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
-            .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+            .tideSurface(radius: Radius.card)
             .clipShape(RoundedRectangle(cornerRadius: Radius.card))
         }
     }
@@ -290,7 +290,7 @@ private struct PermissionsSection: View {
                     ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 44)
                 }
             }
-            .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+            .tideSurface(radius: Radius.card)
             .clipShape(RoundedRectangle(cornerRadius: Radius.card))
         }
     }

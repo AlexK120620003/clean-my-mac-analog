@@ -16,6 +16,64 @@ enum ThemePreference: String, CaseIterable, Identifiable {
     }
 }
 
+/// The Dock icon (Settings > General > App icon). Each has a light and a dark drawing that follow
+/// the system appearance. The bundle icon in Finder and Launchpad stays `broom`.
+enum AppIconStyle: String, CaseIterable, Identifiable {
+    case broom, disk, mac, whirlpool
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .broom: "Broom"
+        case .disk: "Disk"
+        case .mac: "Mac"
+        case .whirlpool: "Whirlpool"
+        }
+    }
+}
+
+/// Layout of the menu bar window (Settings > General > Menu bar window). Every layout follows
+/// the system's light or dark appearance, like the menu bar itself.
+enum MenuBarStyle: String, CaseIterable, Identifiable {
+    case classic, tide, tiles, compact
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .classic: "Classic"
+        case .tide: "Tide"
+        case .tiles: "Tiles"
+        case .compact: "Compact"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .classic: "list.bullet.rectangle"
+        case .tide: "water.waves"
+        case .tiles: "square.grid.2x2"
+        case .compact: "rectangle.compress.vertical"
+        }
+    }
+}
+
+/// How the module menu is shown (Settings > General > Navigation).
+enum NavigationStyle: String, CaseIterable, Identifiable {
+    case sidebar, tabs, dock
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .sidebar: "Sidebar"
+        case .tabs: "Tabs"
+        case .dock: "Dock"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .sidebar: "sidebar.left"
+        case .tabs: "menubar.rectangle"
+        case .dock: "dock.rectangle"
+        }
+    }
+}
+
 /// User settings persisted in UserDefaults.
 @MainActor
 @Observable
@@ -25,6 +83,14 @@ final class AppSettings {
     var dryRun: Bool { didSet { defaults.set(dryRun, forKey: "dryRun") } }
     var demoData: Bool { didSet { defaults.set(demoData, forKey: "demoData") } }
     var theme: ThemePreference { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
+    var navigationStyle: NavigationStyle { didSet { defaults.set(navigationStyle.rawValue, forKey: "navigationStyle") } }
+    var menuBarStyle: MenuBarStyle { didSet { defaults.set(menuBarStyle.rawValue, forKey: "menuBarStyle") } }
+    var appIcon: AppIconStyle {
+        didSet {
+            defaults.set(appIcon.rawValue, forKey: AppIconController.defaultsKey)
+            AppIconController.shared.apply()
+        }
+    }
     var onboardingDone: Bool { didSet { defaults.set(onboardingDone, forKey: "onboardingDone") } }
     var showMenuBarIcon: Bool { didSet { defaults.set(showMenuBarIcon, forKey: "showMenuBarIcon") } }
     var dontAskForSafe: Bool { didSet { defaults.set(dontAskForSafe, forKey: "dontAskForSafe") } }
@@ -40,6 +106,9 @@ final class AppSettings {
         dryRun = defaults.bool(forKey: "dryRun")
         demoData = defaults.bool(forKey: "demoData")
         theme = ThemePreference(rawValue: defaults.string(forKey: "theme") ?? "") ?? .system
+        navigationStyle = NavigationStyle(rawValue: defaults.string(forKey: "navigationStyle") ?? "") ?? .sidebar
+        menuBarStyle = MenuBarStyle(rawValue: defaults.string(forKey: "menuBarStyle") ?? "") ?? .classic
+        appIcon = AppIconStyle(rawValue: defaults.string(forKey: AppIconController.defaultsKey) ?? "") ?? .broom
         onboardingDone = defaults.bool(forKey: "onboardingDone")
         showMenuBarIcon = defaults.bool(forKey: "showMenuBarIcon")
         dontAskForSafe = defaults.bool(forKey: "dontAskForSafe")
@@ -84,6 +153,8 @@ final class AppModel {
     let leftovers: LeftoversModel
     let duplicates: DuplicatesModel
     let browserCare: BrowserCareModel
+    /// Gmail: senders, subscriptions and clutter over the Gmail API.
+    let emailCleanup: EmailCleanupModel
     /// WP-I1: runs the module scans above together for the Overview.
     let smartScan: SmartScanModel
     /// WP11: health score, alerts and notifications; scheduled cleanup and launch at login.
@@ -113,6 +184,7 @@ final class AppModel {
         self.leftovers = LeftoversModel(env: env)
         self.duplicates = DuplicatesModel(env: env)
         self.browserCare = BrowserCareModel(env: env)
+        self.emailCleanup = EmailCleanupModel(env: env)
         self.smartScan = SmartScanModel(junk: junk, largeFiles: largeFiles, uninstaller: uninstaller,
                                         startup: startup, maintenance: maintenance, updates: updates, persists: !env.isDemo)
         self.showOnboarding = !settings.onboardingDone
@@ -152,6 +224,7 @@ final class AppModel {
         leftovers.reset(env: env)
         duplicates.reset(env: env)
         browserCare.reset(env: env)
+        emailCleanup.reset(env: env)
         smartScan.reset(persists: !env.isDemo)
         refreshSystemState()
         refreshMaintenance()

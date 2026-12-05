@@ -3,7 +3,8 @@ import SwiftUI
 
 // MARK: - Buttons
 
-/// Nocturne buttons: primary is an accent outline (never a fill), secondary a hairline outline.
+/// Tide buttons: capsules. Primary is filled with the sea teal, secondary sits on the card
+/// surface with a hairline, destructive is a soft caution tint.
 public struct CAButtonStyle: ButtonStyle {
     public enum Kind { case primary, primaryFilled, secondary, destructive, plain }
     public enum Size { case small, regular, large }
@@ -32,15 +33,15 @@ public struct CAButtonStyle: ButtonStyle {
 
         var height: CGFloat {
             switch size {
-            case .small: 24
-            case .regular: 30
-            case .large: 32
+            case .small: 26
+            case .regular: 32
+            case .large: 38
             }
         }
 
         var foreground: Color {
             switch kind {
-            case .primary, .primaryFilled: Palette.accentText
+            case .primary, .primaryFilled: Palette.onAccent
             case .secondary, .plain: Palette.textPrimary
             case .destructive: Palette.riskCaution
             }
@@ -48,34 +49,35 @@ public struct CAButtonStyle: ButtonStyle {
 
         var border: Color {
             switch kind {
-            case .primary, .primaryFilled: Palette.accent
-            case .secondary, .destructive: Palette.separatorStrong
-            case .plain: .clear
+            case .primary, .primaryFilled, .destructive, .plain: .clear
+            case .secondary: Palette.separatorStrong
             }
         }
 
         var background: Color {
             let pressed = configuration.isPressed
             switch kind {
-            case .primary:
-                return pressed ? Palette.accentTint : hovering ? Palette.accentSoft : .clear
-            case .primaryFilled:
-                return pressed || hovering ? Palette.accentTint : Palette.accentSoft
-            case .secondary, .destructive, .plain:
+            case .primary, .primaryFilled:
+                return pressed ? Palette.accentPressed : hovering ? Palette.accentFill.opacity(0.9) : Palette.accentFill
+            case .secondary:
+                return pressed ? Palette.surfaceRaised : hovering ? Palette.surfaceRaised : Palette.surfaceCard
+            case .destructive:
+                return pressed ? Palette.riskCaution.opacity(0.25) : hovering ? Palette.riskCaution.opacity(0.18) : Palette.riskCautionSoft
+            case .plain:
                 return pressed ? Palette.separatorStrong : hovering ? Palette.fillTrack : .clear
             }
         }
 
         var body: some View {
             configuration.label
-                .font(.system(size: size == .small ? 12 : 13, weight: .medium))
+                .font(.system(size: size == .small ? 12 : size == .large ? 14 : 13, weight: .semibold))
                 .labelStyle(TightLabelStyle())
                 .foregroundStyle(foreground)
-                .padding(.horizontal, size == .small ? 10 : 14)
+                .padding(.horizontal, size == .small ? 12 : size == .large ? 20 : 16)
                 .frame(height: height)
                 .frame(maxWidth: fullWidth ? .infinity : nil)
-                .background(background, in: RoundedRectangle(cornerRadius: size == .small ? Radius.row : Radius.button))
-                .overlay(RoundedRectangle(cornerRadius: size == .small ? Radius.row : Radius.button).strokeBorder(border, lineWidth: 1))
+                .background(background, in: Capsule())
+                .overlay(Capsule().strokeBorder(border, lineWidth: 1))
                 .contentShape(Rectangle())
                 .opacity(isEnabled ? 1 : 0.45)
                 .onHover { hovering = $0 }
@@ -144,17 +146,17 @@ public struct CACheckbox: View {
     public var body: some View {
         Button(action: action) {
             ZStack {
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(state == .off ? Color.clear : Palette.accent)
-                RoundedRectangle(cornerRadius: 4)
-                    .strokeBorder(state == .off ? (hovering ? Palette.accent : Palette.textTertiary) : Palette.accent, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(state == .off ? Color.clear : Palette.accentFill)
+                RoundedRectangle(cornerRadius: 5)
+                    .strokeBorder(state == .off ? (hovering ? Palette.accent : Palette.textTertiary) : Palette.accentFill, lineWidth: 1.2)
                 if state != .off {
                     Image(systemName: state == .on ? "checkmark" : "minus")
                         .font(.system(size: 9, weight: .heavy))
                         .foregroundStyle(Palette.onAccent)
                 }
             }
-            .frame(width: 15, height: 15)
+            .frame(width: 16, height: 16)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -165,7 +167,7 @@ public struct CACheckbox: View {
 
 // MARK: - Toggle
 
-/// 30 x 18 toggle switch in the accent color.
+/// 34 x 20 toggle switch in the accent color.
 public struct CAToggleStyle: ToggleStyle {
     public init() {}
 
@@ -174,13 +176,13 @@ public struct CAToggleStyle: ToggleStyle {
             configuration.label
             Spacer(minLength: 0)
             ZStack(alignment: configuration.isOn ? .trailing : .leading) {
-                Capsule().fill(configuration.isOn ? Palette.accent : Palette.separatorStrong)
+                Capsule().fill(configuration.isOn ? Palette.accentFill : Palette.separatorStrong)
                 Circle()
-                    .fill(Color.dynamic(dark: .hex(0xE9E9ED), light: .hex(0xF8F9FF)))
+                    .fill(Color.white)
                     .padding(2)
                     .shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
             }
-            .frame(width: 30, height: 18)
+            .frame(width: 34, height: 20)
             .animation(.easeOut(duration: 0.15), value: configuration.isOn)
             .onTapGesture { configuration.isOn.toggle() }
         }
@@ -235,9 +237,9 @@ public struct RiskBadge: View {
         }
         .font(Typo.caption2)
         .foregroundStyle(Self.color(risk))
-        .padding(.horizontal, 7)
-        .frame(height: 20)
-        .background(Self.softColor(risk), in: RoundedRectangle(cornerRadius: Radius.row))
+        .padding(.horizontal, 9)
+        .frame(height: 22)
+        .background(Self.softColor(risk), in: Capsule())
         .fixedSize()
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Risk: \(Self.label(risk))")
@@ -250,6 +252,7 @@ public struct RiskBadge: View {
 public struct SegmentedPill<Value: Hashable>: View {
     let options: [(Value, String, String?)]
     @Binding var selection: Value
+    @Namespace private var pill
 
     public init(_ options: [(Value, String, String?)], selection: Binding<Value>) {
         self.options = options
@@ -261,25 +264,30 @@ public struct SegmentedPill<Value: Hashable>: View {
             ForEach(options, id: \.0) { value, title, symbol in
                 let on = value == selection
                 Button {
-                    selection = value
+                    withAnimation(Motion.highlight) { selection = value }
                 } label: {
                     HStack(spacing: 5) {
                         if let symbol { Image(systemName: symbol) }
                         Text(title)
                     }
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(on ? Palette.textPrimary : Palette.textSecondary)
-                    .padding(.horizontal, 10)
-                    .frame(height: 26)
-                    .background(on ? Palette.surfaceCard : .clear, in: RoundedRectangle(cornerRadius: Radius.row))
-                    .shadow(color: on ? .black.opacity(0.18) : .clear, radius: 1, y: 1)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(on ? Palette.accentText : Palette.textSecondary)
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
+                    .background {
+                        if on {
+                            Capsule().fill(Palette.surfaceCard)
+                                .shadow(color: Palette.cardShadow, radius: 3, y: 1)
+                                .matchedGeometryEffect(id: "pill", in: pill)
+                        }
+                    }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(2)
-        .background(Palette.fillTrack, in: RoundedRectangle(cornerRadius: Radius.button))
+        .padding(3)
+        .background(Palette.fillTrack, in: Capsule())
     }
 }
 
@@ -307,9 +315,9 @@ public struct FilterField: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 9)
-        .frame(height: 26)
-        .background(Palette.fillTrack, in: RoundedRectangle(cornerRadius: 7))
+        .padding(.horizontal, 11)
+        .frame(height: 28)
+        .background(Palette.fillTrack, in: Capsule())
     }
 }
 
@@ -341,9 +349,9 @@ public struct FilterMenu<Value: Hashable>: View {
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Palette.textTertiary)
             }
             .font(Typo.caption)
-            .padding(.horizontal, 9)
-            .frame(height: 26)
-            .background(Palette.fillTrack, in: RoundedRectangle(cornerRadius: 7))
+            .padding(.horizontal, 11)
+            .frame(height: 28)
+            .background(Palette.fillTrack, in: Capsule())
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
