@@ -17,6 +17,7 @@ public enum Symbol {
     public static let maintenance = "wrench.and.screwdriver"
     public static let monitor = "waveform.path.ecg"
     public static let browsers = "globe"
+    public static let emailCleanup = "envelope.badge.shield.half.filled"
     public static let privacy = "hand.raised"
     public static let security = "checkmark.shield"
     public static let history = "clock.arrow.circlepath"
@@ -56,6 +57,7 @@ public enum Symbol {
         case .downloads: downloads
         case .aiClutter: aiClutter
         case .cloud: cloud
+        case .emailCleanup: emailCleanup
         case .spaceMap: spaceMap
         case .uninstaller: uninstaller
         case .updates: updates

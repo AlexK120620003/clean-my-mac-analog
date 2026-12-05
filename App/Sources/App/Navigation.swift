@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Sidebar entries, grouped as in the mockups (CA Sidebar).
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
-    case overview, junk, largeFiles, duplicates, downloads, aiClutter, cloud
+    case overview, junk, largeFiles, duplicates, downloads, aiClutter, cloud, emailCleanup
     case spaceMap
     case uninstaller, updates, leftovers
     case startupItems, maintenance, monitor, browsers
@@ -25,6 +25,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .downloads: "Downloads"
         case .aiClutter: "AI Clutter"
         case .cloud: "Cloud"
+        case .emailCleanup: "Email Cleanup"
         case .spaceMap: "Space Map"
         case .uninstaller: "Uninstaller"
         case .updates: "Updates"
@@ -54,7 +55,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
 
     static let sections: [(String?, [SidebarItem])] = [
         (nil, [.overview]),
-        ("Cleanup", [.junk, .largeFiles, .duplicates, .downloads, .aiClutter, .cloud]),
+        ("Cleanup", [.junk, .largeFiles, .duplicates, .downloads, .aiClutter, .cloud, .emailCleanup]),
         (nil, [.spaceMap]),
         ("Applications", [.uninstaller, .updates, .leftovers]),
         ("Performance", [.startupItems, .maintenance, .monitor, .browsers]),
@@ -108,7 +109,7 @@ enum NavSection: String, CaseIterable, Identifiable {
     var items: [SidebarItem] {
         switch self {
         case .overview: [.overview]
-        case .cleanup: [.junk, .largeFiles, .duplicates, .downloads, .aiClutter, .cloud]
+        case .cleanup: [.junk, .largeFiles, .duplicates, .downloads, .aiClutter, .cloud, .emailCleanup]
         case .spaceMap: [.spaceMap]
         case .applications: [.uninstaller, .updates, .leftovers]
         case .performance: [.startupItems, .maintenance, .monitor, .browsers]
@@ -130,6 +131,7 @@ extension AppModel {
             return ByteFormat.string(result.totalBytes)
         }
         if item == .maintenance { return maintenance.sidebarBadge }
+        if item == .emailCleanup { return emailCleanup.sidebarBadge }
         if item == .updates { return updates.sidebarBadge }
         if item == .leftovers { return leftovers.sidebarBadge }
         if item == .duplicates {
@@ -245,6 +247,7 @@ struct RootView: View {
         case .downloads: DownloadsView()
         case .aiClutter: AIClutterView()
         case .cloud: CloudView()
+        case .emailCleanup: EmailCleanupView()
         case .spaceMap: SpaceMapView()
         case .uninstaller: UninstallerView()
         case .updates: UpdatesView()
