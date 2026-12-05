@@ -15,7 +15,7 @@ struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Image(nsImage: MenuBarIcon.image)
+        Image(nsImage: MenuBarIcon.image(for: app.settings.appIcon))
             .onReceive(NotificationCenter.default.publisher(for: .openScreenRequest)) { note in
                 if let raw = note.userInfo?["screen"] as? String, let item = SidebarItem(rawValue: raw) {
                     app.selection = item
@@ -142,7 +142,7 @@ struct MenuBarView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            BrandTile(size: 22)
+            BrandTile(size: 22, style: app.settings.appIcon)
             Text("CleanAnalog").font(Typo.bodyMedium).frame(maxWidth: .infinity, alignment: .leading)
             Button { details.toggle(.health, app: app) } label: {
                 HStack(spacing: 5) {

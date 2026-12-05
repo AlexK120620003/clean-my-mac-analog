@@ -147,6 +147,7 @@ struct EmailCleanupView: View {
         }
         .frame(maxWidth: 560, alignment: .leading)
         .card()
+        .contentColumn()
         .padding(.horizontal, Space.gutter)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -317,6 +318,7 @@ private struct EmailConnectView: View {
         }
         .frame(maxWidth: 720, alignment: .leading)
         .card(radius: Radius.hero, padding: Space.l)
+        .contentColumn()
     }
 
     private var setupSteps: some View {

@@ -165,6 +165,7 @@ struct RootView: View {
             .background(TideWindowBackground())
             .ignoresSafeArea()
             .animation(Motion.screen, value: model.selection)
+            .environment(\.centersContentColumn, style != .sidebar)
             .animation(Motion.rebuild, value: style)
             .overlay(alignment: .bottom) {
                 if let toast = model.toast {

@@ -391,3 +391,27 @@ public struct SelectionFooter<Actions: View>: View {
         .topHairline()
     }
 }
+
+// MARK: - Content column
+
+public extension EnvironmentValues {
+    /// True when the window has no sidebar (tabs or dock navigation): page columns with a
+    /// maximum width (Settings, forms) sit in the middle instead of against the left edge.
+    @Entry var centersContentColumn = false
+}
+
+/// Places a width-limited column on the left or, without a sidebar, in the middle of the page.
+public struct ContentColumnModifier: ViewModifier {
+    @Environment(\.centersContentColumn) private var centered
+
+    public func body(content: Content) -> some View {
+        content.frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
+    }
+}
+
+public extension View {
+    /// Use on a column that already has a `maxWidth`, in place of `.frame(maxWidth: .infinity, alignment: .leading)`.
+    func contentColumn() -> some View {
+        modifier(ContentColumnModifier())
+    }
+}
