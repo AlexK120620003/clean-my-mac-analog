@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Hardened runtime blocks Apple Events without this. Uninstaller and Startup Items ask
-	     Finder and System Events to quit apps and manage legacy login items. -->
+	<!-- Hardened runtime blocks Apple Events without this. The Browsers screen asks browsers
+	     to list and close tabs; Settings > Permissions reads and asks for that consent. -->
 	<key>com.apple.security.automation.apple-events</key>
 	<true/>
 </dict>

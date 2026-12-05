@@ -44,7 +44,7 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         NSHighResolutionCapable: true
         NSPrincipalClass: NSApplication
-        NSAppleEventsUsageDescription: CleanAnalog asks Finder and System Events to quit apps and manage legacy login items, and asks your browsers to list and close the tabs you pick.
+        NSAppleEventsUsageDescription: CleanAnalog asks your browsers to list their open tabs and to close the tabs you pick.
         NSLocationUsageDescription: macOS shows the name of your Wi-Fi network only to apps with Location Services access. CleanAnalog uses it for that name and nothing else.
         NSLocationWhenInUseUsageDescription: macOS shows the name of your Wi-Fi network only to apps with Location Services access. CleanAnalog uses it for that name and nothing else.
     settings:
