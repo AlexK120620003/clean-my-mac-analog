@@ -195,7 +195,7 @@
 | Плановая очистка | Свой launchd-агент через `SMAppService.agent` | 2 | v2 |
 | Cloud Cleanup | iCloud: `brctl evict <path>` выгружает локальную копию. Google Drive/OneDrive/Dropbox работают через File Provider, их выгрузка возможна только частично (`fileproviderctl evict`, недокументировано) | 3-4 | v2 |
 | Screen Cleaning Mode | Перехват клавиатуры и трекпада через `CGEventTap`, нужен доступ Accessibility | 2 | v2 |
-| Email Cleanup | Gmail API с OAuth. По сути отдельный продукт, не про Mac | 4 | v2, под вопросом |
+| Email Cleanup | Gmail API с OAuth. По сути отдельный продукт, не про Mac | 4 | Сделано (только Gmail, свой OAuth-клиент) |
 | Browser Care | Расширение Chrome + native messaging | 4 | v2, под вопросом |
 | Объяснения системных файлов через AI | Можно позже подключить Claude API к кнопке "что это за файл?" | 2 | v2 |
 
