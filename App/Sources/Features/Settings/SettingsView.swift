@@ -13,6 +13,8 @@ struct SettingsView: View {
         @Bindable var settings = app.settings
         VStack(spacing: 0) {
             ModuleHeader("Settings", subtitle: "How CleanAnalog behaves, what it never touches, and what it is allowed to do.")
+                .frame(maxWidth: 720 + Space.gutter * 2)
+                .contentColumn()
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
                     group("General") {
@@ -117,7 +119,7 @@ struct SettingsView: View {
                 .frame(maxWidth: 720, alignment: .leading)
                 .padding(.horizontal, Space.gutter)
                 .padding(.bottom, Space.gutter)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentColumn()
             }
         }
     }
