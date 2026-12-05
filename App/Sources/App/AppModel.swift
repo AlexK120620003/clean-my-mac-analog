@@ -16,6 +16,21 @@ enum ThemePreference: String, CaseIterable, Identifiable {
     }
 }
 
+/// The Dock icon (Settings > General > App icon). Each has a light and a dark drawing that follow
+/// the system appearance. The bundle icon in Finder and Launchpad stays `broom`.
+enum AppIconStyle: String, CaseIterable, Identifiable {
+    case broom, disk, mac, whirlpool
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .broom: "Broom"
+        case .disk: "Disk"
+        case .mac: "Mac"
+        case .whirlpool: "Whirlpool"
+        }
+    }
+}
+
 /// How the module menu is shown (Settings > General > Navigation).
 enum NavigationStyle: String, CaseIterable, Identifiable {
     case sidebar, tabs, dock
@@ -46,6 +61,12 @@ final class AppSettings {
     var demoData: Bool { didSet { defaults.set(demoData, forKey: "demoData") } }
     var theme: ThemePreference { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
     var navigationStyle: NavigationStyle { didSet { defaults.set(navigationStyle.rawValue, forKey: "navigationStyle") } }
+    var appIcon: AppIconStyle {
+        didSet {
+            defaults.set(appIcon.rawValue, forKey: AppIconController.defaultsKey)
+            AppIconController.shared.apply()
+        }
+    }
     var onboardingDone: Bool { didSet { defaults.set(onboardingDone, forKey: "onboardingDone") } }
     var showMenuBarIcon: Bool { didSet { defaults.set(showMenuBarIcon, forKey: "showMenuBarIcon") } }
     var dontAskForSafe: Bool { didSet { defaults.set(dontAskForSafe, forKey: "dontAskForSafe") } }
@@ -62,6 +83,7 @@ final class AppSettings {
         demoData = defaults.bool(forKey: "demoData")
         theme = ThemePreference(rawValue: defaults.string(forKey: "theme") ?? "") ?? .system
         navigationStyle = NavigationStyle(rawValue: defaults.string(forKey: "navigationStyle") ?? "") ?? .sidebar
+        appIcon = AppIconStyle(rawValue: defaults.string(forKey: AppIconController.defaultsKey) ?? "") ?? .broom
         onboardingDone = defaults.bool(forKey: "onboardingDone")
         showMenuBarIcon = defaults.bool(forKey: "showMenuBarIcon")
         dontAskForSafe = defaults.bool(forKey: "dontAskForSafe")

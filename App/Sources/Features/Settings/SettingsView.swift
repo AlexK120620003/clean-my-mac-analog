@@ -37,6 +37,16 @@ struct SettingsView: View {
                                                              set: { new in withAnimation(Motion.rebuild) { settings.navigationStyle = new } }))
                         }
                         .padding(.vertical, 8)
+                        HStack(alignment: .center) {
+                            Image(systemName: "app.badge").foregroundStyle(Palette.textSecondary).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("App icon").font(Typo.body)
+                                Text("Changes the Dock icon right away. Light or dark follows the system.").font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                            }
+                            Spacer()
+                            AppIconPicker(selection: $settings.appIcon)
+                        }
+                        .padding(.vertical, 8)
                     }
                     group("Cleanup") {
                         ToggleRow("Dry run", detail: "Cleanups only report what they would do. Recommended until each module is verified.", symbol: "eye", isOn: $settings.dryRun)
@@ -150,5 +160,49 @@ struct SettingsView: View {
         let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/CleanAnalog")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         NSWorkspace.shared.open(dir)
+    }
+}
+
+/// Four icon tiles; the chosen one gets a sliding sea-teal ring.
+private struct AppIconPicker: View {
+    @Binding var selection: AppIconStyle
+    @Environment(\.colorScheme) private var colorScheme
+    @Namespace private var ring
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(AppIconStyle.allCases) { style in
+                let on = selection == style
+                Button {
+                    withAnimation(Motion.highlight) { selection = style }
+                } label: {
+                    VStack(spacing: 4) {
+                        Group {
+                            if let image = AppIconController.image(for: style, dark: colorScheme == .dark) {
+                                Image(nsImage: image).resizable().interpolation(.high)
+                            } else {
+                                Image(systemName: "app.dashed").resizable().foregroundStyle(Palette.textTertiary)
+                            }
+                        }
+                        .frame(width: 44, height: 44)
+                        .scaleEffect(on ? 1 : 0.92)
+                        .padding(4)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(Palette.accent, lineWidth: 2)
+                                    .matchedGeometryEffect(id: "ring", in: ring)
+                            }
+                        }
+                        Text(style.title).font(Typo.caption)
+                            .foregroundStyle(on ? Palette.accentText : Palette.textSecondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(style.title) icon")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
     }
 }

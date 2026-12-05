@@ -28,6 +28,8 @@ for bundle in "$BIN_DIR"/*.bundle(N); do
   cp -R "$bundle" "$APP/Contents/Resources/"
 done
 [[ -f App/AppIcon.icns ]] && cp App/AppIcon.icns "$APP/Contents/Resources/"
+# Dock icons for Settings > General > App icon (rendered by design/app-icon/render.py).
+cp App/Resources/AppIcons/*.png "$APP/Contents/Resources/"
 # WP11: launchd agent for the scheduled cleanup (SMAppService.agent looks for it here).
 mkdir -p "$APP/Contents/Library/LaunchAgents"
 cp App/LaunchAgents/*.plist "$APP/Contents/Library/LaunchAgents/"
