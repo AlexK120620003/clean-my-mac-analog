@@ -50,6 +50,8 @@ final class DockPresence: NSObject {
     private func showInDock() {
         guard NSApp.activationPolicy() != .regular else { return }
         NSApp.setActivationPolicy(.regular)
+        // The Dock tile starts from the bundle icon again; put the chosen one back.
+        AppIconController.shared.apply()
         // Re-activating makes the app menu appear right away after the policy switch.
         NSApp.activate(ignoringOtherApps: true)
     }

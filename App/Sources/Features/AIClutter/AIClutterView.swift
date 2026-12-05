@@ -254,6 +254,20 @@ private struct EntryRow: View {
     let onToggle: () -> Void
     let onReveal: () -> Void
 
+    @ViewBuilder
+    private func titleLine(withDetail: Bool, nameFixed: Bool) -> some View {
+        HStack(spacing: 6) {
+            if nameFixed {
+                Text(entry.title).font(Typo.body).lineLimit(1).fixedSize()
+            } else {
+                Text(entry.title).font(Typo.body).lineLimit(1).truncationMode(.middle)
+            }
+            if showsKind { Tag(text: entry.kind.title) }
+            if withDetail, let detail = entry.detail { Tag(text: detail) }
+            if !isSelectable { Tag(text: "Excluded", symbol: "lock").help("Excluded in Settings, so it cannot be removed here.") }
+        }
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             CACheckbox(isOn: isSelected, action: onToggle)
@@ -265,11 +279,15 @@ private struct EntryRow: View {
                     .foregroundStyle(Palette.viz1)
                     .frame(width: 22)
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(entry.title).font(Typo.body).lineLimit(1).truncationMode(.middle)
-                        if showsKind { Tag(text: entry.kind.title) }
-                        if let detail = entry.detail { Tag(text: detail) }
-                        if !isSelectable { Tag(text: "Excluded", symbol: "lock").help("Excluded in Settings, so it cannot be removed here.") }
+                    // The model name matters most: when the tags leave no room for it, the detail tag
+                    // moves under the title instead of squeezing the name to "lla…est".
+                    ViewThatFits(in: .horizontal) {
+                        titleLine(withDetail: true, nameFixed: true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            titleLine(withDetail: false, nameFixed: true)
+                            if let detail = entry.detail { Tag(text: detail) }
+                        }
+                        titleLine(withDetail: true, nameFixed: false)
                     }
                     Text(entry.reason).font(Typo.caption).foregroundStyle(Palette.textSecondary).lineLimit(1)
                     Text(location).font(Typo.monoSmall).foregroundStyle(Palette.textTertiary).lineLimit(1).truncationMode(.middle)
