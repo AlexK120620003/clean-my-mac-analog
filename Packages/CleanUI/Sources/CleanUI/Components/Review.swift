@@ -38,7 +38,7 @@ public struct ScanProgressPanel<Steps: View>: View {
             steps
         }
         .padding(22)
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.hero))
+        .tideSurface(radius: Radius.hero)
     }
 
     private func counter(_ value: String, _ label: String) -> some View {

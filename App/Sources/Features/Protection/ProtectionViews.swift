@@ -32,7 +32,7 @@ struct SecurityView: View {
                             }
                             .padding(14)
                             .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
-                            .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+                            .tideSurface(radius: Radius.card)
                         }
                     }
                     PageSectionTitle(title: "Persistence audit", detail: "Auto-starting items, extensions and profiles")
@@ -60,7 +60,7 @@ struct SecurityView: View {
                             .font(Typo.body)
                         }
                     }
-                    .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+                    .tideSurface(radius: Radius.card)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.card))
                 }
                 .padding(.horizontal, Space.gutter)

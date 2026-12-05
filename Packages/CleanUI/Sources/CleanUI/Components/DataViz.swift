@@ -89,7 +89,7 @@ public struct StatTile: View {
                 .foregroundStyle(Palette.textSecondary)
             HStack(alignment: .bottom, spacing: 10) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(value).font(Typo.number(19)).foregroundStyle(Palette.textPrimary)
+                    Text(value).font(Typo.number(22)).foregroundStyle(Palette.textPrimary)
                     Text(caption).font(.system(size: 11.5)).foregroundStyle(Palette.textTertiary).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -100,7 +100,7 @@ public struct StatTile: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+        .tideSurface(radius: Radius.card)
     }
 }
 
@@ -158,7 +158,7 @@ public struct SegmentedBar: View {
         }
         .frame(height: height)
         .background(Palette.fillTrack)
-        .clipShape(RoundedRectangle(cornerRadius: height >= 12 ? 5 : height / 2))
+        .clipShape(RoundedRectangle(cornerRadius: height >= 12 ? 7 : height / 2, style: .continuous))
     }
 }
 
@@ -280,7 +280,7 @@ public struct RingGauge<Center: View>: View {
                 Circle()
                     .trim(from: arc.start, to: arc.end)
                     .stroke(arc.segment.color.opacity(arc.segment.faded ? 0.45 : 1),
-                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
+                            style: StrokeStyle(lineWidth: lineWidth, lineCap: arcs.count == 1 ? .round : .butt))
                     .rotationEffect(.degrees(-90))
             }
             center

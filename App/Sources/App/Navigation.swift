@@ -88,7 +88,7 @@ struct RootView: View {
                 }
             }
         }
-        .background(Palette.backgroundPrimary)
+        .background(TideWindowBackground())
         .ignoresSafeArea()
         .overlay(alignment: .bottom) {
             if let toast = model.toast {
@@ -145,7 +145,9 @@ struct SidebarView: View {
     var body: some View {
         VStack(spacing: 0) {
             // 52 pt title area: the window's traffic lights sit here (hidden title bar).
-            HStack {
+            HStack(spacing: 8) {
+                Spacer().frame(width: 62)
+                TideEmblem(size: 20).help("CleanAnalog")
                 Spacer()
                 Button { withAnimation(.easeOut(duration: 0.2)) { sidebarVisible = false } } label: {
                     Image(systemName: Symbol.sidebar).font(.system(size: 15)).foregroundStyle(Palette.textTertiary)
@@ -161,8 +163,9 @@ struct SidebarView: View {
                     ForEach(Array(SidebarItem.sections.enumerated()), id: \.offset) { _, section in
                         VStack(alignment: .leading, spacing: 1) {
                             if let title = section.0 {
-                                Text(title)
+                                Text(title.uppercased())
                                     .font(Typo.caption2)
+                                    .tracking(0.8)
                                     .foregroundStyle(Palette.textTertiary)
                                     .padding(.horizontal, 8)
                                     .padding(.top, 2)
@@ -224,7 +227,7 @@ struct SidebarView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(Palette.fillTrack, in: RoundedRectangle(cornerRadius: Radius.callout))
+        .tideSurface(radius: Radius.card)
         .padding(10)
     }
 }
@@ -244,8 +247,8 @@ private struct SidebarRow: View {
                     .foregroundStyle(isActive ? Palette.accentText : Palette.textSecondary)
                     .frame(width: 18)
                 Text(item.title)
-                    .font(Typo.body)
-                    .foregroundStyle(Palette.textPrimary)
+                    .font(isActive ? Typo.bodyMedium : Typo.body)
+                    .foregroundStyle(isActive ? Palette.accentText : Palette.textPrimary)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let badge {
@@ -254,9 +257,9 @@ private struct SidebarRow: View {
                         .foregroundStyle(isActive ? Palette.accentText : Palette.textTertiary)
                 }
             }
-            .padding(.horizontal, 8)
-            .frame(height: 28)
-            .background(isActive ? Palette.accentSoft : hovering ? Palette.fillTrack : .clear, in: RoundedRectangle(cornerRadius: Radius.row))
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(isActive ? Palette.accentSoft : hovering ? Palette.fillTrack : .clear, in: Capsule())
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -272,7 +275,7 @@ struct SampleDataTag: View {
             .foregroundStyle(Palette.textTertiary)
             .padding(.horizontal, 7)
             .frame(height: 20)
-            .overlay(RoundedRectangle(cornerRadius: Radius.row).strokeBorder(Palette.separatorStrong))
+            .overlay(Capsule().strokeBorder(Palette.separatorStrong))
             .help("This screen shows sample data until its work package is built.")
     }
 }

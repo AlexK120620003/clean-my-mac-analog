@@ -95,7 +95,7 @@ struct HistoryView: View {
                 if open { details(r) }
             }
         }
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+        .tideSurface(radius: Radius.card)
         .clipShape(RoundedRectangle(cornerRadius: Radius.card))
     }
 

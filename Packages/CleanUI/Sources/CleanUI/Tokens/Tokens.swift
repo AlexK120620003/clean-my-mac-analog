@@ -1,9 +1,9 @@
 import AppKit
 import SwiftUI
 
-// Nocturne tokens from the Claude Design mockups (design/mockups, frame 1a "Tokens, type,
-// components and icon map"). Names map 1:1 to the semantic names in the design spec.
-// Every color is dynamic: dark and light values switch with the window appearance.
+// Tide tokens, after the "Sunswell" visual system v1 (sun over waves: a light day theme,
+// a night sea in dark). Names stay the semantic ones from the design spec, so views keep
+// using them. Every color is dynamic: dark and light values switch with the window appearance.
 
 public extension Color {
     /// Builds a color that resolves per appearance (dark or light).
@@ -29,68 +29,82 @@ public extension NSColor {
 
 /// Semantic color tokens. Use these, never raw hex values, in views.
 public enum Palette {
+    // Sky and sea: the window backdrop and the hero illustrations
+    public static let skyTop = Color.dynamic(dark: .hex(0x07152A), light: .hex(0xDCEFF5))
+    public static let skyBottom = Color.dynamic(dark: .hex(0x0D2C48), light: .hex(0xF4F8F6))
+    public static let waveBack = Color.dynamic(dark: .hex(0x0F3A55), light: .hex(0xD3EFEC))
+    public static let waveFront = Color.dynamic(dark: .hex(0x135468), light: .hex(0xB4E4DF))
+    public static let sun = Color.dynamic(dark: .hex(0xE6EBFF), light: .hex(0xFFB547))
+
     // Backgrounds and surfaces
-    public static let backgroundPrimary = Color.dynamic(dark: .hex(0x161826), light: .hex(0xEEF0F9))
-    public static let backgroundSidebar = Color.dynamic(dark: .hex(0x1B1D2B), light: .hex(0xE3E6F2))
-    public static let surfaceCard = Color.dynamic(dark: .hex(0x232532), light: .hex(0xF8F9FF))
-    public static let surfaceRaised = Color.dynamic(dark: .hex(0x2B2D3B), light: .hex(0xE8EBF6))
-    /// Row hover, bar tracks, wells.
-    public static let fillTrack = Color.dynamic(dark: .hex(0xE9E9ED, alpha: 0.07), light: .hex(0x292B31, alpha: 0.07))
+    public static let backgroundPrimary = Color.dynamic(dark: .hex(0x0B2440), light: .hex(0xF4F8F6))
+    public static let backgroundSidebar = Color.dynamic(dark: .hex(0x081A31), light: .hex(0xE6F2F2))
+    public static let surfaceCard = Color.dynamic(dark: .hex(0x1A3550), light: .hex(0xFFFFFF))
+    public static let surfaceRaised = Color.dynamic(dark: .hex(0x23405A), light: .hex(0xEDF3F4))
+    /// Card edge: a hairline in dark, a faint ink line in light.
+    public static let cardEdge = Color.dynamic(dark: .hex(0xFFFFFF, alpha: 0.08), light: .hex(0x0B2A3A, alpha: 0.05))
+    /// Soft drop under cards in light; none at night.
+    public static let cardShadow = Color.dynamic(dark: .hex(0x000000, alpha: 0), light: .hex(0x0B2A3A, alpha: 0.06))
+    /// Row hover, bar tracks, ring tracks, wells.
+    public static let fillTrack = Color.dynamic(dark: .hex(0xFFFFFF, alpha: 0.08), light: .hex(0x0B2A3A, alpha: 0.06))
     /// Hairlines.
-    public static let separator = Color.dynamic(dark: .hex(0xE9E9ED, alpha: 0.09), light: .hex(0x292B31, alpha: 0.09))
+    public static let separator = Color.dynamic(dark: .hex(0xFFFFFF, alpha: 0.08), light: .hex(0x0B2A3A, alpha: 0.08))
     /// Stronger hairline: secondary button borders, unchecked boxes on surfaces.
-    public static let separatorStrong = Color.dynamic(dark: .hex(0xE9E9ED, alpha: 0.16), light: .hex(0x292B31, alpha: 0.16))
-    public static let scrim = Color.dynamic(dark: .hex(0x161826, alpha: 0.6), light: .hex(0x292B31, alpha: 0.25))
+    public static let separatorStrong = Color.dynamic(dark: .hex(0xFFFFFF, alpha: 0.16), light: .hex(0x0B2A3A, alpha: 0.16))
+    public static let scrim = Color.dynamic(dark: .hex(0x041022, alpha: 0.6), light: .hex(0x0B2A3A, alpha: 0.22))
 
     // Text
-    public static let textPrimary = Color.dynamic(dark: .hex(0xE9E9ED), light: .hex(0x292B31))
-    public static let textSecondary = Color.dynamic(dark: .hex(0xB2B6CA), light: .hex(0x595D6C))
-    public static let textTertiary = Color.dynamic(dark: .hex(0x8D91A5), light: .hex(0x6B6F80))
+    public static let textPrimary = Color.dynamic(dark: .hex(0xEAF4F7), light: .hex(0x0B2A3A))
+    public static let textSecondary = Color.dynamic(dark: .hex(0xA9C0CC), light: .hex(0x4A6472))
+    public static let textTertiary = Color.dynamic(dark: .hex(0x86A0AF), light: .hex(0x5F7785))
 
-    // Accent (one blurple; buttons are outlined, never filled)
-    public static let accent = Color.dynamic(dark: .hex(0x9184D9), light: .hex(0x796CBF))
-    public static let accentText = Color.dynamic(dark: .hex(0xB5ABFC), light: .hex(0x5D5294))
-    public static let accentSoft = Color.dynamic(dark: .hex(0x2B2741), light: .hex(0xE7E5FE))
-    public static let accentTint = Color.dynamic(dark: .hex(0x423A6A), light: .hex(0xD2CEFD))
-    public static let accentPressed = Color.dynamic(dark: .hex(0x796CBF), light: .hex(0x796CBF))
-    public static let onAccent = Color.dynamic(dark: .hex(0x161826), light: .hex(0xF8F9FF))
+    // Accent: sea teal. Primary buttons are filled with `accentFill`, which keeps white
+    // (light) or ink (dark) text above 4.5:1.
+    public static let accent = Color.dynamic(dark: .hex(0x5FE0B7), light: .hex(0x12A39A))
+    public static let accentText = Color.dynamic(dark: .hex(0x5FE0B7), light: .hex(0x0C7E77))
+    public static let accentFill = Color.dynamic(dark: .hex(0x5FE0B7), light: .hex(0x0C7E77))
+    public static let accentSoft = Color.dynamic(dark: .hex(0x5FE0B7, alpha: 0.14), light: .hex(0x12A39A, alpha: 0.12))
+    public static let accentTint = Color.dynamic(dark: .hex(0x5FE0B7, alpha: 0.24), light: .hex(0x12A39A, alpha: 0.22))
+    public static let accentPressed = Color.dynamic(dark: .hex(0x3FC79D), light: .hex(0x0A6862))
+    public static let onAccent = Color.dynamic(dark: .hex(0x052A24), light: .hex(0xFFFFFF))
 
     // Risk (always paired with an icon and a label, never color alone)
-    public static let riskSafe = Color.dynamic(dark: .hex(0x7FCFA6), light: .hex(0x2C8459))
-    public static let riskSafeSoft = Color.dynamic(dark: .hex(0x7FCFA6, alpha: 0.13), light: .hex(0x2C8459, alpha: 0.11))
-    public static let riskReview = Color.dynamic(dark: .hex(0xE3BF72), light: .hex(0x9A6A10))
-    public static let riskReviewSoft = Color.dynamic(dark: .hex(0xE3BF72, alpha: 0.13), light: .hex(0x9A6A10, alpha: 0.11))
-    public static let riskCaution = Color.dynamic(dark: .hex(0xEF9A86), light: .hex(0xB4472F))
-    public static let riskCautionSoft = Color.dynamic(dark: .hex(0xEF9A86, alpha: 0.14), light: .hex(0xB4472F, alpha: 0.10))
+    public static let riskSafe = Color.dynamic(dark: .hex(0x6FE3BE), light: .hex(0x14805C))
+    public static let riskSafeSoft = Color.dynamic(dark: .hex(0x6FE3BE, alpha: 0.14), light: .hex(0x14805C, alpha: 0.11))
+    public static let riskReview = Color.dynamic(dark: .hex(0xFFD15C), light: .hex(0x8A5A00))
+    public static let riskReviewSoft = Color.dynamic(dark: .hex(0xFFD15C, alpha: 0.14), light: .hex(0xF2A516, alpha: 0.16))
+    public static let riskCaution = Color.dynamic(dark: .hex(0xFF8A7A), light: .hex(0xC0392F))
+    public static let riskCautionSoft = Color.dynamic(dark: .hex(0xFF8A7A, alpha: 0.15), light: .hex(0xD9483D, alpha: 0.11))
 
-    // Data visualization: chart and map categories
-    public static let viz1 = Color.dynamic(dark: .hex(0x9184D9), light: .hex(0x796CBF))
-    public static let viz2 = Color.dynamic(dark: .hex(0xC9C2FD), light: .hex(0xB5ABFC))
-    public static let viz3 = Color.dynamic(dark: .hex(0x5D5294), light: .hex(0x423A6A))
-    public static let viz4 = Color.dynamic(dark: .hex(0x6B6F82), light: .hex(0x9397AB))
+    // Data visualization: chart and map categories (teal, sky, sleep indigo, strain orange)
+    public static let viz1 = Color.dynamic(dark: .hex(0x5FE0B7), light: .hex(0x12A39A))
+    public static let viz2 = Color.dynamic(dark: .hex(0x6FD0F7), light: .hex(0x1D8FC4))
+    public static let viz3 = Color.dynamic(dark: .hex(0xAAB6FF), light: .hex(0x4B5BD6))
+    public static let viz4 = Color.dynamic(dark: .hex(0xFFB547), light: .hex(0xE8833A))
     public static let viz: [Color] = [viz1, viz2, viz3, viz4]
-
-    // Traffic-light dots are system chrome; listed for the onboarding illustration only.
+    /// No data / not determined.
+    public static let muted = Color.dynamic(dark: .hex(0x5E7889), light: .hex(0x9AAEB8))
 }
 
-/// Type scale (design: Inter, shipped as the system font SF Pro, which is metrically close
-/// and native). Weights stop at medium: hierarchy comes from size and space.
+/// Type scale: SF Pro for text, SF Pro Rounded with tabular digits for numbers (Tide).
+/// Titles are bold, headlines semibold.
 public enum Typo {
-    public static let display = Font.system(size: 28, weight: .medium)
-    public static let title2 = Font.system(size: 22, weight: .medium)
-    public static let headline = Font.system(size: 15, weight: .medium)
+    public static let display = Font.system(size: 30, weight: .bold)
+    public static let title2 = Font.system(size: 24, weight: .bold)
+    public static let headline = Font.system(size: 15, weight: .semibold)
     public static let body = Font.system(size: 13)
-    public static let bodyMedium = Font.system(size: 13, weight: .medium)
+    public static let bodyMedium = Font.system(size: 13, weight: .semibold)
     public static let callout = Font.system(size: 12.5)
     public static let caption = Font.system(size: 12)
-    public static let captionMedium = Font.system(size: 12, weight: .medium)
-    public static let caption2 = Font.system(size: 11, weight: .medium)
+    public static let captionMedium = Font.system(size: 12, weight: .semibold)
+    public static let caption2 = Font.system(size: 11, weight: .semibold)
     public static let mono = Font.system(size: 11.5, design: .monospaced)
     public static let monoSmall = Font.system(size: 11, design: .monospaced)
-    /// Big numbers in stat tiles.
-    public static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .medium).monospacedDigit() }
+    /// Big numbers in stat tiles, rings and heroes: rounded, bold, tabular.
+    public static func number(_ size: CGFloat) -> Font {
+        .system(size: size, weight: size >= 40 ? .heavy : .bold, design: .rounded).monospacedDigit()
+    }
 }
-
 /// Spacing scale in points. 28 is the page gutter, 20 the card gap.
 public enum Space {
     public static let xxs: CGFloat = 4
@@ -101,13 +115,14 @@ public enum Space {
     public static let gutter: CGFloat = 28
 }
 
-/// Corner radii: 6 rows and badges, 8 buttons, 10 callouts, 12 cards and window, 14 hero and dialogs.
+/// Corner radii (Tide is soft): 8 rows, 10 buttons (most buttons are capsules), 12 callouts,
+/// 16 cards, 22 hero and dialogs.
 public enum Radius {
-    public static let row: CGFloat = 6
-    public static let button: CGFloat = 8
-    public static let callout: CGFloat = 10
-    public static let card: CGFloat = 12
-    public static let hero: CGFloat = 14
+    public static let row: CGFloat = 8
+    public static let button: CGFloat = 10
+    public static let callout: CGFloat = 12
+    public static let card: CGFloat = 16
+    public static let hero: CGFloat = 22
 }
 
 public enum Metrics {

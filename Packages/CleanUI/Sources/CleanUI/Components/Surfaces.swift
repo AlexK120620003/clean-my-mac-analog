@@ -20,7 +20,7 @@ public struct ModuleHeader<Trailing: View>: View {
     public var body: some View {
         HStack(alignment: .bottom, spacing: Space.m) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(Typo.title2).tracking(-0.2).foregroundStyle(Palette.textPrimary)
+                Text(title).font(Typo.title2).tracking(-0.3).foregroundStyle(Palette.textPrimary)
                 Text(subtitle).font(Typo.body).foregroundStyle(Palette.textSecondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -50,11 +50,22 @@ public struct CardModifier: ViewModifier {
     public func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: radius))
+            .tideSurface(radius: radius)
     }
 }
 
 public extension View {
+    /// Tide card surface: card fill, faint edge, soft drop in light. Use in place of a bare
+    /// `.background(Palette.surfaceCard, in: RoundedRectangle(...))`.
+    func tideSurface(radius: CGFloat = Radius.card, fill: Color = Palette.surfaceCard) -> some View {
+        background(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(fill)
+                .shadow(color: Palette.cardShadow, radius: 10, y: 3)
+        )
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Palette.cardEdge))
+    }
+
     /// Surface-filled card. Radius 12 for cards, 14 for hero sections.
     func card(radius: CGFloat = Radius.card, padding: CGFloat = Space.m) -> some View {
         modifier(CardModifier(radius: radius, padding: padding))
@@ -97,7 +108,7 @@ public struct IconTile: View {
             .font(.system(size: size * 0.55))
             .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(background, in: RoundedRectangle(cornerRadius: size >= 40 ? Radius.callout : 7))
+            .background(background, in: RoundedRectangle(cornerRadius: size >= 40 ? Radius.callout : 8, style: .continuous))
     }
 }
 
@@ -114,7 +125,7 @@ public struct SectionLabel: View {
     public var body: some View {
         HStack(spacing: 6) {
             if let dot { Circle().fill(dot).frame(width: 6, height: 6) }
-            Text(title.uppercased()).font(Typo.caption2).tracking(0.7).foregroundStyle(Palette.textTertiary)
+            Text(title.uppercased()).font(Typo.caption2).tracking(0.8).foregroundStyle(Palette.textSecondary)
         }
     }
 }
@@ -189,10 +200,10 @@ public struct SurfaceButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 12.5, weight: .medium))
             .foregroundStyle(Palette.textPrimary)
-            .padding(.horizontal, 12)
-            .frame(height: 28)
-            .background(configuration.isPressed ? Palette.surfaceRaised : Palette.surfaceCard, in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Palette.separatorStrong))
+            .padding(.horizontal, 14)
+            .frame(height: 30)
+            .background(configuration.isPressed ? Palette.surfaceRaised : Palette.surfaceCard, in: Capsule())
+            .overlay(Capsule().strokeBorder(Palette.separatorStrong))
     }
 }
 
@@ -280,9 +291,9 @@ public struct ToastView: View {
         .padding(.vertical, 10)
         .padding(.leading, 14)
         .padding(.trailing, 10)
-        .background(Palette.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.card))
-        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Palette.separatorStrong))
-        .shadow(color: .black.opacity(0.45), radius: 20, y: 10)
+        .background(Palette.surfaceCard, in: Capsule())
+        .overlay(Capsule().strokeBorder(Palette.cardEdge))
+        .shadow(color: .black.opacity(0.22), radius: 20, y: 10)
     }
 }
 
@@ -302,9 +313,9 @@ public struct DialogCard<Content: View>: View {
             VStack(alignment: .leading, spacing: Space.m) { content }
                 .padding(22)
                 .frame(width: 460)
-                .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.hero))
-                .overlay(RoundedRectangle(cornerRadius: Radius.hero).strokeBorder(Palette.separatorStrong))
-                .shadow(color: .black.opacity(0.55), radius: 20, y: 16)
+                .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.hero, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous).strokeBorder(Palette.cardEdge))
+                .shadow(color: .black.opacity(0.3), radius: 30, y: 16)
         }
     }
 }

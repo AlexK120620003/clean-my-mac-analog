@@ -45,7 +45,7 @@ struct CloudView: View {
                             .font(Typo.body)
                         }
                     }
-                    .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+                    .tideSurface(radius: Radius.card)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.card))
                 }
                 .padding(.horizontal, Space.gutter)

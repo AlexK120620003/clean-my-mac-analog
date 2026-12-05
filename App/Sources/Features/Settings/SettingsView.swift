@@ -102,7 +102,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 0) { content() }
                 .padding(.horizontal, Space.m)
                 .padding(.vertical, 4)
-                .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+                .tideSurface(radius: Radius.card)
         }
     }
 

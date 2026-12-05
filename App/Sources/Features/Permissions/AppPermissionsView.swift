@@ -261,7 +261,7 @@ private struct AppPermissionsDrawer: View {
                             PermissionEntryRow(entry: entry, title: entryTitle(entry), symbol: entry.service.symbol, showAppIcon: false)
                         }
                     }
-                    .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+                    .tideSurface(radius: Radius.card)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.card))
                     if let date = permissions.lastModified {
                         Text("Last changed \(date.formatted(date: .abbreviated, time: .omitted))")
@@ -349,7 +349,7 @@ private struct ServicePermissionsDrawer: View {
                             PermissionEntryRow(entry: entry, title: model.displayName(entry), symbol: nil, showAppIcon: true)
                         }
                     }
-                    .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+                    .tideSurface(radius: Radius.card)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.card))
                 }
                 .padding(Space.m)

@@ -215,28 +215,46 @@ private struct DiskHero: View {
     var body: some View {
         let total = Double(volume?.totalBytes ?? 1)
         let segments = makeSegments()
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .bottom, spacing: 14) {
-                IconTile(Symbol.disk, size: 40, tint: Palette.textSecondary, background: Palette.fillTrack)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(volume?.name ?? "Macintosh HD").font(Typo.headline)
+        VStack(alignment: .leading, spacing: Space.l) {
+            HStack(alignment: .center, spacing: 18) {
+                ProgressRing(percent: volume?.usedFraction ?? 0, color: ringColor, lineWidth: 10, fontSize: 21)
+                    .frame(width: 92, height: 92)
+                    .accessibilityLabel("Disk \(Int(((volume?.usedFraction ?? 0) * 100).rounded())) percent used")
+                VStack(alignment: .leading, spacing: 4) {
+                    SectionLabel("Startup disk")
+                    Text(volume?.name ?? "Macintosh HD").font(Typo.title2)
                     Text("APFS · \(ByteFormat.string(volume?.totalBytes ?? 0)) · \(ByteFormat.string(volume?.usedBytes ?? 0)) used")
-                        .font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                        .font(Typo.caption).foregroundStyle(Palette.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 4) {
-                    (Text(ByteFormat.string(volume?.availableBytes ?? 0)) + Text(" free").font(Typo.headline).foregroundColor(Palette.textSecondary))
-                        .font(Typo.number(28))
-                    Text("plus \(ByteFormat.about(volume?.purgeableBytes ?? 0)) purgeable").font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(ByteFormat.string(volume?.availableBytes ?? 0))
+                        .font(Typo.number(40))
+                        .foregroundStyle(Palette.textPrimary)
+                    Text("free · plus \(ByteFormat.about(volume?.purgeableBytes ?? 0)) purgeable")
+                        .font(Typo.caption).foregroundStyle(Palette.textSecondary)
                 }
             }
-            SegmentedBar(segments, total: total)
-            FlowLegend(items: segments.map { ($0.color, $0.label, $0.detail, $0.hatched) } + [(Palette.fillTrack, "Free", ByteFormat.string(volume?.availableBytes ?? 0), false)])
+            VStack(alignment: .leading, spacing: Space.s) {
+                SegmentedBar(segments, total: total)
+                FlowLegend(items: segments.map { ($0.color, $0.label, $0.detail, $0.hatched) } + [(Palette.fillTrack, "Free", ByteFormat.string(volume?.availableBytes ?? 0), false)])
+            }
+            .padding(14)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Palette.cardEdge))
         }
         .padding(.horizontal, 22)
-        .padding(.top, 20)
+        .padding(.top, 22)
         .padding(.bottom, 18)
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.hero))
+        .background(TideBackdrop())
+        .clipShape(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous).strokeBorder(Palette.cardEdge))
+    }
+
+    /// Ring color by how full the disk is: calm teal, then review amber, then caution.
+    private var ringColor: Color {
+        let used = volume?.usedFraction ?? 0
+        return used < 0.8 ? Palette.accent : used < 0.92 ? Palette.riskReview : Palette.riskCaution
     }
 
     private func makeSegments() -> [BarSegment] {
@@ -341,7 +359,7 @@ private struct FindingCard: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+        .tideSurface(radius: Radius.card)
     }
 
     private var value: String {

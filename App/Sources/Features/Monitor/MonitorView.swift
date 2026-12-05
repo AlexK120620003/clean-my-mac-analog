@@ -116,7 +116,7 @@ struct MonitorView: View {
         .padding(.horizontal, 18)
         .padding(.vertical, Space.m)
         .frame(maxHeight: .infinity)
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.hero))
+        .tideSurface(radius: Radius.hero)
     }
 
     // MARK: Memory
@@ -159,7 +159,7 @@ struct MonitorView: View {
         .padding(.horizontal, 18)
         .padding(.vertical, Space.m)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.hero))
+        .tideSurface(radius: Radius.hero)
     }
 
     private func memoryLegend(_ label: String, _ value: String, _ color: Color) -> some View {
@@ -555,7 +555,7 @@ private extension View {
         padding(.horizontal, 18)
             .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.hero))
+            .tideSurface(radius: Radius.hero)
     }
 }
 

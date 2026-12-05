@@ -81,7 +81,7 @@ struct MaintenanceView: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, minHeight: 190, alignment: .topLeading)
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+        .tideSurface(radius: Radius.card)
     }
 
     private func summary(_ task: MaintenanceTask) -> String {
@@ -133,7 +133,7 @@ struct MaintenanceView: View {
                 VStack(spacing: 0) {
                     ForEach(Array(model.snapshots.reversed())) { snapshot in snapshotRow(snapshot) }
                 }
-                .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+                .tideSurface(radius: Radius.card)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.card))
             }
         }

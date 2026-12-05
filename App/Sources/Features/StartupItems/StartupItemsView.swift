@@ -86,7 +86,7 @@ struct StartupItemsView: View {
                 VStack(spacing: 0) {
                     ForEach(items) { item in row(item) }
                 }
-                .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+                .tideSurface(radius: Radius.card)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.card))
             }
         }

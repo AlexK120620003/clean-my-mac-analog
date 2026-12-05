@@ -54,7 +54,7 @@ struct ScreenCleaningView: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+        .tideSurface(radius: Radius.card)
     }
 
     private func step(_ number: Int, _ text: String) -> some View {
@@ -103,7 +103,7 @@ struct ScreenCleaningView: View {
             }
         }
         .padding(Space.m)
-        .background(Palette.surfaceCard, in: RoundedRectangle(cornerRadius: Radius.card))
+        .tideSurface(radius: Radius.card)
     }
 }
 
