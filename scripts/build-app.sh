@@ -27,7 +27,17 @@ if grep -q '\$(' "$APP/Contents/Info.plist"; then echo "Unresolved build variabl
 for bundle in "$BIN_DIR"/*.bundle(N); do
   cp -R "$bundle" "$APP/Contents/Resources/"
 done
-[[ -f App/AppIcon.icns ]] && cp App/AppIcon.icns "$APP/Contents/Resources/"
+# App icon: actool compiles the Icon Composer document (light and dark drawings, so Finder,
+# Launchpad and Spotlight follow the system appearance) into Assets.car plus a fallback .icns.
+# Without Xcode's actool, fall back to the light-only App/AppIcon.icns.
+if xcrun --find actool >/dev/null 2>&1 && xcrun actool App/AppIcon.icon --compile "$APP/Contents/Resources" \
+     --platform macosx --minimum-deployment-target 14.0 --app-icon AppIcon \
+     --output-partial-info-plist "$(mktemp -t AppIconPlist)" >/dev/null; then
+  :
+else
+  echo "actool unavailable: using the light-only App/AppIcon.icns" >&2
+  cp App/AppIcon.icns "$APP/Contents/Resources/"
+fi
 # Dock icons for Settings > General > App icon (rendered by design/app-icon/render.py).
 cp App/Resources/AppIcons/*.png "$APP/Contents/Resources/"
 # WP11: launchd agent for the scheduled cleanup (SMAppService.agent looks for it here).
