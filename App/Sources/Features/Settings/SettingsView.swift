@@ -37,6 +37,16 @@ struct SettingsView: View {
                                                              set: { new in withAnimation(Motion.rebuild) { settings.navigationStyle = new } }))
                         }
                         .padding(.vertical, 8)
+                        HStack {
+                            Image(systemName: settings.menuBarStyle.symbol).foregroundStyle(Palette.textSecondary).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Menu bar window").font(Typo.body)
+                                Text("Layout of the window under the menu bar icon. Light or dark follows the system.").font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                            }
+                            Spacer()
+                            SegmentedPill(MenuBarStyle.allCases.map { ($0, $0.title, nil) }, selection: $settings.menuBarStyle)
+                        }
+                        .padding(.vertical, 8)
                         HStack(alignment: .center) {
                             Image(systemName: "app.badge").foregroundStyle(Palette.textSecondary).frame(width: 20)
                             VStack(alignment: .leading, spacing: 1) {

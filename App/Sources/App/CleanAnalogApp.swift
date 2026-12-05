@@ -10,10 +10,19 @@ struct CleanAnalogApp: App {
 
     var body: some Scene {
         Window("CleanAnalog", id: "main") {
-            RootView()
-                .environment(model)
-                .preferredColorScheme(model.settings.theme.colorScheme)
-                .frame(minWidth: Metrics.windowMinimum.width, minHeight: Metrics.windowMinimum.height)
+            if UserDefaults.standard.bool(forKey: "previewMenuBar") {
+                // Screenshot hook (`-previewMenuBar YES`): the menu bar window's content in a normal
+                // window, so its layouts can be captured without clicking the status item.
+                MenuBarView()
+                    .environment(model)
+                    .environment(model.menuBarDetails)
+                    .preferredColorScheme(model.settings.theme.colorScheme)
+            } else {
+                RootView()
+                    .environment(model)
+                    .preferredColorScheme(model.settings.theme.colorScheme)
+                    .frame(minWidth: Metrics.windowMinimum.width, minHeight: Metrics.windowMinimum.height)
+            }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: Metrics.windowDefault.width, height: Metrics.windowDefault.height)
@@ -32,7 +41,7 @@ struct CleanAnalogApp: App {
             MenuBarView()
                 .environment(model)
                 .environment(model.menuBarDetails)
-                .preferredColorScheme(model.settings.theme.colorScheme)
+                // No preferredColorScheme: the menu bar window follows the system, like the menu bar.
         } label: {
             MenuBarLabel().environment(model)
         }
