@@ -158,6 +158,18 @@ struct GmailAPITests {
         #expect(second.messages["m2"]?.labelIDs == ["DRAFT", "STARRED"])
     }
 
+    @Test func rateLimitedBatchesShrinkAndEveryMessageIsRead() async throws {
+        let fake = FakeGmail()
+        fake.inbox = (0..<300).map { "m\($0)" }
+        fake.concurrencyLimit = 8
+        let service = GmailEmailService(client: GmailClient(transport: fake, tokens: FakeTokens()), web: fake, pace: 0, retryPause: 0)
+        let snapshot = try await service.scan(previous: nil, limit: 1000) { _ in }
+        #expect(snapshot.messages.count == 301)
+        // After the first rate-limited batch, batches settle at or below the limit instead of staying at 20+.
+        #expect(fake.batchSizes.first == 20)
+        #expect(fake.batchSizes.suffix(10).allSatisfy { $0 <= 10 })
+    }
+
     @Test func oneClickPostsTheFormBody() async throws {
         let fake = FakeGmail()
         try await GmailEmailService.postOneClick(URL(string: "https://shop.com/u")!, transport: fake)
@@ -174,6 +186,10 @@ private struct FakeTokens: AccessTokenProvider {
 
 private final class FakeGmail: HTTPTransport, @unchecked Sendable {
     var historyMode = false
+    var inbox = ["m1", "m2"]
+    /// Batch calls past this many answer 429, like Gmail's per-user concurrency limit.
+    var concurrencyLimit = Int.max
+    var batchSizes: [Int] = []
     var requests: [URLRequest] = []
     private let lock = NSLock()
 
@@ -187,7 +203,7 @@ private final class FakeGmail: HTTPTransport, @unchecked Sendable {
             body = ["emailAddress": "Me@gmail.com", "messagesTotal": 3, "historyId": "100"]
         } else if path.hasSuffix("/messages") {
             let spam = url.query?.contains("labelIds=SPAM") == true
-            body = ["messages": (spam ? ["s1"] : ["m1", "m2"]).map { ["id": $0] }]
+            body = ["messages": (spam ? ["s1"] : inbox).map { ["id": $0] }]
         } else if path.hasSuffix("/drafts") {
             body = ["drafts": [["id": "d2", "message": ["id": "m2"]]]]
         } else if path.hasSuffix("/history") {
@@ -199,8 +215,14 @@ private final class FakeGmail: HTTPTransport, @unchecked Sendable {
         } else if path.hasSuffix("/batch/gmail/v1") {
             let text = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
             let ids = text.components(separatedBy: "/messages/").dropFirst().map { String($0.prefix { $0 != "?" && $0 != " " }) }
+            lock.withLock { batchSizes.append(ids.count) }
             var out = ""
             for (i, id) in ids.enumerated() {
+                if i >= concurrencyLimit {
+                    out += "--resp\r\nContent-Type: application/http\r\nContent-ID: <response-item\(i)>\r\n\r\nHTTP/1.1 429 Too Many Requests\r\n\r\n"
+                    out += "{\"error\":{\"code\":429,\"message\":\"Too many concurrent requests for user\",\"status\":\"RESOURCE_EXHAUSTED\"}}\r\n"
+                    continue
+                }
                 let labels = id == "s1" ? "[\"SPAM\"]" : id == "m2" ? "[\"DRAFT\"]" : "[\"INBOX\"]"
                 out += "--resp\r\nContent-Type: application/http\r\nContent-ID: <response-item\(i)>\r\n\r\nHTTP/1.1 200 OK\r\n\r\n"
                 out += "{\"id\":\"\(id)\",\"labelIds\":\(labels),\"sizeEstimate\":100,\"internalDate\":\"1800000000000\",\"payload\":{\"headers\":[{\"name\":\"From\",\"value\":\"a@b.com\"}]}}\r\n"

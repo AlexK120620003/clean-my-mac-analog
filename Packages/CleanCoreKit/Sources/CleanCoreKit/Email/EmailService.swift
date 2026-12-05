@@ -43,13 +43,17 @@ public struct GmailEmailService: EmailService {
     let client: GmailClient
     /// Plain transport for unsubscribe POSTs: no Gmail token, no cookies, redirects not followed.
     let web: HTTPTransport
-    /// Seconds between metadata batches. 50 `messages.get` calls cost 250 quota units, the per-user limit per second.
+    /// Seconds a batch of 50 metadata calls must take at least: 50 `messages.get` cost 250 quota units,
+    /// the per-user limit per second. Smaller batches wait proportionally less.
     let pace: Double
+    /// Seconds to pause after a rate-limited batch (doubled while nothing gets through).
+    let retryPause: Double
 
-    public init(client: GmailClient, web: HTTPTransport, pace: Double = 1.0) {
+    public init(client: GmailClient, web: HTTPTransport, pace: Double = 1.0, retryPause: Double = 1.0) {
         self.client = client
         self.web = web
         self.pace = pace
+        self.retryPause = retryPause
     }
 
     public func scan(previous: EmailSnapshot?, limit: Int, progress: @escaping @Sendable (EmailScanProgress) -> Void) async throws -> EmailSnapshot {
@@ -138,30 +142,51 @@ public struct GmailEmailService: EmailService {
         return ids.filter { snapshot.messages[$0] == nil }
     }
 
+    /// Batch sizes for reading headers. Gmail runs the calls of one batch in parallel, and a batch of 50
+    /// usually trips the per-user concurrency limit (429 "Too many concurrent requests") for part of it.
+    /// So start small, halve on a rate limit, grow while batches come back clean.
+    static let startBatch = 20
+    static let minBatch = 5
+    /// A message rate-limited this many times is counted as unreadable so the scan always ends.
+    static let maxAttempts = 8
+
     private func fetch(_ ids: [String], into snapshot: inout EmailSnapshot, progress: @escaping @Sendable (EmailScanProgress) -> Void) async throws {
         var queue = ids[...]
+        var attempts: [String: Int] = [:]
         var done = 0
+        var size = Self.startBatch
         var backoff = 0.0
         let total = ids.count
         progress(EmailScanProgress(stage: .fetching(done: 0, total: total), snapshot: snapshot))
         while !queue.isEmpty {
             try Task.checkCancellation()
             let started = Date()
-            let chunk = Array(queue.prefix(GmailClient.batchSize))
+            let chunk = Array(queue.prefix(size))
             queue = queue.dropFirst(chunk.count)
             let result = try await client.metadata(chunk)
             for message in result.messages where !message.labelIDs.contains(GmailLabel.trash) {
                 snapshot.messages[message.id] = message
             }
             done += result.messages.count + result.missing.count
-            if result.retry.isEmpty {
+            var retry: [String] = []
+            for id in result.retry {
+                attempts[id, default: 0] += 1
+                if attempts[id]! >= Self.maxAttempts { done += 1 } else { retry.append(id) }
+            }
+            if retry.isEmpty {
                 backoff = 0
+                size = min(size + 5, GmailClient.batchSize)
             } else {
-                queue.append(contentsOf: result.retry)
-                backoff = min(max(backoff * 2, 2), 32)
+                // Retried first, so the progress count keeps moving in order.
+                queue = retry[...] + queue
+                size = max(size / 2, Self.minBatch)
+                // Part of the batch went through: a short pause is enough. Nothing went through: back off harder.
+                backoff = result.messages.isEmpty && result.missing.isEmpty ? min(max(backoff * 2, 2 * retryPause), 16 * retryPause) : retryPause
             }
             progress(EmailScanProgress(stage: .fetching(done: done, total: total), snapshot: snapshot))
-            let wait = max(pace - Date().timeIntervalSince(started), 0) + backoff
+            // `pace` is the time a full batch of 50 needs to stay under 250 quota units a second.
+            let minimum = pace * Double(chunk.count) / Double(GmailClient.batchSize)
+            let wait = max(minimum - Date().timeIntervalSince(started), 0) + backoff
             if wait > 0, !queue.isEmpty { try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
         }
     }
