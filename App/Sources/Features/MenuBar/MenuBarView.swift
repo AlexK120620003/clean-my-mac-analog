@@ -47,7 +47,9 @@ struct MenuBarView: View {
                 popover
             }
         }
-        .frame(width: Metrics.menuBarPopover.width, height: popoverHeight)
+        // Each layout is as tall as its content; a detail panel shown in place keeps the full height.
+        .frame(width: Metrics.menuBarPopover.width, height: details.inPlace && details.selected != nil ? Metrics.menuBarPopover.height : nil)
+        .fixedSize(horizontal: false, vertical: true)
         .animation(Motion.rebuild, value: style)
         .background(Palette.surfaceCard)
         .background(WindowReader { details.popoverWindow = $0 })
@@ -67,14 +69,6 @@ struct MenuBarView: View {
     }
 
     private var style: MenuBarStyle { app.settings.menuBarStyle }
-
-    private var popoverHeight: CGFloat {
-        switch style {
-        case .classic, .tide: Metrics.menuBarPopover.height
-        case .tiles: 424
-        case .compact: 318
-        }
-    }
 
     @ViewBuilder private var popover: some View {
         switch style {
@@ -121,7 +115,7 @@ struct MenuBarView: View {
             alertsSection
                 .padding(.horizontal, 12)
                 .padding(.top, 6)
-                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.bottom, 10)
 
             footer
         }
@@ -459,7 +453,7 @@ extension MenuBarView {
             }
             .padding(.horizontal, 12)
             .padding(.top, 4)
-            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.bottom, 8)
 
             footer
         }
@@ -487,7 +481,7 @@ extension MenuBarView {
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             }
-            Spacer(minLength: 0)
+            Color.clear.frame(height: 12)
             footer
         }
     }
@@ -521,7 +515,7 @@ extension MenuBarView {
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             }
-            Spacer(minLength: 0)
+            Color.clear.frame(height: 12)
             footer
         }
     }
