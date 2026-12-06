@@ -246,7 +246,7 @@ private struct CategoryRow: View {
             CACheckbox(state, action: onToggle)
             Image(systemName: category.symbol).font(.system(size: 14)).foregroundStyle(Palette.textSecondary).frame(width: 18)
             VStack(alignment: .leading, spacing: 0) {
-                Text(category.title).font(Typo.body).lineLimit(1)
+                Text(category.title).font(Typo.body).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6) {
                     Text(CountFormat.items(category.items.count))
                     if category.requiresAdmin {

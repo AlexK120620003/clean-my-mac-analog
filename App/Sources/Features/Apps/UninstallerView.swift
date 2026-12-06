@@ -397,6 +397,17 @@ private struct UninstallConfirmDialog: View {
     }
 
     private var message: String {
+        // Dry run: say what would happen, not what happens.
+        if dryRun {
+            switch action {
+            case .uninstall:
+                return "Dry run: nothing will change. Without it, the app and \(CountFormat.items(items.count - 1)) of its data, about \(ByteFormat.string(bytes)), would go to the Trash."
+            case .reset:
+                return "Dry run: nothing will change. Without it, \(CountFormat.items(items.count)) of \(name)'s data, about \(ByteFormat.string(bytes)), would go to the Trash and the app would start fresh."
+            case .homebrew:
+                return "Dry run: nothing will change. Without it, Homebrew would delete the app and move the files its cask lists to the Trash."
+            }
+        }
         switch action {
         case .uninstall:
             return "The app and \(CountFormat.items(items.count - 1)) of its data, about \(ByteFormat.string(bytes)), go to the Trash. You can put them back until you empty it."
