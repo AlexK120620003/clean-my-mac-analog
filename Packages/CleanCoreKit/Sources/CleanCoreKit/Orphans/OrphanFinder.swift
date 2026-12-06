@@ -276,7 +276,8 @@ public struct OrphanFinder: Sendable {
             )
         }
         .sorted { ($0.sizeBytes, $1.url.path) > ($1.sizeBytes, $0.url.path) }
-        return OrphanGroup(id: key, name: Self.guessName(key: key, ids: ids), bundleIDs: ids, confidence: confidence,
+        return OrphanGroup(id: key, name: Self.guessName(key: key, ids: ids, fileNames: items.map(\.url.lastPathComponent)),
+                           bundleIDs: ids, confidence: confidence,
                            reason: reason, items: items)
     }
 
@@ -370,7 +371,9 @@ public struct OrphanFinder: Sendable {
     }
 
     /// "us.zoom.xos" -> "Zoom", "com.bohemiancoding.sketch3" -> "Sketch", "com.spotify.client" -> "Spotify".
-    static func guessName(key: String, ids: [String]) -> String {
+    /// `fileNames` are the leftovers' own names: IDs are compared in lowercase, but a folder
+    /// called "com.github.GitHubClient" still knows how the app spelled itself.
+    static func guessName(key: String, ids: [String], fileNames: [String] = []) -> String {
         let keyParts = key.split(separator: ".").map(String.init)
         let vendor = keyParts.count >= 2 ? keyParts[1] : key
         // One app word shared by all IDs in the group wins over the vendor.
@@ -385,6 +388,13 @@ public struct OrphanFinder: Sendable {
         if word.count < 4 || LeftoverMatcher.genericNames.contains(word.lowercased()) {
             return ids.count == 1 ? ids[0] : key
         }
-        return word.prefix(1).uppercased() + word.dropFirst()
+        let spelled = fileNames.lazy.flatMap { $0.split(separator: ".").map(String.init) }
+            .first { $0.lowercased() == word.lowercased() && $0 != $0.lowercased() }
+        return displayWord(spelled ?? word)
+    }
+
+    /// "sketch" -> "Sketch"; a word that carries its own capitals ("GitHubClient", "iTerm") stays as spelled.
+    static func displayWord(_ word: String) -> String {
+        word.dropFirst().contains(where: \.isUppercase) ? word : word.prefix(1).uppercased() + word.dropFirst()
     }
 }

@@ -142,14 +142,14 @@ extension AppModel {
             let n = startup.newIDs.count
             return startup.hasLoaded && n > 0 ? "\(n) new" : nil
         }
-        // Cloud and Security still show sample data (WP10/WP13), so they get no badge:
-        // a fake size in the sidebar would look like a real reading.
         return nil
     }
 
-    /// The first badge among a section's modules (Cleanup shows the junk size).
+    /// The first badge among a section's modules (Cleanup shows the junk size). Email Cleanup
+    /// counts messages, not bytes, so it stays on its own tab: a bare "101" next to Cleanup
+    /// would read like a size until the junk scan replaces it with one.
     func badge(for section: NavSection) -> String? {
-        section.items.lazy.compactMap { self.badge(for: $0) }.first
+        section.items.lazy.filter { $0 != .emailCleanup }.compactMap { self.badge(for: $0) }.first
     }
 }
 

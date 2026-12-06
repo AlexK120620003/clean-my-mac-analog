@@ -7,7 +7,11 @@ import SwiftUI
 /// Brief 5.6: identical files in more than one place, and photos that look alike.
 struct DuplicatesView: View {
     @Environment(AppModel.self) private var app
-    @State private var tab: DuplicatesModel.Tab = .duplicates
+    /// Kept in the model, so leaving the screen and coming back shows the same tab.
+    private var tab: DuplicatesModel.Tab {
+        get { model.tab }
+        nonmutating set { model.tab = newValue }
+    }
     @State private var previewURL: URL?
     @State private var previewList: [URL] = []
 
@@ -18,7 +22,8 @@ struct DuplicatesView: View {
             VStack(spacing: 0) {
                 ModuleHeader("Duplicates", subtitle: "Identical files, and photos that look alike.", meta: meta) {
                     headerActions
-                    SegmentedPill([(DuplicatesModel.Tab.duplicates, "Duplicates", nil), (.similar, "Similar Photos", nil)], selection: $tab)
+                    SegmentedPill([(DuplicatesModel.Tab.duplicates, "Duplicates", nil), (.similar, "Similar Photos", nil)],
+                                  selection: Binding(get: { model.tab }, set: { model.tab = $0 }))
                 }
                 if showPermissionCallout {
                     PermissionCallout(
@@ -96,8 +101,8 @@ struct DuplicatesView: View {
         .help("Folder to look in")
 
         if isScanning {
-            Button("Cancel") { tab == .duplicates ? model.cancelScan() : model.cancelPhotoScan() }
-                .buttonStyle(CAButtonStyle(.secondary))
+            // The progress panel below has the Cancel button.
+            ProgressView().controlSize(.small)
         } else if tab == .duplicates || model.similarAvailable {
             Button {
                 tab == .duplicates ? model.startScan(settings: app.settings) : model.startPhotoScan(settings: app.settings)

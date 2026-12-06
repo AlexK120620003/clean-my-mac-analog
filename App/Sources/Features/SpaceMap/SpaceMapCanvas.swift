@@ -230,11 +230,28 @@ enum MapPainter {
         return path
     }
 
-    /// Draws a one-line label clipped to `rect`. Skipped when there is no room at all.
+    /// Draws a one-line label inside `rect`, shortened with an ellipsis when it does not fit.
+    /// Skipped when there is no room for even one letter.
     static func label(_ ctx: inout GraphicsContext, _ string: String, font: Font, color: Color, in rect: CGRect) {
         guard rect.width > 8, rect.height > 8 else { return }
-        var text = ctx.resolve(Text(string).font(font))
-        text.shading = .color(color)
+        let context = ctx
+        func resolved(_ string: String) -> GraphicsContext.ResolvedText {
+            var text = context.resolve(Text(string).font(font))
+            text.shading = .color(color)
+            return text
+        }
+        let unlimited = CGSize(width: CGFloat.greatestFiniteMagnitude, height: rect.height)
+        var text = resolved(string)
+        if text.measure(in: unlimited).width > rect.width {
+            let characters = Array(string)
+            var low = 0, high = characters.count - 1
+            while low < high {
+                let middle = (low + high + 1) / 2
+                if resolved(String(characters[..<middle]) + "…").measure(in: unlimited).width <= rect.width { low = middle } else { high = middle - 1 }
+            }
+            guard low > 0 else { return }
+            text = resolved(String(characters[..<low]).trimmingCharacters(in: .whitespaces) + "…")
+        }
         ctx.drawLayer { layer in
             layer.clip(to: Path(rect))
             layer.draw(text, at: CGPoint(x: rect.minX, y: rect.minY), anchor: .topLeading)

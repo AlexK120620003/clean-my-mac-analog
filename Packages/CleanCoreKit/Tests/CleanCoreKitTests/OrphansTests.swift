@@ -151,6 +151,11 @@ struct OrphanFinderTests {
         #expect(OrphanFinder.guessName(key: "us.zoom", ids: ["us.zoom.xos"]) == "Zoom")
         #expect(OrphanFinder.guessName(key: "com.bohemiancoding", ids: ["com.bohemiancoding.sketch3"]) == "Sketch")
         #expect(OrphanFinder.guessName(key: "com.spotify", ids: ["com.spotify.client"]) == "Spotify")
+        // The folder's own spelling gives the capitals back.
+        #expect(OrphanFinder.guessName(key: "com.github", ids: ["com.github.githubclient"],
+                                       fileNames: ["com.github.GitHubClient", "com.github.GitHubClient.plist"]) == "GitHubClient")
+        #expect(OrphanFinder.guessName(key: "com.github", ids: ["com.github.githubclient"]) == "Githubclient")
+        #expect(OrphanFinder.displayWord("PasteNow") == "PasteNow" && OrphanFinder.displayWord("iTerm") == "iTerm")
         #expect(OrphanFinder.guessName(key: "com.vendor", ids: ["com.vendor.one", "com.vendor.two"]) == "Vendor")
         #expect(OrphanFinder.guessName(key: "com.aiv", ids: ["com.aiv.x"]) == "com.aiv.x")
         #expect(OrphanFinder.guessName(key: "com.microsoft", ids: ["com.microsoft.storage"]) == "com.microsoft.storage")

@@ -175,7 +175,9 @@ public struct GmailClient: Sendable {
             switch answer?.status {
             case 200?:
                 if let json = answer?.json, let message = Self.parseMessage(json) { result.messages.append(message) } else { result.missing.append(id) }
-            case 429?, 403? where answer?.isRateLimit == true:
+            case 429?:
+                result.retry.append(id)
+            case 403? where answer?.isRateLimit == true:
                 result.retry.append(id)
             case nil, 500?, 502?, 503?:
                 result.retry.append(id)

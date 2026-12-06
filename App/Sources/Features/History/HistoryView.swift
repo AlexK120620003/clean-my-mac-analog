@@ -53,7 +53,8 @@ struct HistoryView: View {
     private var meta: String? {
         guard !records.isEmpty else { return nil }
         let real = records.filter { !$0.dryRun }.count
-        return "\(real) \(real == 1 ? "operation" : "operations"), \(records.count - real) dry \(records.count - real == 1 ? "run" : "runs")"
+        let dry = records.count - real
+        return "\(records.count) in the log: \(real) real, \(dry) dry \(dry == 1 ? "run" : "runs")"
             + (app.env.isDemo ? " · demo data" : "")
     }
 
@@ -64,7 +65,7 @@ struct HistoryView: View {
             FilterMenu("Module:", options: options, selection: $module)
             SegmentedPill([(true, "With dry runs", nil), (false, "Real cleanups only", nil)], selection: $showDryRuns)
             Spacer()
-            Text(CountFormat.grouped(visible.count) + (visible.count == 1 ? " operation" : " operations"))
+            Text(CountFormat.grouped(visible.count) + " shown")
                 .font(Typo.caption).foregroundStyle(Palette.textTertiary)
         }
     }
