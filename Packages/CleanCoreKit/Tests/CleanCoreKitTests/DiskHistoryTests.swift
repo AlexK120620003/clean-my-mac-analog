@@ -265,3 +265,60 @@ struct DiskHistoryGroupingTests {
         #expect(rows.reduce(0) { $0 + $1.bytes } == changes.reduce(0) { $0 + $1.bytes })
     }
 }
+
+@Suite("Disk History refresh")
+struct DiskHistoryRefreshTests {
+    let home = "/Users/t"
+    let gb: Int64 = 1_000_000_000
+
+    private func check(_ at: Date, free: Int64, docker: Int64, sims: Int64) -> DiskSample {
+        DiskSample(date: at, free: free, purgeable: 0, total: 500 * gb,
+                   folders: [home: docker + sims + 10 * gb, home + "/Docker": docker, home + "/Sims": sims], roots: [home], source: "walk")
+    }
+
+    @Test func aDayThatTookAndFreedSpaceHasTwoEvents() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let day = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_796_000_000))
+        let samples = [
+            check(day.addingTimeInterval(-3600), free: 100 * gb, docker: 5 * gb, sims: 20 * gb),
+            check(day.addingTimeInterval(9 * 3600), free: 75 * gb, docker: 30 * gb, sims: 20 * gb),    // morning: Docker +25
+            check(day.addingTimeInterval(20 * 3600), free: 110 * gb, docker: 30 * gb, sims: 0),        // evening: simulators deleted
+            check(day.addingTimeInterval(20 * 3600 + 30), free: 110 * gb, docker: 30 * gb, sims: 0),   // pressed twice
+        ]
+        let now = day.addingTimeInterval(21 * 3600)
+        let t = try #require(DiskHistoryAnalysis.timeline(samples, period: .week, live: nil, home: home, now: now, calendar: calendar))
+        let today = t.events.filter { $0.day == day }
+        #expect(today.count == 2)
+        let took = try #require(today.first { $0.freeChange < 0 })
+        let freed = try #require(today.first { $0.freeChange > 0 })
+        #expect(took.freeChange == -25 * gb)
+        #expect(freed.freeChange == 35 * gb)
+        #expect(took.comparison?.changes.first?.name == "Docker")
+        #expect(freed.comparison?.changes.first?.name == "Sims")
+        #expect(freed.comparison?.changes.first?.bytes == -20 * gb)
+        #expect(took.id != freed.id)
+        // Newest first in the feed: the evening's freed space comes before the morning.
+        let feedEvents = t.feed.compactMap { if case let .event(e) = $0 { e } else { nil } }
+        #expect(feedEvents.first?.freeChange == 35 * gb)
+
+        // Check folders right after deleting: the newest check is compared with the one before.
+        let checks = DiskHistoryAnalysis.recentChecks(samples, home: home, now: now)
+        #expect(checks.count == 2)
+        #expect(checks.first?.freeLost == -35 * gb)
+        #expect(checks.first?.shrank.first?.name == "Sims")
+    }
+
+    @Test func hourlyJitterDoesNotSplitADay() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let day = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_796_000_000))
+        var samples = [DiskSample(date: day.addingTimeInterval(-60), free: 100 * gb, purgeable: 0, total: 500 * gb)]
+        for h in 1...20 {
+            let wobble: Int64 = h % 2 == 0 ? 150_000_000 : -150_000_000
+            samples.append(DiskSample(date: day.addingTimeInterval(Double(h) * 3600), free: 100 * gb + wobble - Int64(h) * 10_000_000, purgeable: 0, total: 500 * gb))
+        }
+        let t = try #require(DiskHistoryAnalysis.timeline(samples, period: .week, live: nil, home: home, now: day.addingTimeInterval(21 * 3600), calendar: calendar))
+        #expect(t.events.isEmpty)
+    }
+}

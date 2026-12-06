@@ -7,7 +7,7 @@ import SwiftUI
 struct ChronicleView: View {
     @Environment(AppModel.self) private var app
     let timeline: DiskTimeline
-    @State private var expanded: Set<Date> = []
+    @State private var expanded: Set<String> = []
     @State private var bigOnly = false
     @State private var didExpandFirst = false
 
@@ -44,7 +44,7 @@ struct ChronicleView: View {
     private func expandNewest() {
         for entry in timeline.feed {
             if case let .event(e) = entry {
-                expanded.insert(e.day)
+                expanded.insert(e.id)
                 break
             }
         }
@@ -52,8 +52,8 @@ struct ChronicleView: View {
 
     private func binding(for entry: DiskFeedEntry) -> Binding<Bool> {
         guard case let .event(e) = entry else { return .constant(false) }
-        return Binding(get: { expanded.contains(e.day) }, set: { on in
-            withAnimation(.smooth(duration: 0.4)) { if on { expanded.insert(e.day) } else { expanded.remove(e.day) } }
+        return Binding(get: { expanded.contains(e.id) }, set: { on in
+            withAnimation(.smooth(duration: 0.4)) { if on { expanded.insert(e.id) } else { expanded.remove(e.id) } }
         })
     }
 
