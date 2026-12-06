@@ -78,7 +78,7 @@ public struct MacHomebrewService: HomebrewService {
 
     public func installedCasks() async -> [HomebrewCask] {
         guard let brewPath else { return [] }
-        let result = await ProcessRunner.run(brewPath, ["info", "--cask", "--json=v2", "--installed"], timeout: 60)
+        let result = await ProcessRunner.run(brewPath, ["info", "--cask", "--json=v2", "--installed"], timeout: 60, separateErrors: true)
         guard result.succeeded else { return [] }
         return (try? HomebrewCaskParser.parse(Data(result.output.utf8))) ?? []
     }
@@ -128,15 +128,19 @@ public struct MacAppProcessControl: AppProcessControlling {
 
 /// Minimal Process wrapper: no shell, combined stdout and stderr, timeout.
 enum ProcessRunner {
-    static func run(_ executable: String, _ arguments: [String], timeout: TimeInterval) async -> CommandResult {
+    /// `separateErrors`: keep stderr out of the output. Needed when the output is parsed (JSON):
+    /// brew writes progress such as "==> Downloading .../cask.jws.json" to stderr whenever its
+    /// own cache is stale, and one such line in front of the JSON made the whole answer unreadable.
+    /// stderr is then only added to the output of a command that failed, as its error message.
+    static func run(_ executable: String, _ arguments: [String], timeout: TimeInterval, separateErrors: Bool = false) async -> CommandResult {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: runSync(executable, arguments, timeout: timeout))
+                continuation.resume(returning: runSync(executable, arguments, timeout: timeout, separateErrors: separateErrors))
             }
         }
     }
 
-    static func runSync(_ executable: String, _ arguments: [String], timeout: TimeInterval) -> CommandResult {
+    static func runSync(_ executable: String, _ arguments: [String], timeout: TimeInterval, separateErrors: Bool = false) -> CommandResult {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
@@ -150,8 +154,9 @@ enum ProcessRunner {
         env["PATH"] = [dir, "/usr/bin", "/bin", "/usr/sbin", "/sbin", env["PATH"] ?? ""].joined(separator: ":")
         process.environment = env
         let pipe = Pipe()
+        let errorPipe = separateErrors ? Pipe() : pipe
         process.standardOutput = pipe
-        process.standardError = pipe
+        process.standardError = errorPipe
         process.standardInput = FileHandle.nullDevice
         do {
             try process.run()
@@ -160,10 +165,32 @@ enum ProcessRunner {
         }
         let timer = DispatchWorkItem { if process.isRunning { process.terminate() } }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
-        // Read until EOF while the process runs, so a large output cannot fill the pipe and block it.
+        // Both pipes are read until EOF while the process runs, so a large output cannot fill one and block it.
+        let errors = ErrorOutput()
+        let errorsRead = DispatchGroup()
+        if separateErrors {
+            errorsRead.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                errors.set(errorPipe.fileHandleForReading.readDataToEndOfFile())
+                errorsRead.leave()
+            }
+        }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
+        errorsRead.wait()
         timer.cancel()
-        return CommandResult(exitCode: process.terminationStatus, output: String(decoding: data, as: UTF8.self))
+        var output = String(decoding: data, as: UTF8.self)
+        if separateErrors, process.terminationStatus != 0 {
+            output += String(decoding: errors.value, as: UTF8.self)
+        }
+        return CommandResult(exitCode: process.terminationStatus, output: output)
     }
+}
+
+private final class ErrorOutput: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data = Data()
+
+    func set(_ value: Data) { lock.lock(); data = value; lock.unlock() }
+    var value: Data { lock.lock(); defer { lock.unlock() }; return data }
 }

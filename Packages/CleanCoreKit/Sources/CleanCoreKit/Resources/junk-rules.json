@@ -187,7 +187,7 @@
       "paths": ["~/Library/Caches/Homebrew/*"],
       "risk": "safe",
       "mode": "delete",
-      "reason": "Downloaded bottles and casks. Same as `brew cleanup`."
+      "reason": "Homebrew's downloads and its package index. Homebrew fetches them again when it needs them."
     },
     {
       "id": "pip-cache",

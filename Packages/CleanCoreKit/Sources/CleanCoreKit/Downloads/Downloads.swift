@@ -30,6 +30,26 @@ public struct DownloadEntry: Identifiable, Sendable, Hashable {
 public protocol DownloadSourceReader: Sendable {
     /// Download URL first, then the page it was linked from. Empty when unknown.
     func whereFroms(for url: URL) -> [String]
+    /// App that saved the file ("Telegram", "AirDrop"), from the quarantine attribute macOS
+    /// writes on files received from outside. nil when unknown.
+    func savingApp(for url: URL) -> String?
+}
+
+public extension DownloadSourceReader {
+    func savingApp(for url: URL) -> String? { nil }
+}
+
+/// The `com.apple.quarantine` attribute: "0083;5f3c1a2b;Telegram;UUID" (flags; time; app; event id).
+public enum QuarantineAttribute {
+    public static func app(from value: String) -> String? {
+        let fields = value.split(separator: ";", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard fields.count >= 3, !fields[2].isEmpty else { return nil }
+        switch fields[2] {
+        case "sharingd": return "AirDrop"
+        case "com.apple.Safari": return "Safari"
+        default: return fields[2]
+        }
+    }
 }
 
 public struct StaticDownloadSources: DownloadSourceReader {
@@ -103,14 +123,17 @@ public struct DownloadsScanner: Sendable {
             let size = info.isDirectory ? ((try? fileSystem.allocatedSizeRecursive(at: url)) ?? info.allocatedSize) : info.allocatedSize
             let isInstaller = InstallerMatcher.isInstaller(url.lastPathComponent)
             let app = isInstaller ? InstallerMatcher.match(url.lastPathComponent, apps: installedApps) : nil
-            let source = DownloadSource.host(from: sources.whereFroms(for: url))
+            // The website when the browser recorded one, else the app that saved the file.
+            let host = DownloadSource.host(from: sources.whereFroms(for: url))
+            let savedBy = host == nil ? sources.savingApp(for: url) : nil
+            let source = host ?? savedBy
             let reason: String
             if let app {
                 reason = "Installer for \(app.name), which is already installed. You can download it again if needed."
             } else if isInstaller {
                 reason = "Installer for an app that is not in Applications. Keep it if you still plan to install it."
             } else {
-                reason = source.map { "Downloaded from \($0)." } ?? "In your Downloads folder."
+                reason = host.map { "Downloaded from \($0)." } ?? savedBy.map { "Saved by \($0)." } ?? "In your Downloads folder."
             }
             let item = ScanItem(url: url, sizeBytes: size, isDirectory: info.isDirectory, moduleID: .downloads,
                                 categoryID: isInstaller ? DownloadEntry.Kind.installer.rawValue : DownloadEntry.Kind.download.rawValue,

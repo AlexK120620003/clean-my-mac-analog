@@ -81,7 +81,7 @@ public struct MacHomebrewUpdates: HomebrewUpdateService {
 
     public func outdatedCasks() async -> CommandResult {
         guard let brewPath else { return Self.missing }
-        return await ProcessRunner.run(brewPath, HomebrewUpdateCommand.outdatedArguments, timeout: 120)
+        return await ProcessRunner.run(brewPath, HomebrewUpdateCommand.outdatedArguments, timeout: 120, separateErrors: true)
     }
 
     public func upgrade(cask token: String) async -> CommandResult {

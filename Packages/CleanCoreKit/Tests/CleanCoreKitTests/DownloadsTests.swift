@@ -140,3 +140,14 @@ struct DownloadsScannerTests {
         #expect(!userFiles.check(URL(fileURLWithPath: "\(home)/Library/Mail/V10/x"), mode: .trash).isAllowed)
     }
 }
+
+@Suite("Download source from quarantine")
+struct QuarantineAttributeTests {
+    @Test func readsTheSavingApp() {
+        #expect(QuarantineAttribute.app(from: "0083;675312ab;Telegram;8A1B-22") == "Telegram")
+        #expect(QuarantineAttribute.app(from: "0081;675312ab;sharingd;") == "AirDrop")
+        #expect(QuarantineAttribute.app(from: "0086;675312ab;Microsoft Word;X\n") == "Microsoft Word")
+        #expect(QuarantineAttribute.app(from: "0081;675312ab;;X") == nil)
+        #expect(QuarantineAttribute.app(from: "garbage") == nil)
+    }
+}

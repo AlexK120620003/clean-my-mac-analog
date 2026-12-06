@@ -202,7 +202,7 @@ struct EmailCleanupView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(rows) { row in
                             EmailRowView(row: row, isSelected: model.selection.contains(row.id), isHovered: hovered == row.id,
-                                         unsubscribed: model.isUnsubscribed(row)) { model.toggle(row) }
+                                         unsubscribed: model.isUnsubscribed(row), isDraft: category == .drafts) { model.toggle(row) }
                                 .onHover { inside in hovered = inside ? row.id : (hovered == row.id ? nil : hovered) }
                         }
                     }
@@ -384,17 +384,28 @@ private struct EmailRowView: View {
     let isSelected: Bool
     let isHovered: Bool
     let unsubscribed: Bool
+    var isDraft = false
     let onToggle: () -> Void
+
+    /// A sender's initial. A message row is titled by its subject ("RE: …", "(no subject)"),
+    /// so its letter comes from the sender line instead; a draft gets a pencil.
+    private var initial: String {
+        let source = row.isMessage ? (row.subtitle.isEmpty ? row.senderEmail : row.subtitle) : row.title
+        return source.first { $0.isLetter || $0.isNumber }.map { String($0).uppercased() } ?? "@"
+    }
+
+    /// "Opened" is a share for a sender and a plain yes or no for one email; a draft was never received.
+    private var openedText: String {
+        if isDraft || row.count == 0 { return "–" }
+        if row.isMessage { return row.unreadCount > 0 ? "No" : "Yes" }
+        return "\(Int((row.readFraction * 100).rounded()))%"
+    }
 
     var body: some View {
         HStack(spacing: 12) {
             CACheckbox(isOn: isSelected, action: onToggle)
             HStack(spacing: 10) {
-                Text(String(row.title.prefix(1)).uppercased())
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Palette.accentText)
-                    .frame(width: 28, height: 28)
-                    .background(Palette.accentSoft, in: Circle())
+                avatar
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
                         Text(row.title).font(Typo.body).lineLimit(1).truncationMode(.tail)
@@ -411,9 +422,9 @@ private struct EmailRowView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(CountFormat.grouped(row.count)).font(Typo.body.monospacedDigit()).frame(width: 56, alignment: .trailing)
-            Text(row.count == 0 ? "–" : "\(Int((row.readFraction * 100).rounded()))%")
+            Text(openedText)
                 .font(Typo.caption.monospacedDigit())
-                .foregroundStyle(row.readFraction < 0.1 ? Palette.riskReview : Palette.textSecondary)
+                .foregroundStyle(!isDraft && row.readFraction < 0.1 ? Palette.riskReview : Palette.textSecondary)
                 .frame(width: 62, alignment: .trailing)
             Text(RelativeDay.string(row.latest)).font(Typo.caption).foregroundStyle(Palette.textSecondary).frame(width: 84, alignment: .leading)
             Text(ByteFormat.string(row.bytes)).font(Typo.body.monospacedDigit()).frame(width: 70, alignment: .trailing)
@@ -426,5 +437,18 @@ private struct EmailRowView: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: onToggle)
         .accessibleRow(isSelected: isSelected, action: onToggle)
+    }
+
+    private var avatar: some View {
+        Group {
+            if isDraft {
+                Image(systemName: "pencil").font(.system(size: 12, weight: .semibold))
+            } else {
+                Text(initial).font(.system(size: 13, weight: .semibold))
+            }
+        }
+        .foregroundStyle(Palette.accentText)
+        .frame(width: 28, height: 28)
+        .background(Palette.accentSoft, in: Circle())
     }
 }

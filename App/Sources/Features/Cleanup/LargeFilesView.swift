@@ -124,6 +124,10 @@ struct LargeFilesView: View {
                            selection: $model.ageMonths)
                 FilterMenu("Kind", options: [(LargeFileKind?.none, "All kinds")] + LargeFileKind.allCases.map { (Optional($0), $0.rawValue) },
                            selection: $model.kind)
+                Label("Library and hidden folders are skipped", systemImage: "info.circle")
+                    .labelStyle(TightLabelStyle())
+                    .font(Typo.caption).foregroundStyle(Palette.textTertiary).lineLimit(1)
+                    .help("Not searched: ~/Library and folders whose name starts with a dot (.venv, .cache, .next, also inside node_modules). Tools manage those files. Space Map shows what they hold.")
                 Spacer()
                 SegmentedPill([(LargeFilesModel.Grouping.kind, "By kind", nil), (.folder, "By folder", nil)], selection: $model.grouping)
             }
@@ -131,7 +135,7 @@ struct LargeFilesView: View {
             .padding(.bottom, Space.s)
 
             if model.items.isEmpty {
-                EmptyStateView(message: "No files of 50 MB or more in your home folder, outside Library.")
+                EmptyStateView(message: "No files of 50 MB or more in your home folder, outside Library and hidden folders.")
                     .topHairline()
             } else if model.groups.isEmpty {
                 EmptyStateView(symbol: Symbol.search, title: "No files match these filters",
