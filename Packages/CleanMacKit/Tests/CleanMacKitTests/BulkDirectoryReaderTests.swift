@@ -42,6 +42,13 @@ struct BulkDirectoryReaderTests {
             } else {
                 Issue.record("missing modification date for \(b.name)")
             }
+            // Birth time, used by Disk History to rebuild past days; the fixture was just made.
+            if let bc = b.created, let pc = p.created {
+                #expect(abs(bc.timeIntervalSince(pc)) < 1, "birth time of \(b.name)")
+                #expect(abs(bc.timeIntervalSinceNow) < 600, "birth time of \(b.name) is recent")
+            } else {
+                Issue.record("missing birth time for \(b.name)")
+            }
         }
         let kinds = Dictionary(uniqueKeysWithValues: bulk.map { ($0.name, $0.kind) })
         #expect(kinds["sub"] == .directory)

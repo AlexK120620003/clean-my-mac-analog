@@ -53,6 +53,10 @@ public struct DiskComparison: Sendable, Equatable {
     public var purgeableChange: Int64
     /// Measured folder changes too small to list on their own, added together.
     public var smallChanges: Int64 = 0
+    /// At least one side was reconstructed from file dates.
+    public var estimated = false
+    /// The roots both samples measured.
+    public var roots: [String] = []
 
     /// Free bytes lost between the two samples (negative when free space grew).
     public var freeLost: Int64 { fromFree - toFree }
@@ -62,7 +66,7 @@ public struct DiskComparison: Sendable, Equatable {
 
     /// Changes plus the unexplained remainder, for lists that should add up to `freeLost`.
     public func rows(limit: Int, home: String) -> [DiskChange] {
-        var rows = DiskHistoryAnalysis.limited(changes, limit: limit)
+        var rows = DiskHistoryAnalysis.limited(grouped(limit: limit, home: home), limit: limit)
         if abs(smallChanges) >= 1_000_000 {
             if let i = rows.firstIndex(where: { $0.kind == .merged && ($0.bytes > 0) == (smallChanges > 0) }) {
                 rows[i].bytes += smallChanges
@@ -74,6 +78,40 @@ public struct DiskComparison: Sendable, Equatable {
             rows.append(DiskChange(id: "#unexplained", path: "", name: "Not explained by folders", bytes: unexplained, kind: .unexplained))
         }
         return rows
+    }
+
+    /// When many small changes would end up in one big "Other" row, the tail is added up by
+    /// area instead ("Applications", "Programs", "Caches"), so the list still says where.
+    func grouped(limit: Int, home: String) -> [DiskChange] {
+        let sorted = changes.sorted { abs($0.bytes) > abs($1.bytes) }
+        guard sorted.count > limit else { return sorted }
+        let head = Array(sorted.prefix(max(1, limit / 2)))
+        let tail = sorted.dropFirst(head.count)
+        var groups: [String: [DiskChange]] = [:]
+        var order: [String] = []
+        for change in tail {
+            let key = area(of: change.path) + (change.bytes > 0 ? "+" : "-")
+            if groups[key] == nil { order.append(key) }
+            groups[key, default: []].append(change)
+        }
+        let merged: [DiskChange] = order.map { key in
+            let members = groups[key] ?? []
+            if members.count == 1 { return members[0] }
+            let path = String(key.dropLast())
+            return DiskChange(id: "#area:" + key, path: path, name: DiskHistoryNames.name(for: path, home: home),
+                              bytes: members.reduce(0) { $0 + $1.bytes }, kind: .merged,
+                              parts: Array(members.sorted { abs($0.bytes) > abs($1.bytes) }.prefix(6)))
+        }
+        return (head + merged).sorted { abs($0.bytes) > abs($1.bytes) }
+    }
+
+    /// The folder a change belongs to for grouping: one level below its root, two inside Library.
+    func area(of path: String) -> String {
+        guard let root = roots.filter({ DiskPath.isInside(path, $0) }).max(by: { $0.count < $1.count }) else { return "/" }
+        let rest = path.dropFirst(root == "/" ? 1 : root.count + 1).split(separator: "/").map(String.init)
+        guard rest.count >= 2 else { return root }
+        let depth = rest[0] == "Library" && rest.count >= 3 ? 2 : 1
+        return DiskPath.join(root, rest.prefix(depth).joined(separator: "/"))
     }
 
     /// "Docker and iOS simulators", from the biggest changes in the direction of `sign`.
@@ -119,17 +157,28 @@ public enum DiskHistoryAnalysis {
             DiskChange(id: p, path: p, name: DiskHistoryNames.name(for: p, home: home), bytes: delta(p), kind: kind,
                        before: fa[p], after: fb[p], parts: nextLevel(p))
         }
+        // Through machine-made folders down to the one item that explains them ("Data/vms/0/data" -> "Docker.raw").
+        func explaining(_ c: String) -> String {
+            var p = c
+            while !DiskHistoryNames.isMeaningful(p),
+                  let only = (children[p] ?? []).first(where: { abs(delta($0)) * 10 >= abs(delta(p)) * 9 }) {
+                p = only
+            }
+            return p
+        }
         func nextLevel(_ p: String) -> [DiskChange] {
-            (children[p] ?? []).map { c in
-                DiskChange(id: c, path: c, name: DiskHistoryNames.name(for: c, home: home), bytes: delta(c), kind: .item, before: fa[c], after: fb[c])
+            (children[p] ?? []).map { child in
+                let c = explaining(child)
+                return DiskChange(id: c, path: c, name: DiskHistoryNames.name(for: c, home: home), bytes: delta(c), kind: .item, before: fa[c], after: fb[c])
             }
             .filter { abs($0.bytes) >= minDelta / 2 }
             .sorted { abs($0.bytes) > abs($1.bytes) }
             .prefix(5).map { $0 }
         }
-        // Goes down while one subfolder explains the change, stops where it spreads out.
+        // Goes down while one subfolder explains the change, stops where it spreads out, and
+        // never into machine-made insides (device ids, image internals).
         func attribute(_ p: String) -> [DiskChange] {
-            let kids = (children[p] ?? []).filter { abs(delta($0)) >= minDelta }
+            let kids = (children[p] ?? []).filter { abs(delta($0)) >= minDelta && DiskHistoryNames.isMeaningful($0) }
             let picks = kids.flatMap(attribute)
             guard !picks.isEmpty else { return [item(p)] }
             var out = picks
@@ -153,7 +202,8 @@ public enum DiskHistoryAnalysis {
         let lost = a.free - b.free
         return DiskComparison(fromDate: a.date, toDate: b.date, fromFree: a.free, toFree: b.free, changes: changes,
                               unexplained: lost - measured, purgeableChange: b.purgeable - a.purgeable,
-                              smallChanges: measured - changes.reduce(0) { $0 + $1.bytes })
+                              smallChanges: measured - changes.reduce(0) { $0 + $1.bytes },
+                              estimated: a.isEstimated || b.isEstimated, roots: roots)
     }
 
     /// The `limit` biggest changes; the rest of each sign merged into one "Other" row.
@@ -218,18 +268,20 @@ public struct DiskEvent: Sendable, Equatable, Identifiable {
     /// Real cleanups that day (not dry runs).
     public var cleanups: [OperationRecord]
     public var title: String
+    /// The day lies in the reconstructed part of the history.
+    public var estimated = false
 }
 
 /// One entry of the day-by-day feed, newest first.
 public enum DiskFeedEntry: Sendable, Equatable, Identifiable {
     case event(DiskEvent)
     /// Days without a big change, added together.
-    case quiet(from: Date, to: Date, days: Int, freeChange: Int64, note: String?)
+    case quiet(from: Date, to: Date, days: Int, freeChange: Int64, note: String?, estimated: Bool)
 
     public var id: String {
         switch self {
         case let .event(e): "e\(e.day.timeIntervalSince1970)"
-        case let .quiet(from, _, _, _, _): "q\(from.timeIntervalSince1970)"
+        case let .quiet(from, _, _, _, _, _): "q\(from.timeIntervalSince1970)"
         }
     }
 }
@@ -256,6 +308,9 @@ public struct DiskTimeline: Sendable, Equatable {
     public var endFree: Int64
     /// True when the history is shorter than the period.
     public var isPartial: Bool
+    /// The history up to this moment is reconstructed from file dates; nil when none of the
+    /// period is.
+    public var estimatedUntil: Date?
 
     public var freeChange: Int64 { endFree - startFree }
     public var spanDays: Double { max(end.timeIntervalSince(start) / 86_400, 1.0 / 24) }
@@ -279,13 +334,19 @@ extension DiskHistoryAnalysis {
         var all = samples.sorted { $0.date < $1.date }
         if let live, (all.last?.date ?? .distantPast) < live.date { all.append(live) }
         guard let first = all.first, let last = all.last else { return nil }
-        let periodStart = now.addingTimeInterval(-Double(period.days) * 86_400)
+        // Whole days: "7 days" starts at midnight a week ago.
+        let periodStart = calendar.startOfDay(for: now.addingTimeInterval(-Double(period.days) * 86_400))
         let start = max(periodStart, first.date)
         let anchor = all.last { $0.date <= start }
         var points: [DiskHistoryPoint] = []
         if let anchor { points.append(DiskHistoryPoint(date: start, free: anchor.free)) }
         points += all.filter { $0.date > start }.map { DiskHistoryPoint(date: $0.date, free: $0.free) }
         let folderSamples = all.filter(\.hasFolders)
+        var estimatedUntil: Date?
+        if let lastEstimate = all.last(where: \.isEstimated)?.date, lastEstimate > start {
+            // Up to the first real reading: the change from the last estimate to it is estimated too.
+            estimatedUntil = all.first { !$0.isEstimated && $0.date > lastEstimate }?.date ?? lastEstimate
+        }
         let realCleanups = cleanups.filter { !$0.dryRun && $0.succeededCount > 0 && $0.mode == .delete }
 
         // Days.
@@ -321,7 +382,8 @@ extension DiskHistoryAnalysis {
                 }
                 let dayCleanups = realCleanups.filter { $0.date >= day && $0.date < next }
                 events.append(DiskEvent(day: day, time: stepTo, freeChange: change, comparison: comparison, cleanups: dayCleanups,
-                                        title: eventTitle(change: change, comparison: comparison, cleanups: dayCleanups)))
+                                        title: eventTitle(change: change, comparison: comparison, cleanups: dayCleanups),
+                                        estimated: estimatedUntil.map { stepTo <= $0 } ?? false))
             }
             day = next
         }
@@ -340,7 +402,8 @@ extension DiskHistoryAnalysis {
                let c = compare(a, b, home: home) {
                 note = c.headline(losing: sum <= 0).map { "mostly \($0)" }
             }
-            feed.append(.quiet(from: firstDay.day, to: lastDay.day, days: run.count, freeChange: sum, note: note))
+            feed.append(.quiet(from: firstDay.day, to: lastDay.day, days: run.count, freeChange: sum, note: note,
+                               estimated: estimatedUntil.map { firstDay.day < $0 } ?? false))
             run = []
         }
         for d in days.reversed() {
@@ -361,7 +424,8 @@ extension DiskHistoryAnalysis {
         }
         let startFree = points.first?.free ?? last.free
         return DiskTimeline(period: period, start: start, end: max(now, last.date), points: points, days: days, events: events, feed: feed,
-                            comparison: comparison, startFree: startFree, endFree: last.free, isPartial: periodStart < first.date)
+                            comparison: comparison, startFree: startFree, endFree: last.free, isPartial: periodStart < first.date,
+                            estimatedUntil: estimatedUntil)
     }
 
     static func eventTitle(change: Int64, comparison: DiskComparison?, cleanups: [OperationRecord]) -> String {

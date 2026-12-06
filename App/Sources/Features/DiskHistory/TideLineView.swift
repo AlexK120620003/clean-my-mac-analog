@@ -110,7 +110,9 @@ struct TideLineView: View {
             return HistoryFormat.signed(event.freeChange) + " free space that day"
         }
         guard let c = comparison else { return "" }
-        return HistoryFormat.day(c.fromDate) + " – " + HistoryFormat.day(c.toDate)
+        // A reading at the very end of a day stands for the next morning.
+        let from = c.fromDate.addingTimeInterval(1)
+        return HistoryFormat.day(max(from, timeline.start)) + " – " + HistoryFormat.day(c.toDate)
     }
 }
 
@@ -174,6 +176,7 @@ struct FreeSpaceChart: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let samples = 96
+    static let trailingRoom: CGFloat = 44
     private let topInset: CGFloat = 26
     private let bottomInset: CGFloat = 8
 
@@ -181,16 +184,25 @@ struct FreeSpaceChart: View {
         let scale = ChartScale(timeline: timeline, count: Self.samples)
         VStack(spacing: 6) {
             GeometryReader { geo in
-                let plot = CGRect(x: 0, y: topInset, width: geo.size.width, height: geo.size.height - topInset - bottomInset)
+                // Room on the right for the size labels and for event labels near "now".
+                let plot = CGRect(x: 0, y: topInset, width: geo.size.width - Self.trailingRoom, height: geo.size.height - topInset - bottomInset)
                 ZStack(alignment: .topLeading) {
                     gridLine(at: plot.minY)
                     gridLine(at: plot.maxY)
                     axisLabel(scale.hiLabel).position(x: geo.size.width - 28, y: plot.minY - 10)
-                    Group {
-                        SeriesShape(values: scale.ys, closed: true)
+                    let xe = timeline.estimatedUntil.map { scale.x($0) } ?? 0
+                    ZStack(alignment: .topLeading) {
+                        let area = SeriesShape(values: scale.ys, closed: true)
                             .fill(LinearGradient(colors: [Palette.accent.opacity(0.38), Palette.accent.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+                        // Reconstructed part: fainter fill and a dashed line.
+                        area.opacity(0.45).mask(alignment: .leading) { Self.band(plot.width * xe) }
+                        area.mask(alignment: .trailing) { Self.band(plot.width * (1 - xe)) }
+                        SeriesShape(values: scale.ys, closed: false)
+                            .stroke(Palette.accent.opacity(0.8), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: [5, 4]))
+                            .mask(alignment: .leading) { Self.band(plot.width * xe) }
                         SeriesShape(values: scale.ys, closed: false)
                             .stroke(Palette.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                            .mask(alignment: .trailing) { Self.band(plot.width * (1 - xe)) }
                     }
                     .frame(width: plot.width, height: plot.height)
                     // Mask before moving down: a mask after the offset keeps the old frame and
@@ -198,6 +210,17 @@ struct FreeSpaceChart: View {
                     .mask(alignment: .leading) { Rectangle().frame(width: geo.size.width * reveal).padding(.bottom, -bottomInset - 2) }
                     .offset(y: plot.minY)
 
+                    if let until = timeline.estimatedUntil, scale.x(until) > 0.16 {
+                        let xe = scale.x(until) * plot.width
+                        Path { p in
+                            p.move(to: CGPoint(x: xe, y: plot.minY))
+                            p.addLine(to: CGPoint(x: xe, y: plot.maxY))
+                        }
+                        .stroke(Palette.textTertiary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                        Text("Estimated from file dates").font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+                            .fixedSize()
+                            .position(x: xe / 2, y: plot.minY - 10)
+                    }
                     if ByteFormat.string(scale.loLabel) != ByteFormat.string(scale.hiLabel) {
                         axisLabel(scale.loLabel).position(x: geo.size.width - 28, y: plot.maxY + 2)
                     }
@@ -225,12 +248,18 @@ struct FreeSpaceChart: View {
             }
             .font(.system(size: 11))
             .foregroundStyle(Palette.textTertiary)
+            .padding(.trailing, Self.trailingRoom)
         }
         .onAppear {
             if reduceMotion { reveal = 1 } else { withAnimation(.easeOut(duration: 1.4)) { reveal = 1 } }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Free space chart")
+    }
+
+    /// A mask band of the given width, tall enough for the area's overshoot below the plot.
+    static func band(_ width: CGFloat) -> some View {
+        Rectangle().frame(width: max(0, width)).padding(.bottom, -12)
     }
 
     private func axisLabel(_ bytes: Int64) -> some View {
@@ -327,7 +356,7 @@ private struct EventDot: View {
         Button(action: action) {
             Circle()
                 .fill(Palette.surfaceCard)
-                .overlay(Circle().strokeBorder(color, lineWidth: 3))
+                .overlay(Circle().strokeBorder(color, style: StrokeStyle(lineWidth: 3, dash: event.estimated ? [3, 2] : [])))
                 .frame(width: selected ? 18 : hovering ? 16 : 13, height: selected ? 18 : hovering ? 16 : 13)
                 .frame(width: 26, height: 26)
                 .contentShape(Circle())
@@ -351,7 +380,7 @@ private struct EventDot: View {
         .animation(Motion.highlight, value: selected)
         .animation(.easeOut(duration: 0.15), value: hovering)
         .onAppear { withAnimation(.spring(response: 0.4, dampingFraction: 0.55).delay(delay)) { shown = true } }
-        .help(HistoryFormat.day(event.day) + ": " + event.title)
+        .help(HistoryFormat.day(event.day) + ": " + event.title + (event.estimated ? " (estimated)" : ""))
         .accessibilityLabel("\(HistoryFormat.day(event.day)), \(HistoryFormat.signed(event.freeChange)), \(event.title)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

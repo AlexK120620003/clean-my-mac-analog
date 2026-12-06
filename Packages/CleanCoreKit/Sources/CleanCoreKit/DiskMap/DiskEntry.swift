@@ -22,6 +22,8 @@ public struct DiskEntry: Sendable, Hashable {
     public let modified: Date?
     /// Last access time. Unreliable on macOS (noatime-like behaviour), only a fallback.
     public let accessed: Date?
+    /// Birth time: when the file appeared on this disk (a copy made by Finder keeps the original's).
+    public let created: Date?
     /// Device (volume) id. Used to stay on one volume and to dedupe hard links.
     public let device: Int64
     public let inode: UInt64
@@ -36,6 +38,7 @@ public struct DiskEntry: Sendable, Hashable {
         allocatedSize: Int64,
         modified: Date?,
         accessed: Date? = nil,
+        created: Date? = nil,
         device: Int64,
         inode: UInt64,
         linkCount: UInt32 = 1,
@@ -46,6 +49,7 @@ public struct DiskEntry: Sendable, Hashable {
         self.allocatedSize = allocatedSize
         self.modified = modified
         self.accessed = accessed
+        self.created = created
         self.device = device
         self.inode = inode
         self.linkCount = linkCount
@@ -138,9 +142,11 @@ public struct PosixDirectoryReader: DirectoryReader {
         #if canImport(Darwin)
         let mtime = st.st_mtimespec
         let atime = st.st_atimespec
+        let created: Date? = Date(timeIntervalSince1970: Double(st.st_birthtimespec.tv_sec) + Double(st.st_birthtimespec.tv_nsec) / 1e9)
         #else
         let mtime = st.st_mtim
         let atime = st.st_atim
+        let created: Date? = nil
         #endif
         return DiskEntry(
             name: name,
@@ -148,6 +154,7 @@ public struct PosixDirectoryReader: DirectoryReader {
             allocatedSize: kind == .directory ? 0 : Int64(st.st_blocks) * 512,
             modified: Date(timeIntervalSince1970: Double(mtime.tv_sec) + Double(mtime.tv_nsec) / 1e9),
             accessed: Date(timeIntervalSince1970: Double(atime.tv_sec) + Double(atime.tv_nsec) / 1e9),
+            created: created,
             device: Int64(truncatingIfNeeded: st.st_dev),
             inode: UInt64(truncatingIfNeeded: st.st_ino),
             linkCount: UInt32(truncatingIfNeeded: st.st_nlink)

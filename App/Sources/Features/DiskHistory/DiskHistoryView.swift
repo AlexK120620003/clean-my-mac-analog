@@ -31,7 +31,13 @@ struct DiskHistoryView: View {
             }
             if let timeline = model.timeline, timeline.points.count >= 2 {
                 VStack(spacing: Space.s) {
-                    if timeline.isPartial && !app.env.isDemo {
+                    if model.isBackfilling {
+                        InfoCallout("Reconstructing the last two weeks from when the files on your disk appeared. This takes a minute.", symbol: "clock.arrow.circlepath")
+                            .padding(.horizontal, Space.gutter)
+                    } else if let until = timeline.estimatedUntil, !app.env.isDemo {
+                        InfoCallout(estimatedText(until, partial: timeline.isPartial ? timeline.start : nil), symbol: "clock.arrow.circlepath")
+                            .padding(.horizontal, Space.gutter)
+                    } else if timeline.isPartial && !app.env.isDemo {
                         InfoCallout(partialText(timeline), symbol: "clock")
                             .padding(.horizontal, Space.gutter)
                     }
@@ -59,10 +65,19 @@ struct DiskHistoryView: View {
         if app.env.isDemo { return "Sample data" }
         guard let first = model.firstReading else { return nil }
         var parts = ["Since " + first.formatted(.dateTime.month(.abbreviated).day())]
+        if let measured = model.firstMeasured, measured > first {
+            parts = ["Measured since " + measured.formatted(.dateTime.month(.abbreviated).day()) + ", estimated before"]
+        }
         if let check = model.lastFolderCheck {
             parts.append("folders checked " + check.formatted(.relative(presentation: .named)))
         }
         return parts.joined(separator: " · ")
+    }
+
+    private func estimatedText(_ until: Date, partial: Date?) -> String {
+        let when = until.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+        let since = partial.map { " History starts " + $0.formatted(.dateTime.month(.abbreviated).day()) + "." } ?? ""
+        return "Until \(when) the history is reconstructed from when the files on your disk appeared (dashed). It can be off both ways: files deleted since and files that grew in place (disk images, databases) are missing, and a replaced file, like an updated app, counts as new.\(since)"
     }
 
     private func partialText(_ t: DiskTimeline) -> String {
@@ -124,6 +139,9 @@ enum HistoryFormat {
         switch change.kind {
         case .unexplained:
             var text = "Space no folder accounts for: macOS itself, local Time Machine snapshots and purgeable space. macOS manages these and frees them when it needs room."
+            if comparison?.estimated == true {
+                text += " In the reconstructed part it also holds files deleted since and files that grew in place."
+            }
             if let p = comparison?.purgeableChange, abs(p) >= 100_000_000 { text += " Purgeable space changed by \(signed(p))." }
             return text
         case .notMeasured: return "Free space changed after the last folder check. The next check shows where it went."

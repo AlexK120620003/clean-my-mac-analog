@@ -74,7 +74,7 @@ struct ChronicleView: View {
                     Spacer()
                     SegmentedPill([(false, "Every change", nil), (true, "Big days only", nil)], selection: $bigOnly)
                 }
-                DailyBars(days: timeline.days)
+                DailyBars(days: timeline.days, estimatedUntil: timeline.estimatedUntil)
                     .frame(height: 84)
                 HStack {
                     Text(HistoryFormat.day(timeline.start))
@@ -96,6 +96,7 @@ struct ChronicleView: View {
 /// One bar per day around a middle line: down for space taken, up for space back.
 private struct DailyBars: View {
     let days: [DiskDay]
+    let estimatedUntil: Date?
     @State private var grown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -124,6 +125,7 @@ private struct DailyBars: View {
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .opacity(estimatedUntil.map { day.day < $0 } ?? false ? 0.55 : 1)
                     .contentShape(Rectangle())
                     .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.75).delay(Double(index) * 0.018), value: grown)
                     .help(HistoryFormat.day(day.day) + ": " + (day.freeChange.map(HistoryFormat.signed) ?? "no reading"))
@@ -151,7 +153,7 @@ private struct FeedRow: View {
                 case let .event(e):
                     Text(HistoryFormat.weekday(e.day)).font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
                     Text(HistoryFormat.day(e.day)).font(Typo.captionMedium).foregroundStyle(Palette.textPrimary)
-                case let .quiet(_, to, _, _, _):
+                case let .quiet(_, to, _, _, _, _):
                     Text(HistoryFormat.day(to)).font(Typo.caption).foregroundStyle(Palette.textTertiary)
                 }
             }
@@ -184,10 +186,10 @@ private struct FeedRow: View {
         case let .event(e):
             EventCard(event: e, expanded: $expanded, home: home)
                 .padding(.vertical, 6)
-        case let .quiet(from, to, days, change, note):
+        case let .quiet(from, to, days, change, note, estimated):
             let range = from == to ? HistoryFormat.day(from) : HistoryFormat.day(from) + " – " + HistoryFormat.day(to)
             (Text("\(days) quiet \(days == 1 ? "day" : "days"), \(range) · ") + Text(HistoryFormat.signed(change)).monospacedDigit()
-                + Text(note.map { ", \($0)" } ?? ""))
+                + Text(note.map { ", \($0)" } ?? "") + Text(estimated ? " (estimated)" : ""))
                 .font(Typo.callout)
                 .foregroundStyle(Palette.textTertiary)
                 .padding(.top, 12).padding(.bottom, 12).padding(.leading, 4)
@@ -213,7 +215,13 @@ private struct EventCard: View {
                         .foregroundStyle(event.freeChange < 0 ? Palette.riskCaution : Palette.accentText)
                         .frame(width: 96, alignment: .leading)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(event.title).font(Typo.bodyMedium).foregroundStyle(Palette.textPrimary)
+                        HStack(spacing: 6) {
+                            Text(event.title).font(Typo.bodyMedium).foregroundStyle(Palette.textPrimary)
+                            if event.estimated {
+                                Tag(text: "Estimated", symbol: "clock.arrow.circlepath")
+                                    .help("Reconstructed from when the files appeared on the disk")
+                            }
+                        }
                         Text(summary).font(Typo.caption).foregroundStyle(Palette.textSecondary).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

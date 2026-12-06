@@ -17,11 +17,14 @@ public struct DiskSample: Codable, Sendable, Equatable {
     /// The roots the folder sizes cover ("/Users/alex", "/Applications"). A path is compared
     /// between two samples only when both cover it.
     public var roots: [String]?
-    /// How the folder sizes were measured: "walk" (the daily check) or "spaceMap" (a Space Map scan).
+    /// How the folder sizes were measured: "walk" (the daily check), "spaceMap" (a Space Map scan)
+    /// or "fileDates" (reconstructed afterwards, see `DiskHistoryBackfill`).
     public var source: String?
+    /// Reconstructed from file dates rather than measured at the time.
+    public var estimated: Bool?
 
     public init(date: Date, free: Int64, purgeable: Int64, total: Int64,
-                folders: [String: Int64]? = nil, roots: [String]? = nil, source: String? = nil) {
+                folders: [String: Int64]? = nil, roots: [String]? = nil, source: String? = nil, estimated: Bool? = nil) {
         self.date = date
         self.free = free
         self.purgeable = purgeable
@@ -29,7 +32,10 @@ public struct DiskSample: Codable, Sendable, Equatable {
         self.folders = folders
         self.roots = roots
         self.source = source
+        self.estimated = estimated
     }
+
+    public var isEstimated: Bool { estimated == true }
 
     public var hasFolders: Bool { folders != nil && !(roots ?? []).isEmpty }
 
@@ -280,13 +286,36 @@ public enum DiskHistoryNames {
         ".cargo": "Cargo",
         "Mail": "Mail",
         "Messages": "Messages",
+        "claudevm.bundle": "Claude virtual machine",
+        ".build": "Swift build folder",
+        ".claude": "Claude Code",
+        "worktrees": "Git worktrees",
     ]
+
+    /// Folders whose insides are machine-made (device ids, image internals): a change is
+    /// reported on the folder above them, not split across dozens of look-alike subfolders.
+    private static let opaque: Set<String> = [
+        "Data", "data", "vms", "Devices", "Symbols", "private", "var", "usr", "System", "Volumes", "Images",
+        "Contents", "Resources", "default", "files", "storage", "tmp", "Frameworks", "lib", "objects", "blobs",
+        "arm64e", "arm64", "x86_64",
+    ]
+
+    /// False for folders not worth naming on their own (see `opaque`, UUIDs, numbers).
+    public static func isMeaningful(_ path: String) -> Bool {
+        let last = (path as NSString).lastPathComponent
+        if known[last] != nil { return true }
+        if opaque.contains(last) || (!last.isEmpty && last.allSatisfy(\.isNumber)) { return false }
+        // Hash-named cache entries ("670c1461c29885f9aa22…").
+        if last.prefix(while: \.isHexDigit).count >= 20 { return false }
+        return !(last.count == 36 && last.filter { $0 == "-" }.count == 4)
+    }
 
     /// Folder names that say nothing on their own ("Data", "vms", "0"): the name comes from the
     /// nearest parent that does.
     private static let generic: Set<String> = [
         "Data", "data", "vms", "default", "Default", "files", "Files", "storage", "Storage", "Library",
         "Support", "Documents", "tmp", "Contents", "Resources", "Volumes", "Images", "Devices", "Backup",
+        "private", "var", "Symbols", "System", "usr", "lib",
     ]
 
     public static func name(for path: String, home: String) -> String {

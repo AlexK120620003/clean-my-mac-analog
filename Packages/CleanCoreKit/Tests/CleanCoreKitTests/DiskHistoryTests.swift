@@ -30,15 +30,18 @@ struct DiskHistoryTests {
         ])
         let c = try #require(DiskHistoryAnalysis.compare(a, b, home: home))
         #expect(c.freeLost == 8 * gb)
-        #expect(c.changes.first?.path == docker)
-        #expect(c.changes.first?.name == "Docker disk image")
+        // Attribution stops above Docker's machine-made insides; the detail goes down to the file.
+        #expect(c.changes.first?.path == home + "/Library/Containers/com.docker.docker")
+        #expect(c.changes.first?.name == "Docker")
+        #expect(c.changes.first?.parts.first?.path == docker)
+        #expect(c.changes.first?.parts.first?.name == "Docker disk image")
         #expect(c.changes.first?.bytes == 6 * gb)
         #expect(c.changes.contains { $0.path == home + "/Downloads" && $0.bytes == gb })
         // 7 GB measured in folders, 8 GB of free space lost: 1 GB is not explained.
         #expect(c.unexplained == gb)
         let rows = c.rows(limit: 8, home: home)
         #expect(rows.reduce(0) { $0 + $1.bytes } == c.freeLost)
-        #expect(c.headline(losing: true) == "Docker disk image")
+        #expect(c.headline(losing: true) == "Docker")
     }
 
     @Test func comparisonOnlyUsesRootsBothSamplesCover() throws {
@@ -149,6 +152,9 @@ struct DiskHistoryTests {
         #expect(DiskHistoryNames.name(for: home + "/Pictures/Photos Library.photoslibrary", home: home) == "Photos Library")
         #expect(DiskHistoryNames.name(for: home, home: home) == "Home folder")
         #expect(DiskHistoryNames.name(for: home + "/Library", home: home) == "Library")
+        #expect(!DiskHistoryNames.isMeaningful(home + "/.nuget/670c1461c29885f9aa22c281d8b7da90845b38e4$ps.json"))
+        #expect(!DiskHistoryNames.isMeaningful(home + "/Library/Developer/CoreSimulator/Devices"))
+        #expect(DiskHistoryNames.isMeaningful(home + "/Library"))
     }
 
     @Test func demoTimelineFindsTheStory() throws {
@@ -163,7 +169,7 @@ struct DiskHistoryTests {
         #expect(month.events.contains { $0.title.contains("iOS simulators") })
         #expect(month.events.contains { $0.freeChange > 0 })
         let c = try #require(month.comparison)
-        #expect(c.changes.first?.name == "Docker disk image")
+        #expect(c.changes.first?.name == "Docker")
         // The rows add up to the free space lost between the two folder checks.
         let rows = c.rows(limit: 7, home: home)
         #expect(abs(rows.reduce(0) { $0 + $1.bytes } - c.freeLost) < 1000)
@@ -185,5 +191,77 @@ struct DiskHistoryTests {
         #expect(t.points.count == 2)
         #expect(t.daysUntilFull == nil)
         #expect(t.comparison == nil)
+    }
+}
+
+@Suite("Disk History backfill")
+struct DiskHistoryBackfillTests {
+    let home = "/Users/t"
+    let gb: Int64 = 1_000_000_000
+
+    @Test func reconstructsDaysFromFileBirthTimes() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let day0 = Date(timeIntervalSince1970: 1_796_000_000).addingTimeInterval(0)
+        let start = calendar.startOfDay(for: day0)
+        let now = start.addingTimeInterval(4 * 86_400 + 3600)   // day 4, 01:00
+        let docker = home + "/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"
+        let current = DiskSample(date: now, free: 100 * gb, purgeable: 0, total: 500 * gb, folders: [
+            home: 80 * gb, home + "/Downloads": 5 * gb, home + "/Library": 40 * gb, docker: 20 * gb,
+            home + "/Library/Containers/com.docker.docker": 20 * gb,
+        ], roots: [home], source: "walk")
+        let born = [
+            BornFile(path: home + "/Downloads/movie.mov", bytes: 3 * gb, created: start.addingTimeInterval(1 * 86_400 + 600)),   // day 1
+            BornFile(path: docker, bytes: 20 * gb, created: start.addingTimeInterval(-30 * 86_400)),                             // old: ignored
+            BornFile(path: home + "/Library/Caches/x", bytes: 2 * gb, created: start.addingTimeInterval(3 * 86_400 + 60)),        // day 3
+        ]
+        let cleanup = OperationRecord(date: start.addingTimeInterval(2 * 86_400 + 100), module: .junk, mode: .delete, dryRun: false,
+                                      succeededCount: 2, failedCount: 0, skippedCount: 0, bytesEstimated: gb, bytesMeasured: gb,
+                                      paths: [home + "/Library/Logs/a.log", home + "/Library/Logs/b.log"], failures: [])
+        let samples = DiskHistoryBackfill.samples(current: current, born: born, cleanups: [cleanup], start: start, until: now, calendar: calendar)
+        // End of day 0, 1, 2 and 3; day 4 is not over before "now".
+        #expect(samples.count == 4)
+        #expect(samples.allSatisfy { $0.isEstimated && $0.hasFolders })
+        // End of day 0: the movie and the cache file were not there, the logs were.
+        #expect(samples[0].free == 100 * gb + 5 * gb - gb)
+        #expect(samples[0].folders?[home + "/Downloads"] == 2 * gb)
+        #expect(samples[0].folders?[home + "/Library"] == 40 * gb - 2 * gb + gb)
+        // End of day 3: everything is there.
+        #expect(samples[3].free == 100 * gb)
+
+        let all = samples + [current]
+        let t = try #require(DiskHistoryAnalysis.timeline(all, period: .week, live: nil, home: home, now: now, calendar: calendar))
+        #expect(t.estimatedUntil == now)
+        let movieDay = try #require(t.events.first { $0.freeChange == -3 * gb })
+        #expect(movieDay.estimated)
+        #expect(movieDay.comparison?.changes.first?.path == home + "/Downloads")
+        #expect(movieDay.comparison?.estimated == true)
+        #expect(t.events.contains { $0.freeChange == gb })
+    }
+
+    @Test func commonFolderOfCleanupPaths() {
+        #expect(DiskHistoryBackfill.commonFolder(["/a/b/c/x", "/a/b/d/y"]) == "/a/b")
+        #expect(DiskHistoryBackfill.commonFolder(["/a/b/x"]) == "/a/b")
+        #expect(DiskHistoryBackfill.commonFolder([]) == "/")
+    }
+}
+
+@Suite("Disk History grouping")
+struct DiskHistoryGroupingTests {
+    @Test func manySmallChangesAreAddedUpByArea() {
+        let home = "/Users/t"
+        let gb: Int64 = 1_000_000_000
+        var changes = [DiskChange(id: "vm", path: home + "/Library/Application Support/Claude/vm", name: "vm", bytes: 12 * gb, kind: .item)]
+        for i in 0..<8 {
+            changes.append(DiskChange(id: "a\(i)", path: "/Applications/App\(i).app", name: "App\(i)", bytes: gb + Int64(i), kind: .item))
+            changes.append(DiskChange(id: "p\(i)", path: home + "/Programs/P\(i)/.build", name: ".build", bytes: gb / 2 + Int64(i), kind: .item))
+        }
+        let c = DiskComparison(fromDate: Date(), toDate: Date(), fromFree: 0, toFree: 0, changes: changes, unexplained: 0,
+                               purgeableChange: 0, roots: [home, "/Applications"])
+        let rows = c.rows(limit: 8, home: home)
+        #expect(rows.count <= 8)
+        #expect(rows.contains { $0.kind == .merged && $0.name == "Applications" && $0.parts.count >= 4 })
+        #expect(rows.contains { $0.kind == .merged && $0.name == "Programs" })
+        #expect(rows.reduce(0) { $0 + $1.bytes } == changes.reduce(0) { $0 + $1.bytes })
     }
 }
