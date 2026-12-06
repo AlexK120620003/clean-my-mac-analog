@@ -43,10 +43,12 @@ final class StartupModel {
 
     // MARK: Loading
 
-    /// First visit: tries BTM without admin (works on some macOS releases), then scans launchd.
+    /// First visit: scans launchd. Login items wait for "Show login items" (`unlockLoginItems`):
+    /// asking `sfltool` for them without admin rights does not fail quietly on current macOS, it
+    /// puts up a system password dialog that explains nothing, and nobody asked for it.
     func loadIfNeeded() async {
         guard !hasLoaded, !isLoading else { return }
-        await reload(readBTM: true)
+        await reload()
     }
 
     func reset(env: AppEnvironment) {
@@ -59,13 +61,9 @@ final class StartupModel {
         newIDs = []
     }
 
-    func reload(readBTM: Bool = false) async {
+    func reload() async {
         isLoading = true
         defer { isLoading = false }
-        if readBTM {
-            let dump = await env.launchItems.readBackgroundTasks(admin: false)
-            apply(dump)
-        }
         items = await env.launchItems.scan(btm: btmRecords)
         hasLoaded = true
         updateNewBadges()

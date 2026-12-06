@@ -46,7 +46,7 @@ struct SecurityView: View {
 
     private var meta: String? {
         guard let date = model.checkedAt else { return nil }
-        let concerns = model.concerns
+        let concerns = model.concerns(in: model.entries(startup: app.startup))
         return "Checked \(date.formatted(.relative(presentation: .named))) · "
             + (concerns == 0 ? "nothing needs a look" : "\(concerns) to look at")
             + (app.env.isDemo ? " · demo data" : "")
@@ -91,18 +91,28 @@ struct SecurityView: View {
     @ViewBuilder
     private var persistence: some View {
         @Bindable var model = model
-        let concerns = model.entries.filter(\.needsAttention).count
+        let entries = model.entries(startup: app.startup)
+        let concerns = entries.filter(\.needsAttention)
+        let visible = model.onlyConcerns ? concerns : entries
         HStack(alignment: .firstTextBaseline) {
             PageSectionTitle(title: "Persistence audit", detail: "Auto-starting items, extensions and profiles")
-            SegmentedPill([(false, "All (\(model.entries.count))", nil), (true, "To look at (\(concerns))", nil)], selection: $model.onlyConcerns)
+            SegmentedPill([(false, "All (\(entries.count))", nil), (true, "To look at (\(concerns.count))", nil)], selection: $model.onlyConcerns)
         }
-        if model.visibleEntries.isEmpty {
-            InfoCallout(model.entries.isEmpty ? "Nothing is set up to start by itself." : "Nothing here needs a look: every item is signed and its program exists.",
+        if !app.startup.btmStatus.isLoaded {
+            HStack(spacing: 10) {
+                InfoCallout("Login items are not in this list yet: macOS shows them only to an administrator. Unlock them once on the Startup Items screen.",
+                            symbol: Symbol.admin)
+                Button("Startup Items") { app.selection = .startupItems }
+                    .buttonStyle(CAButtonStyle(.secondary))
+            }
+        }
+        if visible.isEmpty {
+            InfoCallout(entries.isEmpty ? "Nothing is set up to start by itself." : "Nothing here needs a look: every item is signed and its program exists.",
                         symbol: Symbol.checkCircle)
         } else {
             VStack(spacing: 0) {
                 TableHeader(columns: [Column("Item"), Column("Kind", 150), Column("Signature", 160), Column("", 110, .trailing)])
-                ForEach(model.visibleEntries) { persistenceRow($0) }
+                ForEach(visible) { persistenceRow($0) }
             }
             .tideSurface(radius: Radius.card)
             .clipShape(RoundedRectangle(cornerRadius: Radius.card))

@@ -84,8 +84,8 @@ final class SmartScanModel {
         let maintenance = self.maintenance
         let volume = app.volume
         Task { [weak self] in
-            // First visit reads Background Task Management too, like the Startup Items screen.
-            await startup.reload(readBTM: !startup.hasLoaded)
+            // launchd items only: login items need the password prompt, which a scan never shows.
+            await startup.reload()
             self?.pendingAreas.remove(.startupItems)
         }
         Task { [weak self] in

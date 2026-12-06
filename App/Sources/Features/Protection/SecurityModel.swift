@@ -12,7 +12,9 @@ import Observation
 final class SecurityModel {
     private(set) var env: AppEnvironment
     private(set) var checks: [ProtectionCheck] = []
-    private(set) var entries: [PersistenceEntry] = []
+    /// System extensions, profiles, browser extensions and cron jobs. Startup items are added
+    /// from the Startup Items model each time, so unlocking login items there shows up here too.
+    private(set) var other: [PersistenceEntry] = []
     private(set) var hasLoaded = false
     private(set) var isLoading = false
     private(set) var checkedAt: Date?
@@ -27,14 +29,20 @@ final class SecurityModel {
     func reset(env: AppEnvironment) {
         self.env = env
         checks = []
-        entries = []
+        other = []
         hasLoaded = false
         checkedAt = nil
         hashing = []
     }
 
-    var concerns: Int { entries.filter(\.needsAttention).count + checks.filter { $0.state == .off }.count }
-    var visibleEntries: [PersistenceEntry] { onlyConcerns ? entries.filter(\.needsAttention) : entries }
+    func entries(startup: StartupModel) -> [PersistenceEntry] {
+        let home = env.fileSystem.homeDirectory.path
+        return PersistenceAudit.sorted(startup.items.map { PersistenceAudit.entry(for: $0, home: home) } + other)
+    }
+
+    func concerns(in entries: [PersistenceEntry]) -> Int {
+        entries.filter(\.needsAttention).count + checks.filter { $0.state == .off }.count
+    }
 
     func loadIfNeeded(startup: StartupModel) async {
         guard !hasLoaded, !isLoading else { return }
@@ -59,9 +67,8 @@ final class SecurityModel {
         }.value
         if rescanStartup, startup.hasLoaded { await startup.reload() } else { await startup.loadIfNeeded() }
         let (checks, other) = await system
-        let home = env.fileSystem.homeDirectory.path
         self.checks = checks
-        entries = PersistenceAudit.sorted(startup.items.map { PersistenceAudit.entry(for: $0, home: home) } + other)
+        self.other = other
         checkedAt = Date()
         hasLoaded = true
     }
