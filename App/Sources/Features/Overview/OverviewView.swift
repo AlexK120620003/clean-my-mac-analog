@@ -197,7 +197,9 @@ struct OverviewView: View {
                      caption: "Health \(stats.batteryHealth)%, \(stats.batteryCycles) cycles",
                      series: stats.batteryHistory.values, color: Palette.textSecondary)
             StatTile(symbol: Symbol.disk, label: "Disk free", value: free, caption: purgeable,
-                     series: [118, 116, 115, 112, 113, 110, 108, 109, 106, 105, 104, 104, 103, 103], color: Palette.textSecondary)
+                     series: app.diskHistory.recentDailyFree(), color: Palette.textSecondary)
+                .onTapGesture { app.selection = .diskHistory }
+                .help("Open Disk History")
         }
     }
 }

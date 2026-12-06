@@ -49,6 +49,16 @@ struct SettingsView: View {
                             SegmentedPill(MenuBarStyle.allCases.map { ($0, $0.title, nil) }, selection: $settings.menuBarStyle)
                         }
                         .padding(.vertical, 8)
+                        HStack {
+                            Image(systemName: settings.diskHistoryStyle.symbol).foregroundStyle(Palette.textSecondary).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Disk History").font(Typo.body)
+                                Text("A line chart with the big days marked, a day-by-day story, or a waterfall from free then to free now").font(Typo.caption).foregroundStyle(Palette.textTertiary)
+                            }
+                            Spacer()
+                            SegmentedPill(DiskHistoryStyle.allCases.map { ($0, $0.title, $0.symbol) }, selection: $settings.diskHistoryStyle)
+                        }
+                        .padding(.vertical, 8)
                         HStack(alignment: .center) {
                             Image(systemName: "app.badge").foregroundStyle(Palette.textSecondary).frame(width: 20)
                             VStack(alignment: .leading, spacing: 1) {

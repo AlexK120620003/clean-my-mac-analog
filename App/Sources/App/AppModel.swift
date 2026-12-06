@@ -74,6 +74,26 @@ enum NavigationStyle: String, CaseIterable, Identifiable {
     }
 }
 
+/// How the Disk History screen draws the history (Settings > General > Disk History).
+enum DiskHistoryStyle: String, CaseIterable, Identifiable {
+    case tideLine, chronicle, waterfall
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .tideLine: "Tide line"
+        case .chronicle: "Chronicle"
+        case .waterfall: "Waterfall"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .tideLine: "chart.line.downtrend.xyaxis"
+        case .chronicle: "list.bullet.below.rectangle"
+        case .waterfall: "chart.bar.xaxis"
+        }
+    }
+}
+
 /// User settings persisted in UserDefaults.
 @MainActor
 @Observable
@@ -85,6 +105,7 @@ final class AppSettings {
     var theme: ThemePreference { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
     var navigationStyle: NavigationStyle { didSet { defaults.set(navigationStyle.rawValue, forKey: "navigationStyle") } }
     var menuBarStyle: MenuBarStyle { didSet { defaults.set(menuBarStyle.rawValue, forKey: "menuBarStyle") } }
+    var diskHistoryStyle: DiskHistoryStyle { didSet { defaults.set(diskHistoryStyle.rawValue, forKey: "diskHistoryStyle") } }
     var appIcon: AppIconStyle {
         didSet {
             defaults.set(appIcon.rawValue, forKey: AppIconController.defaultsKey)
@@ -108,6 +129,7 @@ final class AppSettings {
         theme = ThemePreference(rawValue: defaults.string(forKey: "theme") ?? "") ?? .system
         navigationStyle = NavigationStyle(rawValue: defaults.string(forKey: "navigationStyle") ?? "") ?? .sidebar
         menuBarStyle = MenuBarStyle(rawValue: defaults.string(forKey: "menuBarStyle") ?? "") ?? .classic
+        diskHistoryStyle = DiskHistoryStyle(rawValue: defaults.string(forKey: "diskHistoryStyle") ?? "") ?? .tideLine
         appIcon = AppIconStyle(rawValue: defaults.string(forKey: AppIconController.defaultsKey) ?? "") ?? .broom
         onboardingDone = defaults.bool(forKey: "onboardingDone")
         showMenuBarIcon = defaults.bool(forKey: "showMenuBarIcon")
@@ -157,6 +179,8 @@ final class AppModel {
     let security: SecurityModel
     /// Gmail: senders, subscriptions and clutter over the Gmail API.
     let emailCleanup: EmailCleanupModel
+    /// Free space over time and the folders that took it.
+    let diskHistory: DiskHistoryModel
     /// WP-I1: runs the module scans above together for the Overview.
     let smartScan: SmartScanModel
     /// WP11: health score, alerts and notifications; scheduled cleanup and launch at login.
@@ -189,6 +213,7 @@ final class AppModel {
         self.cloud = CloudModel(env: env)
         self.security = SecurityModel(env: env)
         self.emailCleanup = EmailCleanupModel(env: env)
+        self.diskHistory = DiskHistoryModel(env: env)
         self.smartScan = SmartScanModel(junk: junk, largeFiles: largeFiles, uninstaller: uninstaller,
                                         startup: startup, maintenance: maintenance, updates: updates, persists: !env.isDemo)
         self.showOnboarding = !settings.onboardingDone
@@ -204,6 +229,8 @@ final class AppModel {
         }
         if UserDefaults.standard.bool(forKey: "autoSmartScan") { smartScan.start(app: self) }
         health.start(app: self)
+        diskHistory.start()
+        spaceMap.onFreshTree = { [weak diskHistory] tree in diskHistory?.record(spaceMapTree: tree) }
     }
 
     func refreshSystemState() {
@@ -231,6 +258,7 @@ final class AppModel {
         cloud.reset(env: env)
         security.reset(env: env)
         emailCleanup.reset(env: env)
+        diskHistory.reset(env: env)
         smartScan.reset(persists: !env.isDemo)
         refreshSystemState()
         refreshMaintenance()

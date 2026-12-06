@@ -41,6 +41,8 @@ final class SpaceMapModel {
     var mode: MapMode = .treemap
     var isConfirming = false
 
+    /// Called with every tree a scan finishes (not cached ones). Disk History keeps its folder sizes.
+    @ObservationIgnored var onFreshTree: ((DiskTree) -> Void)?
     private var scanTask: Task<Void, Never>?
     private var scanToken: UUID?
     private var policyCache: (exclusions: [String], policy: SafetyPolicy)?
@@ -150,6 +152,7 @@ final class SpaceMapModel {
                         self.setPartial(progress.finishedTopLevel)
                     case let .finished(tree):
                         self.apply(tree)
+                        self.onFreshTree?(tree)
                     }
                 }
                 // The stream can end without a result when it was cancelled.

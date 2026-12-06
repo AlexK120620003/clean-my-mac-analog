@@ -44,6 +44,8 @@ struct AppEnvironment: Sendable {
     let cloud: CloudService
     /// Security screen: protection status, system extensions, profiles, cron jobs, file hashes.
     let security: SecurityService
+    /// Disk History: free space and folder size samples over time.
+    let diskHistory: DiskHistoryStore
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -87,6 +89,7 @@ struct AppEnvironment: Sendable {
             browsers: MacBrowserAutomation(),
             cloud: MacCloudService(home: home),
             security: MacSecurityService(),
+            diskHistory: JSONLDiskHistoryStore(fileURL: JSONLDiskHistoryStore.defaultURL(home: home)),
             isDemo: false
         )
     }
@@ -135,6 +138,7 @@ struct AppEnvironment: Sendable {
             browsers: DemoBrowserAutomation(),
             cloud: DemoCloudService(),
             security: DemoSecurityService(),
+            diskHistory: InMemoryDiskHistoryStore(samples: DiskHistoryDemo.samples(home: fake.homeDirectory.path)),
             isDemo: true
         )
     }
