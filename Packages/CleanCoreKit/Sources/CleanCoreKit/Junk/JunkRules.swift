@@ -22,10 +22,16 @@ public enum JunkRules {
         rules.compactMap { rule in
             let paths = rule.paths.compactMap { resolve(pattern: $0, variables: variables) }
             guard !paths.isEmpty else { return nil }
-            if paths == rule.paths { return rule }
+            // Caches and logs of AI tools belong to AI Clutter: listing them here too would
+            // count the same folders twice.
+            let owned = paths.flatMap { pattern -> [String] in
+                pattern.hasSuffix("/*") ? AIClutterCatalog.ownedNames(in: String(pattern.dropLast(2))) : []
+            }
+            let exclude = owned.isEmpty ? rule.exclude : (rule.exclude ?? []) + owned.filter { !(rule.exclude ?? []).contains($0) }
+            if paths == rule.paths, owned.isEmpty { return rule }
             return CleanupRule(
                 id: rule.id, module: rule.module, title: rule.title, group: rule.group, symbol: rule.symbol,
-                paths: paths, exclude: rule.exclude, minAgeDays: rule.minAgeDays, risk: rule.risk, mode: rule.mode,
+                paths: paths, exclude: exclude, minAgeDays: rule.minAgeDays, risk: rule.risk, mode: rule.mode,
                 requiresAdmin: rule.requiresAdmin, skipIfRunning: rule.skipIfRunning, reason: rule.reason
             )
         }

@@ -95,6 +95,8 @@ public struct AIClutterScanner: Sendable {
         case "claude-old-versions", "claudecode-old-versions":
             let parent = url.deletingLastPathComponent().lastPathComponent
             return ("Claude Code \(name)", parent == "claude-code-vm" ? "VM build" : nil)
+        case "claude-vm":
+            return ("Linux virtual machine", name)
         default:
             return (name, nil)
         }
