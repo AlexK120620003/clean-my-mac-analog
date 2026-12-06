@@ -36,6 +36,8 @@ public struct WalkOptions: Sendable {
     public var expectedBytes: Int64?
     /// Directory names never entered anywhere (Duplicates skips `node_modules` and friends).
     public var excludedDirectoryNames: Set<String> = []
+    /// Also call `onFile` for files inside bundles (Disk History looks at when every file appeared).
+    public var reportFilesInsidePackages = false
 
     public init(
         stayOnDevice: Bool = true,
@@ -215,7 +217,7 @@ public struct DiskWalker: Sendable {
                 filesHere += 1
                 bytesHere += counted
                 if let m = child.modified, newest.map({ m > $0 }) ?? true { newest = m }
-                if child.kind == .file, !insidePackage {
+                if child.kind == .file, !insidePackage || options.reportFilesInsidePackages {
                     context.onFile?(WalkedFile(parentPath: path, entry: child, countedSize: counted, isPackage: false, packageModified: nil))
                 }
                 if child.kind == .file, counted >= options.keepFilesAbove, !insidePackage {

@@ -13,7 +13,7 @@ public enum DiskHistoryDemo {
     static let gb: Int64 = 1_000_000_000
 
     public static func samples(home: String = "/Users/alex", now: Date = Date(), total: Int64 = 494_000_000_000,
-                               freeNow: Int64 = 103_000_000_000, days: Int = 91) -> [DiskSample] {
+                               freeNow: Int64 = 103_000_000_000, days: Int = 93) -> [DiskSample] {
         let h = home
         let docker = h + "/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"
         let leaves: [String: Int64] = [

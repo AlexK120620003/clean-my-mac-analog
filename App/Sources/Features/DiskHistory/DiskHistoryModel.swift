@@ -15,6 +15,8 @@ final class DiskHistoryModel {
     /// The reading taken at the last tick, shown as "now".
     private(set) var live: DiskSample?
     private(set) var isMeasuring = false
+    /// The one-time reconstruction of the last two weeks is running.
+    private(set) var isBackfilling = false
     var period: DiskHistoryPeriod = .month {
         didSet {
             guard period != oldValue else { return }
@@ -31,6 +33,7 @@ final class DiskHistoryModel {
     @ObservationIgnored private var started = false
 
     static let tickInterval: Duration = .seconds(600)
+    static let backfillKey = "diskHistory.backfilled.v1"
 
     init(env: AppEnvironment) {
         self.env = env
@@ -60,6 +63,9 @@ final class DiskHistoryModel {
             if pruned.count < all.count { store.replaceAll(pruned) }
         }
         reload()
+        if !env.isDemo, !UserDefaults.standard.bool(forKey: Self.backfillKey) {
+            backfill()
+        }
         tick()
         loop = Task { [weak self] in
             while !Task.isCancelled {
@@ -135,6 +141,55 @@ final class DiskHistoryModel {
         }
     }
 
+    /// Reconstructs the last two weeks from when the files on the disk appeared (birth times),
+    /// once. The walk is the same as a folder check, so it also stores a real folder sample.
+    func backfill() {
+        guard !isMeasuring, !env.isDemo else { return }
+        isMeasuring = true
+        isBackfilling = true
+        let disk = env.disk
+        let volumes = env.volumes
+        let roots = FolderSizes.defaultRoots(home: home)
+        let store = env.diskHistory
+        let cleanups = self.cleanups
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: Date().addingTimeInterval(-Double(DiskHistoryBackfill.days) * 86_400))
+        let firstReal = samples.first { !$0.isEstimated }?.date
+        measureTask = Task { [weak self] in
+            let result: [DiskSample]? = await Task.detached(priority: .background) {
+                let collector = BornCollector()
+                var trees: [DiskTree] = []
+                for root in roots {
+                    var options = disk.walkOptions(root)
+                    options.packagesAsFiles = true
+                    options.reportFilesInsidePackages = true
+                    options.parallelDepth = 2
+                    options.expectedBytes = nil
+                    let walker = DiskWalker(reader: disk.reader, options: options)
+                    guard let summary = try? await walker.walk(root, onFile: { file in
+                        guard !file.isPackage, file.countedSize > 0, let created = file.entry.created, created >= start else { return }
+                        collector.add(BornFile(path: file.path, bytes: file.countedSize, created: created))
+                    }) else { continue }
+                    trees.append(DiskTree(summary: summary))
+                }
+                guard !trees.isEmpty, let volume = volumes.startupVolume() else { return nil }
+                let now = Date()
+                let current = FolderSizes.sample(trees: trees, volume: volume, date: now, source: "walk")
+                let estimated = DiskHistoryBackfill.samples(current: current, born: collector.files, cleanups: cleanups,
+                                                            start: start, until: min(firstReal ?? now, now), calendar: calendar)
+                return estimated + [current]
+            }.value
+            guard let self else { return }
+            self.isMeasuring = false
+            self.isBackfilling = false
+            guard let result else { return }
+            for sample in result { store.append(sample) }
+            UserDefaults.standard.set(true, forKey: Self.backfillKey)
+            self.live = result.last
+            self.reload()
+        }
+    }
+
     /// A Space Map scan of the home folder or the whole disk already has every folder size:
     /// keep them as a folder sample for free.
     func record(spaceMapTree tree: DiskTree) {
@@ -166,6 +221,9 @@ final class DiskHistoryModel {
 
     var firstReading: Date? { samples.first?.date }
 
+    /// When measured history starts (before it, readings are reconstructed).
+    var firstMeasured: Date? { samples.first { !$0.isEstimated }?.date }
+
     /// Free space at the end of each of the last `days` days, in bytes (Overview tile).
     func recentDailyFree(days: Int = 14) -> [Double] {
         let calendar = Calendar.current
@@ -183,5 +241,20 @@ final class DiskHistoryModel {
     func event(_ day: Date?) -> DiskEvent? {
         guard let day else { return nil }
         return timeline?.events.first { $0.day == day }
+    }
+}
+
+/// Files the backfill walk found, collected from the walker's threads.
+private final class BornCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [BornFile] = []
+
+    func add(_ file: BornFile) {
+        lock.lock(); list.append(file); lock.unlock()
+    }
+
+    var files: [BornFile] {
+        lock.lock(); defer { lock.unlock() }
+        return list
     }
 }

@@ -20,7 +20,8 @@ struct WaterfallView: View {
                     WaterfallChart(steps: steps(c), selected: selectedID(c)) { id in
                         withAnimation(Motion.highlight) { selected = id }
                     }
-                    Text("Orange took space, teal gave it back, striped is macOS, snapshots and purgeable space.")
+                    Text("Orange took space, teal gave it back, striped is macOS, snapshots and purgeable space."
+                         + (c.estimated ? " The start is reconstructed from file dates." : ""))
                         .font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
                 } else {
                     HistoryWaitingCard(lastCheck: model.lastFolderCheck)

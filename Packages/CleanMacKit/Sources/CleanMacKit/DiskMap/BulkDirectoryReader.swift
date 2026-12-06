@@ -14,6 +14,7 @@ public struct BulkDirectoryReader: DirectoryReader {
         static let cmnName: UInt32 = 0x0000_0001
         static let cmnDevID: UInt32 = 0x0000_0002
         static let cmnObjType: UInt32 = 0x0000_0008
+        static let cmnCrTime: UInt32 = 0x0000_0200
         static let cmnModTime: UInt32 = 0x0000_0400
         static let cmnAccTime: UInt32 = 0x0000_1000
         static let cmnFileID: UInt32 = 0x0200_0000
@@ -52,7 +53,7 @@ public struct BulkDirectoryReader: DirectoryReader {
         var list = attrlist()
         list.bitmapcount = Attr.bitmapCount
         list.commonattr = Attr.cmnReturnedAttrs | Attr.cmnName | Attr.cmnDevID | Attr.cmnObjType
-            | Attr.cmnModTime | Attr.cmnAccTime | Attr.cmnFileID | Attr.cmnError
+            | Attr.cmnCrTime | Attr.cmnModTime | Attr.cmnAccTime | Attr.cmnFileID | Attr.cmnError
         list.dirattr = Attr.dirMountStatus
         list.fileattr = Attr.fileLinkCount | Attr.fileAllocSize
 
@@ -123,6 +124,11 @@ public struct BulkDirectoryReader: DirectoryReader {
             objType = p.loadUnaligned(as: UInt32.self)  // fsobj_type_t
             p = p.advanced(by: 4)
         }
+        var created: Date?
+        if common & Attr.cmnCrTime != 0 {
+            created = readTimespec(p)
+            p = p.advanced(by: 16)
+        }
         var modified: Date?
         if common & Attr.cmnModTime != 0 {
             modified = readTimespec(p)
@@ -170,6 +176,7 @@ public struct BulkDirectoryReader: DirectoryReader {
             allocatedSize: kind == .directory ? 0 : allocated,
             modified: modified,
             accessed: accessed,
+            created: created,
             device: device,
             inode: inode,
             linkCount: max(1, linkCount),
