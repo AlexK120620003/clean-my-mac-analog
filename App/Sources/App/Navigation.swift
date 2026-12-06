@@ -5,7 +5,7 @@ import SwiftUI
 /// Sidebar entries, grouped as in the mockups (CA Sidebar).
 enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     case overview, junk, largeFiles, duplicates, downloads, aiClutter, cloud, emailCleanup
-    case spaceMap
+    case spaceMap, diskHistory
     case uninstaller, updates, leftovers
     case startupItems, maintenance, monitor, browsers
     case privacy, permissions, security
@@ -27,6 +27,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         case .cloud: "Cloud"
         case .emailCleanup: "Email Cleanup"
         case .spaceMap: "Space Map"
+        case .diskHistory: "Disk History"
         case .uninstaller: "Uninstaller"
         case .updates: "Updates"
         case .leftovers: "Leftovers"
@@ -49,6 +50,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .permissions: "lock.shield"
         case .screenCleaning: "display"
+        case .diskHistory: "chart.line.downtrend.xyaxis"
         default: Symbol.module(module)
         }
     }
@@ -56,7 +58,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
     static let sections: [(String?, [SidebarItem])] = [
         (nil, [.overview]),
         ("Cleanup", [.junk, .largeFiles, .duplicates, .downloads, .aiClutter, .cloud, .emailCleanup]),
-        (nil, [.spaceMap]),
+        (nil, [.spaceMap, .diskHistory]),
         ("Applications", [.uninstaller, .updates, .leftovers]),
         ("Performance", [.startupItems, .maintenance, .monitor, .browsers]),
         ("Protection", [.privacy, .permissions, .security]),
@@ -110,7 +112,7 @@ enum NavSection: String, CaseIterable, Identifiable {
         switch self {
         case .overview: [.overview]
         case .cleanup: [.junk, .largeFiles, .duplicates, .downloads, .aiClutter, .cloud, .emailCleanup]
-        case .spaceMap: [.spaceMap]
+        case .spaceMap: [.spaceMap, .diskHistory]
         case .applications: [.uninstaller, .updates, .leftovers]
         case .performance: [.startupItems, .maintenance, .monitor, .browsers]
         case .protection: [.privacy, .permissions, .security]
@@ -250,6 +252,7 @@ struct RootView: View {
         case .cloud: CloudView()
         case .emailCleanup: EmailCleanupView()
         case .spaceMap: SpaceMapView()
+        case .diskHistory: DiskHistoryView()
         case .uninstaller: UninstallerView()
         case .updates: UpdatesView()
         case .leftovers: LeftoversView()
