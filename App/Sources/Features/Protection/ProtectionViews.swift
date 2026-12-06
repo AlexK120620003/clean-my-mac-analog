@@ -23,7 +23,7 @@ struct SecurityView: View {
                 }
             }
             if !model.hasLoaded {
-                ScanProgressPanel(title: "Checking protection and startup items", progress: nil)
+                ScanProgressPanel(title: "Checking protection and startup items", progress: nil, counters: false)
                     .padding(.horizontal, Space.gutter)
                     .frame(maxHeight: .infinity, alignment: .top)
             } else {
@@ -117,6 +117,9 @@ struct SecurityView: View {
                     if let concern = entry.concern {
                         Tag(text: concernTitle(entry), symbol: Symbol.riskCaution, tint: Palette.riskCaution, background: Palette.riskCautionSoft)
                             .help(concern)
+                    } else if let note = entry.note {
+                        Tag(text: note, symbol: "exclamationmark.triangle", tint: Palette.riskReview, background: Palette.riskReviewSoft)
+                            .help("Can read and change data on every website you visit.")
                     }
                 }
                 Text(entry.detail).font(Typo.monoSmall).foregroundStyle(Palette.textTertiary).lineLimit(1).truncationMode(.middle)
@@ -134,7 +137,8 @@ struct SecurityView: View {
                 }
             }
             .frame(width: 160, alignment: .leading)
-            Group {
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
                 if model.hashing.contains(entry.id) {
                     ProgressView().controlSize(.small)
                 } else if entry.fileURL != nil {
@@ -167,7 +171,6 @@ struct SecurityView: View {
 
     private func concernTitle(_ entry: PersistenceEntry) -> String {
         switch entry.kind {
-        case .browserExtension: "All websites"
         case .profile: "Profile"
         case .cronJob: "Cron"
         default:

@@ -8,11 +8,14 @@ public struct ScanProgressPanel<Steps: View>: View {
     let title: String
     let progress: ScanProgress?
     let onCancel: (() -> Void)?
+    /// "Items found" and size counters; off for checks that do not count files.
+    let counters: Bool
     let steps: Steps
 
-    public init(title: String, progress: ScanProgress?, onCancel: (() -> Void)? = nil, @ViewBuilder steps: () -> Steps) {
+    public init(title: String, progress: ScanProgress?, counters: Bool = true, onCancel: (() -> Void)? = nil, @ViewBuilder steps: () -> Steps) {
         self.title = title
         self.progress = progress
+        self.counters = counters
         self.onCancel = onCancel
         self.steps = steps()
     }
@@ -23,7 +26,7 @@ public struct ScanProgressPanel<Steps: View>: View {
                 ScanPulse(size: 40)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(Typo.headline)
-                    Text(PathFormat.middleTruncated(progress?.currentPath ?? "Preparing…", max: 74))
+                    Text(PathFormat.middleTruncated(progress?.currentPath ?? (counters ? "Preparing…" : "This takes a few seconds"), max: 74))
                         .font(Typo.mono)
                         .foregroundStyle(Palette.textTertiary)
                         .lineLimit(1)
@@ -31,8 +34,10 @@ public struct ScanProgressPanel<Steps: View>: View {
                         .animation(.easeOut(duration: 0.2), value: progress?.currentPath)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                counter(CountFormat.grouped(progress?.itemsFound ?? 0), "items found")
-                counter(ByteFormat.string(progress?.bytesFound ?? 0), "about, so far").frame(minWidth: 110, alignment: .trailing)
+                if counters {
+                    counter(CountFormat.grouped(progress?.itemsFound ?? 0), "items found")
+                    counter(ByteFormat.string(progress?.bytesFound ?? 0), "about, so far").frame(minWidth: 110, alignment: .trailing)
+                }
                 if let onCancel {
                     Button("Cancel", action: onCancel).buttonStyle(CAButtonStyle(.secondary))
                 }
@@ -54,8 +59,8 @@ public struct ScanProgressPanel<Steps: View>: View {
 }
 
 public extension ScanProgressPanel where Steps == EmptyView {
-    init(title: String, progress: ScanProgress?, onCancel: (() -> Void)? = nil) {
-        self.init(title: title, progress: progress, onCancel: onCancel) { EmptyView() }
+    init(title: String, progress: ScanProgress?, counters: Bool = true, onCancel: (() -> Void)? = nil) {
+        self.init(title: title, progress: progress, counters: counters, onCancel: onCancel) { EmptyView() }
     }
 }
 

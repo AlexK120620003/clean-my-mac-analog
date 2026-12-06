@@ -159,11 +159,13 @@ public struct PersistenceEntry: Sendable, Hashable, Identifiable {
     public let fileURL: URL?
     /// Why this entry is worth a look, if it is.
     public let concern: String?
+    /// Short neutral tag worth knowing but not a problem by itself ("All websites").
+    public let note: String?
     /// Id of the matching row on the Startup Items screen.
     public let startupItemID: String?
 
     public init(id: String, name: String, kind: PersistenceKind, detail: String, signature: CodeSignature? = nil, developer: String? = nil,
-                fileURL: URL? = nil, concern: String? = nil, startupItemID: String? = nil) {
+                fileURL: URL? = nil, concern: String? = nil, note: String? = nil, startupItemID: String? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -172,6 +174,7 @@ public struct PersistenceEntry: Sendable, Hashable, Identifiable {
         self.developer = developer
         self.fileURL = fileURL
         self.concern = concern
+        self.note = note
         self.startupItemID = startupItemID
     }
 
@@ -204,10 +207,24 @@ public enum PersistenceAudit {
                                 fileURL: item.executableState == .present ? item.executableURL : nil, concern: concern, startupItemID: item.id)
     }
 
-    public static func entry(for ext: BrowserExtension, browserName: String) -> PersistenceEntry {
-        PersistenceEntry(id: "browser:\(ext.browserID)/\(ext.profile)/\(ext.extensionID)", name: ext.name, kind: .browserExtension,
-                         detail: "\(browserName) · \(ext.containingApp ?? ext.extensionID)",
-                         concern: ext.hasAllSitesAccess && ext.isEnabled != false ? "Can read and change data on every website" : nil)
+    /// One entry per extension of a browser, however many profiles have it. Extensions that are
+    /// switched off do not load and are left out. Access to every website is common (ad blockers,
+    /// password managers), so it is a note, not a concern.
+    public static func entries(for extensions: [BrowserExtension], browserName: String) -> [PersistenceEntry] {
+        var order: [String] = []
+        var groups: [String: [BrowserExtension]] = [:]
+        for ext in extensions where ext.isEnabled != false {
+            if groups[ext.extensionID] == nil { order.append(ext.extensionID) }
+            groups[ext.extensionID, default: []].append(ext)
+        }
+        return order.compactMap { id in
+            guard let group = groups[id], let first = group.first else { return nil }
+            let profiles = Set(group.map(\.profile)).count
+            let detail = [browserName, profiles > 1 ? "\(profiles) profiles" : nil, first.containingApp ?? first.extensionID]
+                .compactMap { $0 }.joined(separator: " · ")
+            return PersistenceEntry(id: "browser:\(first.browserID)/\(id)", name: first.name, kind: .browserExtension, detail: detail,
+                                    note: group.contains(where: \.hasAllSitesAccess) ? "All websites" : nil)
+        }
     }
 
     /// Entries worth a look first, then by kind, then by name.

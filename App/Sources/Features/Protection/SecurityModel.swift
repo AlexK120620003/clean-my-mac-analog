@@ -53,7 +53,7 @@ final class SecurityModel {
             let reader = BrowserExtensionReader(locator: locator)
             for definition in BrowserDefinition.all where env.browsers.appPath(bundleID: definition.bundleID) != nil {
                 let extensions = definition.engine == .safari ? env.browsers.safariExtensions() : reader.extensions(for: definition)
-                other += extensions.filter { $0.isEnabled != false }.map { PersistenceAudit.entry(for: $0, browserName: definition.name) }
+                other += PersistenceAudit.entries(for: extensions, browserName: definition.name)
             }
             return (env.security.protection(), other)
         }.value

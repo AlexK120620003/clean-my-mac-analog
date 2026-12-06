@@ -24,7 +24,7 @@ struct BrowserCareView: View {
                 }
             }
             if !model.hasLoaded {
-                ScanProgressPanel(title: "Looking for browsers", progress: nil)
+                ScanProgressPanel(title: "Looking for browsers", progress: nil, counters: false)
                     .padding(.horizontal, Space.gutter)
                     .frame(maxHeight: .infinity, alignment: .top)
             } else if let entry = model.selected {
@@ -164,7 +164,7 @@ struct BrowserCareView: View {
         // already asking again, so this is still "reading".
         switch state == .access(.notRunning) && model.usage(of: entry).isRunning ? .loading : state {
         case .idle, .loading:
-            ScanProgressPanel(title: "Asking \(name) for its tabs", progress: nil)
+            ScanProgressPanel(title: "Asking \(name) for its tabs", progress: nil, counters: false)
                 .padding(.horizontal, Space.gutter)
                 .frame(maxHeight: .infinity, alignment: .top)
         case .access(.notRunning):

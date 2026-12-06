@@ -110,4 +110,19 @@ struct PersistenceAuditTests {
         #expect(entries[1].detail == "~/Library/LaunchAgents/com.example.updater.plist" && entries[1].fileURL != nil)
         #expect(entries[2].kind == .launchDaemon && !entries[2].needsAttention && entries[2].developer == "Docker Inc")
     }
+
+    @Test func browserExtensionsAreListedOncePerBrowser() {
+        func ext(_ id: String, _ name: String, profile: String, enabled: Bool? = true, allSites: Bool = false) -> BrowserExtension {
+            BrowserExtension(browserID: "chrome", profile: profile, extensionID: id, name: name, version: "1", kind: .addOn,
+                             isEnabled: enabled, hasAllSitesAccess: allSites, url: nil, sizeBytes: 0, containingApp: nil)
+        }
+        let entries = PersistenceAudit.entries(for: [
+            ext("aaa", "Docs Offline", profile: "Default"), ext("aaa", "Docs Offline", profile: "Profile 1"),
+            ext("bbb", "Blocker", profile: "Default", allSites: true), ext("ccc", "Off", profile: "Default", enabled: false),
+        ], browserName: "Google Chrome")
+        #expect(entries.map(\.name) == ["Docs Offline", "Blocker"])
+        #expect(entries[0].detail == "Google Chrome · 2 profiles · aaa")
+        // Access to every website is a note, not something that needs attention.
+        #expect(entries[1].note == "All websites" && !entries[1].needsAttention)
+    }
 }

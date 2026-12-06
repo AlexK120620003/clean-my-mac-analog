@@ -23,6 +23,7 @@ public struct MacLaunchItemService: LaunchItemService {
 
     public func readBackgroundTasks(admin: Bool) async -> BTMDumpResult {
         let uid = self.uid
+        let home = fileSystem.homeDirectory
         return await Task.detached(priority: .userInitiated) { () -> BTMDumpResult in
             guard FileManager.default.isExecutableFile(atPath: Self.sfltool) else {
                 return BTMDumpResult(status: .failed("sfltool is not available on this macOS version"), records: [])
@@ -36,7 +37,7 @@ public struct MacLaunchItemService: LaunchItemService {
             if result.timedOut {
                 return BTMDumpResult(status: .failed("sfltool did not answer in time"), records: [])
             }
-            let records = BTMDumpParser.relevant(BTMDumpParser.parse(result.stdout), uid: uid)
+            let records = BTMDumpParser.relevant(BTMDumpParser.parse(result.stdout), uid: uid, home: home)
             guard !records.isEmpty else {
                 let detail = result.message.isEmpty ? "sfltool returned no records" : String(result.message.prefix(200))
                 // Without root most macOS releases refuse the dump; with root an empty parse

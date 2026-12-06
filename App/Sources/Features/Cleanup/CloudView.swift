@@ -56,7 +56,7 @@ struct CloudView: View {
                 results(scan)
             }
         } else if model.phase == .scanning {
-            ScanProgressPanel(title: "Measuring cloud folders", progress: nil)
+            ScanProgressPanel(title: "Measuring cloud folders", progress: nil, counters: false)
                 .padding(.horizontal, Space.gutter)
                 .frame(maxHeight: .infinity, alignment: .top)
         } else {
