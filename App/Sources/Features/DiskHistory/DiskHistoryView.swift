@@ -31,6 +31,10 @@ struct DiskHistoryView: View {
             }
             if let timeline = model.timeline, timeline.points.count >= 2 {
                 VStack(spacing: Space.s) {
+                    if !model.recentChecks.isEmpty {
+                        RecentChecksCard(checks: model.recentChecks, home: model.home)
+                            .padding(.horizontal, Space.gutter)
+                    }
                     if model.isBackfilling {
                         InfoCallout("Reconstructing the last two weeks from when the files on your disk appeared. This takes a minute.", symbol: "clock.arrow.circlepath")
                             .padding(.horizontal, Space.gutter)
@@ -113,6 +117,12 @@ enum HistoryFormat {
         if t.spanDays < 2 { return "The pace shows after two days of history." }
         if perDay < -50_000_000 { return "Free space is growing, about \(ByteFormat.string(Int64(-perDay))) a day." }
         return "Free space is steady."
+    }
+
+    /// Finder's "available" also counts purgeable space; say so when it is noticeable.
+    static func purgeableNote(_ sample: DiskSample?) -> String? {
+        guard let sample, sample.purgeable >= 500_000_000 else { return nil }
+        return "Finder shows \(ByteFormat.string(sample.free + sample.purgeable)) available: it adds \(ByteFormat.string(sample.purgeable)) purgeable space macOS can free on its own."
     }
 
     static func day(_ date: Date) -> String { date.formatted(.dateTime.month(.abbreviated).day()) }
@@ -280,6 +290,11 @@ struct HistoryChangeDetail: View {
                     }
                 }
                 Spacer(minLength: 0)
+                if change.kind == .item || change.kind == .rest {
+                    Text("Sizes are space used on disk, like Get Info's \"on disk\". Finder's Size column can show more for sparse files such as simulators and disk images.")
+                        .font(.system(size: 11)).foregroundStyle(Palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if change.kind == .item || change.kind == .rest, !change.path.isEmpty {
                     VStack(spacing: 8) {
                         Button("Show in Space Map") { showInSpaceMap(change.path) }

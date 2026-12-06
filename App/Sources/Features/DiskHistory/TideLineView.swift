@@ -52,14 +52,18 @@ struct TideLineView: View {
                     .font(Typo.caption).foregroundStyle(Palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
+                if let note = HistoryFormat.purgeableNote(model.live) {
+                    Text(note).font(.system(size: 11.5)).foregroundStyle(Palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer(minLength: 0)
                 if !timeline.events.isEmpty {
                     Text("Click a dot to see that day.").font(.system(size: 11.5)).foregroundStyle(Palette.textTertiary)
                 }
             }
             .frame(width: 210, alignment: .leading)
-            FreeSpaceChart(timeline: timeline, selected: model.selectedEvent) { day in
-                withAnimation(Motion.highlight) { model.selectedEvent = model.selectedEvent == day ? nil : day }
+            FreeSpaceChart(timeline: timeline, selected: model.selectedEvent) { id in
+                withAnimation(Motion.highlight) { model.selectedEvent = model.selectedEvent == id ? nil : id }
             }
         }
         .padding(.horizontal, 22)
@@ -97,7 +101,7 @@ struct TideLineView: View {
                 }
             } else {
                 HistoryChangeList(rows: rows, home: model.home, selection: Binding(get: { selectedRow ?? rows.first?.id }, set: { selectedRow = $0 }))
-                    .id(event?.day.timeIntervalSince1970 ?? -Double(timeline.period.days))
+                    .id(event?.id ?? "period-\(timeline.period.days)")
             }
             Spacer(minLength: 0)
         }
@@ -170,8 +174,8 @@ struct SeriesShape: Shape {
 /// Free space over the period with event dots, date axis and the top and bottom values.
 struct FreeSpaceChart: View {
     let timeline: DiskTimeline
-    let selected: Date?
-    let onSelect: (Date) -> Void
+    let selected: String?
+    let onSelect: (String) -> Void
     @State private var reveal: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -224,17 +228,17 @@ struct FreeSpaceChart: View {
                     if ByteFormat.string(scale.loLabel) != ByteFormat.string(scale.hiLabel) {
                         axisLabel(scale.loLabel).position(x: geo.size.width - 28, y: plot.maxY + 2)
                     }
-                    if let selected, let event = timeline.events.first(where: { $0.day == selected }) {
+                    if let selected, let event = timeline.events.first(where: { $0.id == selected }) {
                         Rectangle()
                             .fill(Palette.riskCaution.opacity(0.45))
                             .frame(width: 1.5, height: geo.size.height)
                             .position(x: scale.x(event.time) * plot.width, y: geo.size.height / 2)
                     }
                     ForEach(Array(timeline.events.enumerated()), id: \.element.id) { index, event in
-                        EventDot(event: event, showLabel: scale.labelled.contains(event.day), selected: selected == event.day,
-                                 delay: reduceMotion ? 0 : 0.5 + Double(scale.x(event.time)) * 1.1) { onSelect(event.day) }
+                        EventDot(event: event, showLabel: scale.labelled.contains(event.id), selected: selected == event.id,
+                                 delay: reduceMotion ? 0 : 0.5 + Double(scale.x(event.time)) * 1.1) { onSelect(event.id) }
                             .position(x: scale.x(event.time) * plot.width, y: plot.minY + scale.y(at: event.time) * plot.height)
-                            .zIndex(selected == event.day ? 2 : 1)
+                            .zIndex(selected == event.id ? 2 : 1)
                             .accessibilitySortPriority(Double(-index))
                     }
                 }
@@ -288,7 +292,7 @@ private struct ChartScale {
     let hiLabel: Int64
     let loLabel: Int64
     /// Events that get a size label (the biggest few, so labels don't pile up).
-    let labelled: Set<Date>
+    let labelled: Set<String>
     /// Under a day and a half of history: the axis shows times, not dates.
     let short: Bool
     private let points: [DiskHistoryPoint]
@@ -313,7 +317,7 @@ private struct ChartScale {
         })
         axis = (0..<4).map { st.addingTimeInterval(span * Double($0) / 3) }
         short = span < 36 * 3600
-        labelled = Set(timeline.events.sorted { abs($0.freeChange) > abs($1.freeChange) }.prefix(5).map(\.day))
+        labelled = Set(timeline.events.sorted { abs($0.freeChange) > abs($1.freeChange) }.prefix(5).map(\.id))
     }
 
     func x(_ date: Date) -> CGFloat {

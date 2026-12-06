@@ -258,7 +258,8 @@ public struct DiskHistoryPoint: Sendable, Equatable {
 
 /// A day whose free space changed a lot, with what changed.
 public struct DiskEvent: Sendable, Equatable, Identifiable {
-    public var id: Date { day }
+    /// A day can hold two events: space taken and space freed.
+    public var id: String { "\(Int(day.timeIntervalSince1970))\(freeChange < 0 ? "-" : "+")" }
     public var day: Date
     /// When the biggest single step of the day happened (the dot on the chart).
     public var time: Date
@@ -280,7 +281,7 @@ public enum DiskFeedEntry: Sendable, Equatable, Identifiable {
 
     public var id: String {
         switch self {
-        case let .event(e): "e\(e.day.timeIntervalSince1970)"
+        case let .event(e): "e" + e.id
         case let .quiet(from, _, _, _, _, _): "q\(from.timeIntervalSince1970)"
         }
     }
@@ -361,29 +362,59 @@ extension DiskHistoryAnalysis {
             if let lastOfDay = inDay.last, let base = before ?? (inDay.count > 1 ? inDay.first : nil) {
                 change = lastOfDay.free - base.free
             }
-            let isEvent = change.map { abs($0) >= eventThreshold } ?? false
+            // Steps between readings, from the last reading before the day.
+            var steps: [(from: DiskHistoryPoint, to: DiskHistoryPoint)] = []
+            var previous = before ?? inDay.first
+            for p in inDay {
+                if let previous, p.date > previous.date { steps.append((previous, p)) }
+                previous = p
+            }
+            // Hour-to-hour jitter (caches, swap) is left out of the per-direction sums.
+            let stepMin = eventThreshold / 2
+            func sideSum(_ losing: Bool) -> Int64 {
+                steps.filter { abs($0.to.free - $0.from.free) >= stepMin && (losing ? $0.to.free < $0.from.free : $0.to.free > $0.from.free) }
+                    .reduce(Int64(0)) { $0 + $1.to.free - $1.from.free }
+            }
+            let isEvent = (change.map { abs($0) >= eventThreshold } ?? false)
+                || abs(sideSum(true)) >= eventThreshold || sideSum(false) >= eventThreshold
             days.append(DiskDay(day: day, freeChange: change, isEvent: isEvent))
             if isEvent, let change {
-                // The biggest single step inside the day marks when it happened.
-                var steps: [(from: DiskHistoryPoint, to: DiskHistoryPoint)] = []
-                var previous = before ?? inDay.first
-                for p in inDay {
-                    if let previous, p.date > previous.date { steps.append((previous, p)) }
-                    previous = p
-                }
-                let step = steps.max { abs($0.to.free - $0.from.free) < abs($1.to.free - $1.from.free) }
-                let stepFrom = step?.from.date ?? day
-                let stepTo = step?.to.date ?? (inDay.last?.date ?? day)
-                let fromSample = folderSamples.last { $0.date <= stepFrom } ?? folderSamples.last { $0.date < day }
-                let toSample = folderSamples.first { $0.date >= stepTo } ?? folderSamples.first { $0.date >= day && $0.date > (fromSample?.date ?? .distantFuture) }
-                var comparison: DiskComparison?
-                if let fromSample, let toSample, fromSample.date < toSample.date {
-                    comparison = compare(fromSample, toSample, home: home)
-                }
                 let dayCleanups = realCleanups.filter { $0.date >= day && $0.date < next }
-                events.append(DiskEvent(day: day, time: stepTo, freeChange: change, comparison: comparison, cleanups: dayCleanups,
-                                        title: eventTitle(change: change, comparison: comparison, cleanups: dayCleanups),
-                                        estimated: estimatedUntil.map { stepTo <= $0 } ?? false))
+                // Space taken and space freed are separate events, so a morning of downloads and an
+                // evening of deleting don't cancel out into one small number.
+                var dayEvents: [DiskEvent] = []
+                // Big moves both ways: one event each. Otherwise one event for the day's net change.
+                let split = abs(sideSum(true)) >= eventThreshold && sideSum(false) >= eventThreshold
+                for losing in split ? [true, false] : [change < 0] {
+                    let side = steps.filter {
+                        (losing ? $0.to.free < $0.from.free : $0.to.free > $0.from.free)
+                            && (!split || abs($0.to.free - $0.from.free) >= stepMin)
+                    }
+                    let sum = split ? side.reduce(Int64(0)) { $0 + $1.to.free - $1.from.free } : change
+                    guard abs(sum) >= eventThreshold || !split, let first = side.first, let last = side.last,
+                          let biggest = side.max(by: { abs($0.to.free - $0.from.free) < abs($1.to.free - $1.from.free) }) else { continue }
+                    // Compare folders around all steps of this side, unless a big step the other way
+                    // lies in between; then only around the biggest one.
+                    let otherWayInside = steps.contains { s in
+                        s.from.date >= first.from.date && s.to.date <= last.to.date
+                            && (losing ? s.to.free > s.from.free : s.to.free < s.from.free)
+                            && abs(s.to.free - s.from.free) >= eventThreshold / 2
+                    }
+                    let span = otherWayInside ? (biggest.from.date, biggest.to.date) : (first.from.date, last.to.date)
+                    let fromSample = folderSamples.last { $0.date <= span.0 } ?? folderSamples.last { $0.date < day }
+                    let toSample = folderSamples.first { $0.date >= span.1 }
+                        ?? folderSamples.first { $0.date >= day && $0.date > (fromSample?.date ?? .distantFuture) }
+                    var comparison: DiskComparison?
+                    if let fromSample, let toSample, fromSample.date < toSample.date {
+                        comparison = compare(fromSample, toSample, home: home)
+                    }
+                    let time = biggest.to.date
+                    dayEvents.append(DiskEvent(day: day, time: time, freeChange: sum, comparison: comparison,
+                                               cleanups: losing ? [] : dayCleanups,
+                                               title: eventTitle(change: sum, comparison: comparison, cleanups: losing ? [] : dayCleanups),
+                                               estimated: estimatedUntil.map { span.0 < $0 } ?? false))
+                }
+                events += dayEvents.sorted { $0.time < $1.time }
             }
             day = next
         }
@@ -407,9 +438,10 @@ extension DiskHistoryAnalysis {
             run = []
         }
         for d in days.reversed() {
-            if d.isEvent, let e = events.first(where: { $0.day == d.day }) {
+            let dayEvents = events.filter { $0.day == d.day }
+            if d.isEvent, !dayEvents.isEmpty {
                 flush()
-                feed.append(.event(e))
+                feed += dayEvents.sorted { $0.time > $1.time }.map { .event($0) }
             } else if d.freeChange != nil {
                 run.append(d)
             }
@@ -426,6 +458,24 @@ extension DiskHistoryAnalysis {
         return DiskTimeline(period: period, start: start, end: max(now, last.date), points: points, days: days, events: events, feed: feed,
                             comparison: comparison, startFree: startFree, endFree: last.free, isPartial: periodStart < first.date,
                             estimatedUntil: estimatedUntil)
+    }
+
+    /// Consecutive real folder checks of the last day, newest first: what each check found
+    /// changed since the one before ("Check folders" right after deleting shows what was freed).
+    /// Checks a minute or two apart count as one.
+    public static func recentChecks(_ samples: [DiskSample], home: String, now: Date = Date(),
+                                    within: TimeInterval = 86_400, limit: Int = 4) -> [DiskComparison] {
+        var checks: [DiskSample] = []
+        for s in samples.filter({ $0.hasFolders && !$0.isEstimated }).sorted(by: { $0.date < $1.date }) {
+            if let last = checks.last, s.date.timeIntervalSince(last.date) < 120 { checks[checks.count - 1] = s } else { checks.append(s) }
+        }
+        var out: [DiskComparison] = []
+        for (a, b) in zip(checks, checks.dropFirst()).reversed() where now.timeIntervalSince(b.date) <= within {
+            guard let c = compare(a, b, home: home), abs(c.freeLost) >= minDelta || !c.changes.isEmpty else { continue }
+            out.append(c)
+            if out.count == limit { break }
+        }
+        return out
     }
 
     static func eventTitle(change: Int64, comparison: DiskComparison?, cleanups: [OperationRecord]) -> String {

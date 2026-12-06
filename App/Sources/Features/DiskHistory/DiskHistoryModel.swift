@@ -25,7 +25,9 @@ final class DiskHistoryModel {
         }
     }
     /// Tide line and Chronicle: the event (day) the user picked.
-    var selectedEvent: Date?
+    var selectedEvent: String?
+    /// What each recent folder check found changed since the one before, newest first.
+    private(set) var recentChecks: [DiskComparison] = []
 
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var measureTask: Task<Void, Never>?
@@ -212,7 +214,8 @@ final class DiskHistoryModel {
     func rebuild() {
         let live = env.isDemo ? nil : live
         timeline = DiskHistoryAnalysis.timeline(samples, period: period, live: live, cleanups: cleanups, home: home)
-        if let selectedEvent, !(timeline?.events.contains { $0.day == selectedEvent } ?? false) { self.selectedEvent = nil }
+        if let selectedEvent, !(timeline?.events.contains { $0.id == selectedEvent } ?? false) { self.selectedEvent = nil }
+        recentChecks = DiskHistoryAnalysis.recentChecks(samples, home: home)
     }
 
     var freeNow: Int64 { timeline?.endFree ?? live?.free ?? env.volumes.startupVolume()?.availableBytes ?? 0 }
@@ -238,9 +241,9 @@ final class DiskHistoryModel {
         return out.count >= 2 ? out : []
     }
 
-    func event(_ day: Date?) -> DiskEvent? {
-        guard let day else { return nil }
-        return timeline?.events.first { $0.day == day }
+    func event(_ id: String?) -> DiskEvent? {
+        guard let id else { return nil }
+        return timeline?.events.first { $0.id == id }
     }
 }
 
