@@ -142,14 +142,14 @@ extension AppModel {
             let n = startup.newIDs.count
             return startup.hasLoaded && n > 0 ? "\(n) new" : nil
         }
-        // Cloud and Security still show sample data (WP10/WP13), so they get no badge:
-        // a fake size in the sidebar would look like a real reading.
         return nil
     }
 
-    /// The first badge among a section's modules (Cleanup shows the junk size).
+    /// The first badge among a section's modules (Cleanup shows the junk size). Email Cleanup
+    /// counts messages, not bytes, so it stays on its own tab: a bare "101" next to Cleanup
+    /// would read like a size until the junk scan replaces it with one.
     func badge(for section: NavSection) -> String? {
-        section.items.lazy.compactMap { self.badge(for: $0) }.first
+        section.items.lazy.filter { $0 != .emailCleanup }.compactMap { self.badge(for: $0) }.first
     }
 }
 
@@ -381,18 +381,5 @@ private struct SidebarRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-    }
-}
-
-/// Small tag in module headers for screens that still show sample data.
-struct SampleDataTag: View {
-    var body: some View {
-        Text("Sample data")
-            .font(Typo.caption2)
-            .foregroundStyle(Palette.textTertiary)
-            .padding(.horizontal, 7)
-            .frame(height: 20)
-            .overlay(Capsule().strokeBorder(Palette.separatorStrong))
-            .help("This screen shows sample data until its work package is built.")
     }
 }

@@ -21,7 +21,7 @@ public enum AIClutterCatalog {
     public static let gpt4all = AITool(id: "gpt4all", name: "GPT4All", symbol: "cube",
                                        summary: "Local models downloaded in GPT4All.")
     public static let claude = AITool(id: "claude", name: "Claude", symbol: "sparkle",
-                                      summary: "Claude desktop app: web cache, logs and older bundled Claude Code versions.",
+                                      summary: "Claude desktop app: web cache, logs, older bundled Claude Code versions and its Linux virtual machine.",
                                       bundleIDs: ["com.anthropic.claudefordesktop"])
     public static let claudeCode = AITool(id: "claudecode", name: "Claude Code", symbol: "terminal",
                                           summary: "Claude Code CLI: chats saved per project folder, older versions and logs.")
@@ -95,6 +95,9 @@ public enum AIClutterCatalog {
                       paths: ["~/Library/Application Support/Claude/claude-code/*",
                               "~/Library/Application Support/Claude/claude-code-vm/*"],
                       keepNewest: true, reason: "Older Claude Code build kept after an update. The newest one stays."),
+        AIClutterRule(id: "claude-vm", toolID: "claude", kind: .virtualMachine,
+                      paths: ["~/Library/Application Support/Claude/vm_bundles/*"],
+                      reason: "Linux system image Claude runs code and Cowork tasks in. Claude downloads it again, several GB, the next time it needs it."),
 
         AIClutterRule(id: "claudecode-projects", toolID: "claudecode", kind: .history, paths: ["~/.claude/projects/*"],
                       reason: "Claude Code chats started in this folder. Without them, claude --resume cannot reopen these conversations."),
@@ -135,6 +138,19 @@ public enum AIClutterCatalog {
         AIClutterRule(id: "windsurf-logs", toolID: "windsurf", kind: .logs, paths: ["~/Library/Application Support/Windsurf/logs/*"],
                       rows: .combined("Logs"), reason: logsReason),
     ]
+
+    /// Names directly inside `folder` ("~/Library/Caches") that a rule of this catalog covers,
+    /// whole or in part. System Junk leaves these to AI Clutter.
+    public static func ownedNames(in folder: String) -> [String] {
+        let prefix = folder.hasSuffix("/") ? folder : folder + "/"
+        var names: [String] = []
+        for pattern in rules.flatMap(\.paths) where pattern.hasPrefix(prefix) {
+            guard let name = pattern.dropFirst(prefix.count).split(separator: "/").first.map(String.init),
+                  !Glob.hasWildcard(name), !names.contains(name) else { continue }
+            names.append(name)
+        }
+        return names
+    }
 
     /// Removal policy: only inside the catalog's folders (and the exact cache folders it names),
     /// Trash only. A wildcard pattern allows items strictly inside its fixed prefix.

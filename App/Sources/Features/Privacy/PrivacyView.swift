@@ -73,7 +73,7 @@ struct PrivacyView: View {
                 if model.browsers.isEmpty {
                     Text("No supported browser data found.").font(Typo.body).foregroundStyle(Palette.textTertiary).card()
                 } else {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)], spacing: 12) {
                         ForEach(model.browsers) { BrowserCard(browser: $0) }
                     }
                 }
@@ -272,7 +272,8 @@ private struct PermissionsSection: View {
                                 Button("Open Settings") { model.openSettings(group.service) }.buttonStyle(CAButtonStyle(.plain, size: .small))
                             }
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 5, alignment: .leading)], alignment: .leading, spacing: 5) {
-                                ForEach(group.entries) { PermissionChip(entry: $0) }
+                                let titles = chipTitles(group.entries)
+                                ForEach(group.entries) { PermissionChip(entry: $0, title: titles[$0.id]) }
                             }
                         }
                         .padding(.horizontal, 14)
@@ -294,18 +295,33 @@ private struct PermissionsSection: View {
             .clipShape(RoundedRectangle(cornerRadius: Radius.card))
         }
     }
+
+    /// Two apps can share a name (an app and its helper, "Claude" the app and "claude" the
+    /// command line tool). Those chips say which is which; the others keep the plain name.
+    private func chipTitles(_ entries: [TCCEntry]) -> [TCCEntry.ID: String] {
+        let names = entries.map { model.displayName($0) }
+        let counts = Dictionary(grouping: names, by: { $0.lowercased() }).mapValues(\.count)
+        var result: [TCCEntry.ID: String] = [:]
+        for (entry, name) in zip(entries, names) where (counts[name.lowercased()] ?? 0) > 1 {
+            let qualifier = entry.clientIsPath ? "tool" : (entry.client.split(separator: ".").last.map(String.init) ?? entry.client)
+            result[entry.id] = "\(name) (\(qualifier))"
+        }
+        return result
+    }
 }
 
 private struct PermissionChip: View {
     @Environment(AppModel.self) private var app
     let entry: TCCEntry
+    /// Set when another app in the same list has the same name.
+    var title: String?
 
     private var model: PrivacyModel { app.privacy }
 
     var body: some View {
         HStack(spacing: 5) {
             Circle().fill(dotColor).frame(width: 6, height: 6)
-            Text(model.displayName(entry)).lineLimit(1).truncationMode(.middle)
+            Text(title ?? model.displayName(entry)).lineLimit(1).truncationMode(.middle)
             if entry.canReset {
                 Button { Task { await model.reset(entry, app: app) } } label: {
                     Image(systemName: "arrow.counterclockwise").font(.system(size: 9))

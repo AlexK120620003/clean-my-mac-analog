@@ -201,13 +201,34 @@ public enum BTMDumpParser {
 
     /// Records relevant to the current user: their own section plus system-wide ones (UID 0 or
     /// unlabeled), deduplicated by identifier or UUID.
-    public static func relevant(_ records: [BTMRecord], uid: Int) -> [BTMRecord] {
+    ///
+    /// macOS writes paths inside the user's home folder with the user id in place of the name
+    /// ("/Users/501/Library/LaunchAgents/x.plist"). With `home` given they become real paths;
+    /// otherwise every such item looks missing and no plist finds its record.
+    public static func relevant(_ records: [BTMRecord], uid: Int, home: URL? = nil) -> [BTMRecord] {
         var seen = Set<String>()
         var result: [BTMRecord] = []
         for record in records where record.uid == nil || record.uid == uid || record.uid == 0 {
             let key = record.identifier ?? record.uuid ?? record.url?.path ?? UUID().uuidString
-            if seen.insert(key).inserted { result.append(record) }
+            guard seen.insert(key).inserted else { continue }
+            var record = record
+            if let home {
+                if let url = record.url, url.isFileURL, let path = homePath(url.path, uid: uid, home: home) {
+                    record.url = URL(fileURLWithPath: path)
+                }
+                if let path = record.executablePath.flatMap({ homePath($0, uid: uid, home: home) }) { record.executablePath = path }
+            }
+            result.append(record)
         }
         return result
+    }
+
+    /// "/Users/501/Library/x" -> "<home>/Library/x" for the current user's id; nil for any other path.
+    static func homePath(_ path: String, uid: Int, home: URL) -> String? {
+        let prefix = "/Users/\(uid)"
+        guard path == prefix || path.hasPrefix(prefix + "/") else { return nil }
+        // A user whose short name really is the number keeps the path as it is.
+        guard home.path != prefix else { return nil }
+        return home.path + path.dropFirst(prefix.count)
     }
 }

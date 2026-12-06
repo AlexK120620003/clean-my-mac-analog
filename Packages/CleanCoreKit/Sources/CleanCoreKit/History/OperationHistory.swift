@@ -61,10 +61,12 @@ public enum OperationHistory {
         )
     }
 
-    /// "Trash", "Deleted", "Dry run" or "Commands" (maintenance runs log commands, not paths).
+    /// "Trash", "Deleted", "Dry run", "Commands" (maintenance runs log commands, not paths) or
+    /// "Cloud only" (a removed download: the file itself stays in the cloud).
     public static func destination(_ record: OperationRecord) -> String {
         if record.dryRun { return "Dry run" }
         if record.module == .maintenance { return "Commands" }
+        if record.module == .cloud { return "Cloud only" }
         return record.mode == .trash ? "Trash" : "Deleted"
     }
 

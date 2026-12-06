@@ -76,6 +76,8 @@ final class DuplicatesModel {
     var confirming: Tab?
 
     enum Tab: Hashable { case duplicates, similar }
+    /// Tab the screen shows; survives navigation like the scan results do.
+    var tab: Tab = .duplicates
 
     /// Settings > Exclusions at the time of the last scan, for the removal policy.
     private var exclusions: [String] = []

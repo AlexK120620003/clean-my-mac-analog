@@ -1,8 +1,7 @@
 import CleanCoreKit
 import Foundation
 
-// Sample data from DESIGN_BRIEF.md (section 6) and the mockups. Each work package replaces
-// its part with a real service; until then the screen shows a "Sample data" tag.
+// Sample data from DESIGN_BRIEF.md (section 6) and the mockups, used by demo data mode.
 
 private let G: Int64 = 1_000_000_000
 private let M: Int64 = 1_000_000
@@ -10,70 +9,6 @@ private func gb(_ v: Double) -> Int64 { Int64(v * 1e9) }
 private func daysAgo(_ d: Double) -> Date { Date().addingTimeInterval(-d * 86_400) }
 
 enum SampleData {
-    // MARK: Cloud (WP13)
-
-    struct CloudFolder: Identifiable {
-        let id = UUID()
-        let name: String
-        let symbol: String
-        let local: Int64
-        let cloud: Int64
-        let status: String
-    }
-
-    static let cloudFolders: [CloudFolder] = [
-        .init(name: "iCloud Drive", symbol: "icloud", local: gb(18.2), cloud: gb(46), status: "Optimize Mac Storage on"),
-        .init(name: "Google Drive", symbol: "externaldrive.connected.to.line.below", local: gb(6.4), cloud: gb(31), status: "Streaming"),
-        .init(name: "OneDrive", symbol: "cloud", local: gb(2.1), cloud: gb(9.8), status: "Files On-Demand"),
-        .init(name: "Dropbox", symbol: "shippingbox", local: gb(0.9), cloud: gb(4.2), status: "Online-only by default"),
-    ]
-
-    static let cloudLargeLocal: [(name: String, provider: String, size: Int64)] = [
-        ("Thesis recordings", "iCloud Drive", gb(5.6)),
-        ("Design archive 2024", "Google Drive", gb(3.2)),
-        ("Photos export.zip", "iCloud Drive", gb(2.4)),
-        ("Team handbook videos", "OneDrive", gb(1.1)),
-    ]
-
-    // MARK: Startup items (WP4)
-
-    enum Signature: String { case notarized = "Signed and notarized", signed = "Signed", unsigned = "Unsigned" }
-
-    // MARK: Security (WP10)
-
-    struct ProtectionStatus: Identifiable {
-        let id = UUID()
-        let name: String
-        let ok: Bool
-        let detail: String
-    }
-
-    static let protection: [ProtectionStatus] = [
-        .init(name: "System Integrity Protection", ok: true, detail: "Enabled. Protects system files from modification."),
-        .init(name: "Gatekeeper", ok: true, detail: "App Store and identified developers."),
-        .init(name: "FileVault", ok: true, detail: "Startup disk is encrypted."),
-        .init(name: "Firewall", ok: false, detail: "Off. Turn it on if you use public networks."),
-        .init(name: "XProtect", ok: true, detail: "Version 5312, updated 2 days ago."),
-        .init(name: "Automatic security updates", ok: true, detail: "Security responses and system files install automatically."),
-    ]
-
-    struct PersistenceItem: Identifiable {
-        let id = UUID()
-        let name: String
-        let kind: String
-        let path: String
-        let signature: Signature
-    }
-
-    static let persistence: [PersistenceItem] = [
-        .init(name: "com.example.updater", kind: "Launch agent", path: "~/Library/LaunchAgents/com.example.updater.plist", signature: .unsigned),
-        .init(name: "Google Updater", kind: "Launch agent", path: "~/Library/LaunchAgents/com.google.GoogleUpdater.wake.plist", signature: .signed),
-        .init(name: "Docker vmnetd", kind: "Launch daemon", path: "/Library/LaunchDaemons/com.docker.vmnetd.plist", signature: .notarized),
-        .init(name: "Parallels networking", kind: "System extension", path: "com.parallels.desktop.networkextension", signature: .notarized),
-        .init(name: "1Password", kind: "Browser extension", path: "Chrome · aeblfdkhhhdcdjpifhhbdiojplfjncoa", signature: .signed),
-        .init(name: "Work Wi-Fi", kind: "Configuration profile", path: "com.example.wifi.profile", signature: .signed),
-    ]
-
     // MARK: History
 
     static let historyRecords: [OperationRecord] = [

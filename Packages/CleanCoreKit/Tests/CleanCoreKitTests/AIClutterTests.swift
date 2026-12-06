@@ -160,3 +160,35 @@ struct AIClutterPolicyTests {
         #expect(fs.exists(URL(fileURLWithPath: home + "/.ollama/models/blobs/sha256-b22b")))
     }
 }
+
+@Suite("AI Clutter and System Junk do not overlap")
+struct AIClutterJunkOverlapTests {
+    @Test func ownedNamesAreTheFirstFolderOfEachRulePath() {
+        let caches = AIClutterCatalog.ownedNames(in: "~/Library/Caches")
+        #expect(caches.contains("claude-cli-nodejs") && caches.contains("Codex") && caches.contains("com.openai.codex"))
+        #expect(caches.contains("com.anthropic.claudefordesktop"))
+        let logs = AIClutterCatalog.ownedNames(in: "~/Library/Logs")
+        #expect(logs == ["Claude", "com.openai.codex"])
+        #expect(AIClutterCatalog.ownedNames(in: "~/Library/Nothing").isEmpty)
+    }
+
+    @Test func junkRulesExcludeWhatAIClutterOwns() throws {
+        let rules = try JunkRules.bundled(variables: ["TMPDIR": "/private/var/folders/x/y/T"])
+        let caches = try #require(rules.first { $0.paths.contains("~/Library/Caches/*") })
+        let logs = try #require(rules.first { $0.paths.contains("~/Library/Logs/*") })
+        for name in AIClutterCatalog.ownedNames(in: "~/Library/Caches") {
+            #expect(caches.exclude?.contains { Glob.matches(name, pattern: $0) } == true, "\(name) would be counted twice")
+        }
+        for name in AIClutterCatalog.ownedNames(in: "~/Library/Logs") {
+            #expect(logs.exclude?.contains { Glob.matches(name, pattern: $0) } == true, "\(name) would be counted twice")
+        }
+        // The rule's own excludes stay.
+        #expect(caches.exclude?.contains("com.apple.*") == true && logs.exclude?.contains("DiagnosticReports") == true)
+    }
+
+    @Test func claudeVirtualMachineIsListedAndNeverPreselected() throws {
+        let rule = try #require(AIClutterCatalog.rules.first { $0.id == "claude-vm" })
+        #expect(rule.kind == .virtualMachine && rule.kind.risk == .review)
+        #expect(rule.paths == ["~/Library/Application Support/Claude/vm_bundles/*"])
+    }
+}

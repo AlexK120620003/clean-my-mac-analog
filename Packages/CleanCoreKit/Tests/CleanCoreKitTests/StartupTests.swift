@@ -444,6 +444,26 @@ struct BTMDumpParserTests {
         #expect(result.map { $0.identifier ?? $0.uuid ?? $0.url?.path } == ["a", "c", "U-1", shared.path])
     }
 
+    @Test func userIDPathsBecomeHomePaths() {
+        // sfltool writes "/Users/<uid>/..." for paths in the home folder.
+        let home = URL(fileURLWithPath: "/Users/alex")
+        let records = [
+            BTMRecord(uid: 501, identifier: "app", url: URL(fileURLWithPath: "/Users/501/Library/Application Support/Google/GoogleUpdater/1.0/GoogleUpdater.app")),
+            BTMRecord(uid: 501, identifier: "agent", url: URL(fileURLWithPath: "/Users/501/Library/LaunchAgents/com.google.wake.plist"),
+                      executablePath: "/Users/501/Library/Google/Updater"),
+            BTMRecord(uid: 501, identifier: "other", url: URL(fileURLWithPath: "/Users/5011/x.app")),
+            BTMRecord(uid: 0, identifier: "system", url: URL(fileURLWithPath: "/Library/LaunchDaemons/x.plist")),
+        ]
+        let result = BTMDumpParser.relevant(records, uid: 501, home: home)
+        #expect(result[0].url?.path == "/Users/alex/Library/Application Support/Google/GoogleUpdater/1.0/GoogleUpdater.app")
+        #expect(result[1].url?.path == "/Users/alex/Library/LaunchAgents/com.google.wake.plist")
+        #expect(result[1].executablePath == "/Users/alex/Library/Google/Updater")
+        #expect(result[2].url?.path == "/Users/5011/x.app")
+        #expect(result[3].url?.path == "/Library/LaunchDaemons/x.plist")
+        // Without a home folder the paths stay as written.
+        #expect(BTMDumpParser.relevant(records, uid: 501)[0].url?.path.hasPrefix("/Users/501/") == true)
+    }
+
     @Test func garbageReturnsEmpty() {
         #expect(BTMDumpParser.parse("").isEmpty)
         #expect(BTMDumpParser.parse("sfltool: command not found\n#1:\nno colon here\n====\n#x:").isEmpty)

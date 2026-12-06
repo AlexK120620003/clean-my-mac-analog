@@ -20,7 +20,7 @@ public struct AITool: Identifiable, Sendable, Hashable {
 }
 
 public enum AIClutterKind: String, Sendable, CaseIterable {
-    case model, cache, logs, history, oldVersion
+    case model, cache, logs, history, oldVersion, virtualMachine
 
     public var title: String {
         switch self {
@@ -29,13 +29,14 @@ public enum AIClutterKind: String, Sendable, CaseIterable {
         case .logs: "Logs"
         case .history: "Chat history"
         case .oldVersion: "Old version"
+        case .virtualMachine: "Virtual machine"
         }
     }
 
-    /// Models and chat history are the user's own choice to keep: never pre-selected.
+    /// Models, chat history and virtual machines are the user's own choice to keep: never pre-selected.
     public var risk: Risk {
         switch self {
-        case .model, .history: .review
+        case .model, .history, .virtualMachine: .review
         case .cache, .logs, .oldVersion: .safe
         }
     }
@@ -47,6 +48,7 @@ public enum AIClutterKind: String, Sendable, CaseIterable {
         case .logs: "doc.text"
         case .history: "bubble.left.and.bubble.right"
         case .oldVersion: "clock.arrow.circlepath"
+        case .virtualMachine: "shippingbox"
         }
     }
 }

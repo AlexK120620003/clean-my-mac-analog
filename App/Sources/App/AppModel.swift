@@ -153,6 +153,8 @@ final class AppModel {
     let leftovers: LeftoversModel
     let duplicates: DuplicatesModel
     let browserCare: BrowserCareModel
+    let cloud: CloudModel
+    let security: SecurityModel
     /// Gmail: senders, subscriptions and clutter over the Gmail API.
     let emailCleanup: EmailCleanupModel
     /// WP-I1: runs the module scans above together for the Overview.
@@ -184,6 +186,8 @@ final class AppModel {
         self.leftovers = LeftoversModel(env: env)
         self.duplicates = DuplicatesModel(env: env)
         self.browserCare = BrowserCareModel(env: env)
+        self.cloud = CloudModel(env: env)
+        self.security = SecurityModel(env: env)
         self.emailCleanup = EmailCleanupModel(env: env)
         self.smartScan = SmartScanModel(junk: junk, largeFiles: largeFiles, uninstaller: uninstaller,
                                         startup: startup, maintenance: maintenance, updates: updates, persists: !env.isDemo)
@@ -224,6 +228,8 @@ final class AppModel {
         leftovers.reset(env: env)
         duplicates.reset(env: env)
         browserCare.reset(env: env)
+        cloud.reset(env: env)
+        security.reset(env: env)
         emailCleanup.reset(env: env)
         smartScan.reset(persists: !env.isDemo)
         refreshSystemState()

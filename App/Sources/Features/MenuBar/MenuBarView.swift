@@ -328,6 +328,8 @@ struct MenuBarView: View {
             }
             .buttonStyle(.plain)
             Button("Empty…") { open(.junk) }.buttonStyle(CAButtonStyle(.secondary, size: .small))
+                .disabled(health.trashBytes == 0)
+                .help(health.trashBytes == 0 ? "The Trash is empty" : "Opens System Junk, where emptying asks you to confirm")
         }
         .padding(.horizontal, 4)
         .frame(height: 32)

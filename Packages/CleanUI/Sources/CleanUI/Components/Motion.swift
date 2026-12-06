@@ -98,10 +98,12 @@ public extension View {
 }
 
 /// Screen-to-screen transition: the new screen rises slightly while fading in.
+/// No scale here: a scroll view that is laid out while scaled keeps a scroll offset of a few
+/// points afterwards, which hid the top of its content under the header.
 public extension AnyTransition {
     static var tideScreen: AnyTransition {
         .asymmetric(
-            insertion: .opacity.combined(with: .offset(y: 12)).combined(with: .scale(scale: 0.992, anchor: .top)),
+            insertion: .opacity.combined(with: .offset(y: 12)),
             removal: .opacity
         )
     }

@@ -281,6 +281,8 @@ struct MonitorView: View {
             BluetoothDevicesPopover(devices: stats.bluetoothDevices, loading: stats.bluetoothLoading) {
                 stats.refreshBluetooth()
             }
+            // A popover is its own window: without this it follows the system, not the app's theme.
+            .preferredColorScheme(app.settings.theme.colorScheme)
         }
     }
 
@@ -485,6 +487,9 @@ private struct BluetoothDevicesPopover: View {
             if let summary = d.batterySummary {
                 Text(summary).monospacedDigit().lineLimit(1).fixedSize()
                     .foregroundStyle((d.lowestBattery ?? 100) <= 20 ? Palette.riskCaution : Palette.textSecondary)
+            } else if d.isConnected {
+                Text("no battery data").font(Typo.caption).foregroundStyle(Palette.textTertiary).lineLimit(1).fixedSize()
+                    .help("This device does not report its battery level to macOS. Its own app may show it.")
             }
         }
         .font(Typo.body)

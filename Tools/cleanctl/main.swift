@@ -38,6 +38,10 @@ commands:
   leftovers [--demo]        List data in ~/Library from apps that are no longer installed. Read-only.
   browsers [--tabs]         Installed browsers, their processes and memory, extensions. --tabs also
                             reads open tabs of running browsers (asks for Automation). Read-only.
+  cloud [--demo]            Cloud folders (iCloud Drive, ~/Library/CloudStorage): downloaded versus
+                            cloud-only, largest downloaded files. Read-only, downloads nothing.
+  security [--demo]         Protection status (SIP, Gatekeeper, FileVault, Firewall, XProtect, updates)
+                            and system extensions, profiles and cron jobs. Read-only.
 
 options:
   --demo    Use the fake home folder from the fixtures instead of your real one
@@ -406,6 +410,33 @@ case "browsers":
             let state = ext.isEnabled.map { $0 ? "on " : "off" } ?? "?  "
             print("    \(state) \(lpad(ext.sizeBytes > 0 ? ByteFormat.string(ext.sizeBytes) : "", 9))  \(pad(ext.name, 36)) \(ext.hasAllSitesAccess ? "all sites" : "")\(ext.containingApp.map { " (\($0))" } ?? "")")
         }
+    }
+
+case "cloud":
+    let service: CloudService = demoHome != nil ? DemoCloudService() : MacCloudService()
+    let started = Date()
+    let found = service.scan()
+    for folder in found.folders {
+        let title = folder.provider.name + (folder.provider.account.map { " (\($0))" } ?? "")
+        print("\(title)  \(folder.provider.roots.map(\.path).joined(separator: ", "))")
+        if folder.unreadable { print("  not readable (Full Disk Access)"); continue }
+        print("  on this Mac \(ByteFormat.string(folder.localBytes)) in \(folder.localFiles) files; cloud only \(ByteFormat.string(folder.cloudOnlyBytes)) in \(folder.cloudOnlyFiles) files; \(folder.unlistedFolders) folders not listed yet")
+    }
+    if let optimize = found.optimizeStorage { print("iCloud Optimize Mac Storage: \(optimize ? "on" : "off")") }
+    print("\nLargest downloaded files:")
+    for file in found.largeLocal.prefix(15) {
+        print("  \(lpad(ByteFormat.string(file.sizeBytes), 9))  \(pad(file.providerName, 14)) \(file.url.path)")
+    }
+    print(String(format: "\n%d folders, %.2f s", found.folders.count, Date().timeIntervalSince(started)))
+
+case "security":
+    let service: SecurityService = demoHome != nil ? DemoSecurityService() : MacSecurityService()
+    for check in service.protection() {
+        print("\(pad(check.kind.title, 30)) \(pad(check.state.rawValue, 8)) \(check.detail)")
+    }
+    print("")
+    for entry in service.otherPersistence() {
+        print("\(pad(entry.kind.title, 22)) \(entry.name)\(entry.concern.map { "  [\($0)]" } ?? "")\n    \(entry.detail)")
     }
 
 case "permissions":

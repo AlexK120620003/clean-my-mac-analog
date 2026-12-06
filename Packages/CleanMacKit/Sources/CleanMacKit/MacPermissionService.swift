@@ -43,6 +43,10 @@ public enum SystemSettings {
         case automation = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
         case privacy = "x-apple.systempreferences:com.apple.preference.security"
         case notifications = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+        case firewall = "x-apple.systempreferences:com.apple.Network-Settings.extension?Firewall"
+        case fileVault = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?FileVault"
+        case gatekeeper = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"
+        case softwareUpdate = "x-apple.systempreferences:com.apple.Software-Update-Settings.extension"
     }
 
     public static func open(_ pane: Pane) {

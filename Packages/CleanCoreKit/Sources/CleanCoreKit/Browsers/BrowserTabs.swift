@@ -278,3 +278,50 @@ public protocol BrowserAutomation: Sendable {
     /// Safari web extensions, content blockers and app extensions registered on this Mac.
     func safariExtensions() -> [BrowserExtension]
 }
+
+/// What one attempt to list a browser's tabs ended with.
+public enum TabsReadOutcome: Sendable, Equatable {
+    case tabs([BrowserTab])
+    case access(AutomationAccess)
+    case failed(String)
+}
+
+/// Reads a browser's tabs and keeps the answer consistent with the process list.
+///
+/// Apple Events sometimes answer "not running" (-600) for a browser that is running: right after
+/// it started, while it is busy, or when several requests reach it at once. The process list is
+/// the truth for "running", so such an answer is tried again a few times and then reported as
+/// "did not answer", never as "not running".
+public enum BrowserTabReader {
+    public static func read(_ browser: BrowserDefinition, automation: BrowserAutomation, ask: Bool,
+                            attempts: Int = 3, pause: Duration = .milliseconds(700)) async -> TabsReadOutcome {
+        guard TabScripting.of(browser) != nil else { return .access(.unsupported) }
+        for attempt in 1...max(1, attempts) {
+            guard !automation.runningPIDs(bundleID: browser.bundleID).isEmpty else { return .access(.notRunning) }
+            switch automation.access(bundleID: browser.bundleID, ask: ask) {
+            case .allowed:
+                do {
+                    return .tabs(try automation.tabs(browser))
+                } catch BrowserTabError.notAllowed {
+                    return .access(.denied)
+                } catch BrowserTabError.unsupported {
+                    return .access(.unsupported)
+                } catch BrowserTabError.failed(let message) {
+                    return .failed(message)
+                } catch BrowserTabError.notRunning {
+                    // Contradicts the process list: try again below.
+                } catch {
+                    return .failed(error.localizedDescription)
+                }
+            case .notRunning:
+                break   // Contradicts the process list: try again below.
+            case let other:
+                return .access(other)
+            }
+            if attempt < attempts { try? await Task.sleep(for: pause) }
+        }
+        // It may have quit between the tries.
+        guard !automation.runningPIDs(bundleID: browser.bundleID).isEmpty else { return .access(.notRunning) }
+        return .failed("\(browser.name) is running but did not answer the request for its tabs. Try again in a moment.")
+    }
+}

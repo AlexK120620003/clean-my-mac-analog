@@ -31,11 +31,7 @@ struct SpaceMapView: View {
                     .padding(.bottom, 12)
                 }
                 if showRescanCallout {
-                    HStack(spacing: 10) {
-                        InfoCallout("This map is from an earlier scan, when \(map.inaccessibleCount) \(map.inaccessibleCount == 1 ? "folder was" : "folders were") locked. Full Disk Access is on now, so a rescan can see inside.")
-                        Button { map.startScan() } label: { Label("Rescan", systemImage: Symbol.rescan) }
-                            .buttonStyle(CAButtonStyle(.primary))
-                    }
+                    InfoCallout("This map is from an earlier scan, when \(map.inaccessibleCount) \(map.inaccessibleCount == 1 ? "folder was" : "folders were") locked. Full Disk Access is on now: press Rescan above to see inside.")
                     .padding(.horizontal, Space.gutter)
                     .padding(.bottom, 12)
                 }
