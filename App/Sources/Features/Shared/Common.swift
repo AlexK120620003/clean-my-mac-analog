@@ -85,23 +85,6 @@ struct AdminTag: View {
     }
 }
 
-/// Signature status used by Startup Items and Security.
-struct SignatureLabel: View {
-    let signature: SampleData.Signature
-
-    var body: some View {
-        let (symbol, color): (String, Color) = switch signature {
-        case .notarized: ("checkmark.seal", Palette.riskSafe)
-        case .signed: ("checkmark", Palette.textSecondary)
-        case .unsigned: ("exclamationmark.triangle", Palette.riskCaution)
-        }
-        Label(signature.rawValue, systemImage: symbol)
-            .labelStyle(TightLabelStyle())
-            .font(Typo.caption)
-            .foregroundStyle(color)
-    }
-}
-
 /// Section title inside a page ("Login Items", "Browsers").
 struct PageSectionTitle: View {
     let title: String
@@ -114,10 +97,4 @@ struct PageSectionTitle: View {
             Spacer()
         }
     }
-}
-
-/// Toast for actions that their work package has not wired up yet.
-@MainActor
-func notWiredYet(_ app: AppModel, _ wp: String) {
-    app.showToast("Sample data: this action arrives with \(wp). Nothing changed.")
 }

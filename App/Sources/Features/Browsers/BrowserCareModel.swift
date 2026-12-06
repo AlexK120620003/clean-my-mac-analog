@@ -41,7 +41,11 @@ final class BrowserCareModel {
     private(set) var isLoading = false
     private(set) var busy = false
     var selectedID: String? {
-        didSet { if selectedID != oldValue { selection = []; Task { await loadTabs(ask: false) } } }
+        didSet {
+            guard selectedID != oldValue else { return }
+            selection = []
+            if !isLoading { Task { await loadTabs(ask: false) } }   // `reload` reads the tabs itself
+        }
     }
     var section: Section = .tabs
     /// Tab ids picked for closing.
@@ -51,6 +55,8 @@ final class BrowserCareModel {
 
     private var usageTask: Task<Void, Never>?
     private var viewers = 0
+    /// Number of the latest tab read per browser; an older read that finishes later is dropped.
+    private var tabReads: [String: Int] = [:]
 
     init(env: AppEnvironment) {
         self.env = env
@@ -61,6 +67,7 @@ final class BrowserCareModel {
         browsers = []
         usage = [:]
         tabs = [:]
+        tabReads = [:]
         selection = []
         hasLoaded = false
         selectedID = nil
@@ -122,31 +129,40 @@ final class BrowserCareModel {
             selectedID = found.first { !env.browsers.runningPIDs(bundleID: $0.definition.bundleID).isEmpty }?.id ?? found.first?.id
         }
         hasLoaded = true
-        await refreshUsage()
+        await refreshUsage(syncTabs: false)
         await loadTabs(ask: false)
     }
 
-    func refreshUsage() async {
+    /// `syncTabs` reads the selected browser's tabs again when they contradict the process list.
+    func refreshUsage(syncTabs: Bool = true) async {
         let env = self.env
         let entries = browsers
         guard !entries.isEmpty else { return }
-        let result = await Task.detached(priority: .utility) { () -> [String: BrowserUsage] in
+        let (result, running) = await Task.detached(priority: .utility) { () -> ([String: BrowserUsage], Set<String>) in
             let all = env.processes.processes()
             var result: [String: BrowserUsage] = [:]
+            var running = Set<String>()
             for entry in entries {
                 let pids = Set(env.browsers.runningPIDs(bundleID: entry.definition.bundleID))
                 guard !pids.isEmpty else { result[entry.id] = BrowserUsage(processes: []); continue }
+                running.insert(entry.id)
                 // Only Safari's helpers live outside its bundle; skip the lookup for the others.
                 let responsible: (Int32) -> Int32? = entry.definition.engine == .safari ? { env.browsers.responsiblePID($0) } : { _ in nil }
                 result[entry.id] = BrowserProcessMatcher.usage(appPath: entry.appPath, mainPIDs: pids, processes: all, responsiblePID: responsible)
             }
-            return result
+            return (result, running)
         }.value
-        let wasRunning = selected.map { usage[$0.id]?.isRunning ?? false }
         usage = result
-        // The browser was started or quit since the last look: read its tabs again.
-        if let entry = selected, let wasRunning, wasRunning != (result[entry.id]?.isRunning ?? false) {
-            await loadTabs(ask: false)
+        guard syncTabs, let entry = selected else { return }
+        // The browser was started or quit since the last look, or an earlier read got a wrong
+        // "not running" from Apple Events: the tabs must agree with the process list.
+        switch tabsState(of: entry) {
+        case .loading, .access(.unsupported):
+            break
+        case .access(.notRunning):
+            if running.contains(entry.id) { await loadTabs(ask: false) }
+        case .idle, .loaded, .access, .failed:
+            if !running.contains(entry.id) { await loadTabs(ask: false) }
         }
     }
 
@@ -162,24 +178,21 @@ final class BrowserCareModel {
             return
         }
         if case .loaded = tabsState(of: entry) {} else { tabs[entry.id] = .loading }
+        let read = (tabReads[entry.id] ?? 0) + 1
+        tabReads[entry.id] = read
         let automation = env.browsers
-        let state = await Task.detached(priority: .userInitiated) { () -> TabsState in
-            let access = automation.access(bundleID: definition.bundleID, ask: ask)
-            guard access == .allowed else { return .access(access) }
-            do {
-                return .loaded(try automation.tabs(definition))
-            } catch let error as BrowserTabError {
-                switch error {
-                case .notAllowed: return .access(.denied)
-                case .notRunning: return .access(.notRunning)
-                case .unsupported: return .access(.unsupported)
-                case .failed(let message): return .failed(message)
-                }
-            } catch {
-                return .failed(error.localizedDescription)
-            }
+        let outcome = await Task.detached(priority: .userInitiated) {
+            await BrowserTabReader.read(definition, automation: automation, ask: ask)
         }.value
+        // A newer read of the same browser started meanwhile: its answer wins.
+        guard tabReads[entry.id] == read else { return }
+        let state: TabsState = switch outcome {
+        case .tabs(let list): .loaded(list)
+        case .access(let access): .access(access)
+        case .failed(let message): .failed(message)
+        }
         tabs[entry.id] = state
+        guard selected?.id == entry.id else { return }
         if case .loaded(let list) = state {
             selection.formIntersection(Set(list.map(\.id)))
         } else {

@@ -86,7 +86,7 @@ struct HistoryView: View {
                         .frame(width: 90, alignment: .trailing)
                         .help(freedHelp(r))
                     Text(OperationHistory.destination(r)).font(Typo.caption)
-                        .foregroundStyle(r.mode == .delete && !r.dryRun ? Palette.riskReview : Palette.textSecondary).frame(width: 110, alignment: .leading)
+                        .foregroundStyle(r.mode == .delete && !r.dryRun && r.module != .cloud ? Palette.riskReview : Palette.textSecondary).frame(width: 110, alignment: .leading)
                     status(r).frame(width: 110, alignment: .leading)
                 }
                 .font(Typo.body)

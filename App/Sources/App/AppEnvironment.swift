@@ -40,6 +40,10 @@ struct AppEnvironment: Sendable {
     let details: DetailReadingService
     /// Browsers screen: tabs over Apple Events, helper attribution, Safari extensions.
     let browsers: BrowserAutomation
+    /// Cloud screen: iCloud Drive and File Provider folders, downloaded versus cloud-only.
+    let cloud: CloudService
+    /// Security screen: protection status, system extensions, profiles, cron jobs, file hashes.
+    let security: SecurityService
     /// True when running against the fake home folder (Settings > Advanced > Demo data).
     let isDemo: Bool
 
@@ -81,6 +85,8 @@ struct AppEnvironment: Sendable {
             downloadSources: MacDownloadSources(),
             details: MacDetailServices(),
             browsers: MacBrowserAutomation(),
+            cloud: MacCloudService(home: home),
+            security: MacSecurityService(),
             isDemo: false
         )
     }
@@ -127,6 +133,8 @@ struct AppEnvironment: Sendable {
             downloadSources: downloadSources,
             details: MacDetailServices(),
             browsers: DemoBrowserAutomation(),
+            cloud: DemoCloudService(),
+            security: DemoSecurityService(),
             isDemo: true
         )
     }

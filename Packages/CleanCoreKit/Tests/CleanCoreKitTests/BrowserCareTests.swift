@@ -192,3 +192,76 @@ struct BrowserExtensionTests {
         #expect(!BrowserExtensionReader.versionLess("2.0_1", "2.0_0"))
     }
 }
+
+/// Scripted answers: each call takes the next one, the last one repeats.
+private final class ScriptedAutomation: BrowserAutomation, @unchecked Sendable {
+    var running: [Bool]
+    var accesses: [AutomationAccess]
+    var reads: [Result<[BrowserTab], BrowserTabError>]
+    private(set) var readCalls = 0
+
+    init(running: [Bool] = [true], accesses: [AutomationAccess] = [.allowed], reads: [Result<[BrowserTab], BrowserTabError>] = [.success([])]) {
+        self.running = running
+        self.accesses = accesses
+        self.reads = reads
+    }
+
+    private func next<T>(_ list: inout [T]) -> T { list.count > 1 ? list.removeFirst() : list[0] }
+
+    func appPath(bundleID: String) -> String? { "/Applications/Safari.app" }
+    func runningPIDs(bundleID: String) -> [Int32] { next(&running) ? [42] : [] }
+    func access(bundleID: String, ask: Bool) -> AutomationAccess { next(&accesses) }
+    func tabs(_ browser: BrowserDefinition) throws -> [BrowserTab] {
+        readCalls += 1
+        return try next(&reads).get()
+    }
+    func close(_ tabs: [BrowserTab], in browser: BrowserDefinition) throws -> Int { 0 }
+    func reopen(_ urls: [String], in browser: BrowserDefinition) {}
+    func openExtensionsPage(_ browser: BrowserDefinition) throws {}
+    func responsiblePID(_ pid: Int32) -> Int32? { nil }
+    func safariExtensions() -> [BrowserExtension] { [] }
+}
+
+@Suite("Browser tab reader")
+struct BrowserTabReaderTests {
+    private let safari = BrowserDefinition.all.first { $0.id == "safari" }!
+    private let one = [BrowserTab(browserID: "safari", windowID: "1", tabID: "1", index: 1, title: "A", url: "https://a.dev/")]
+
+    private func read(_ automation: ScriptedAutomation, attempts: Int = 3) async -> TabsReadOutcome {
+        await BrowserTabReader.read(safari, automation: automation, ask: false, attempts: attempts, pause: .milliseconds(1))
+    }
+
+    @Test func notRunningOnlyWhenTheProcessListSaysSo() async {
+        #expect(await read(ScriptedAutomation(running: [false])) == .access(.notRunning))
+    }
+
+    @Test func retriesWhenAppleEventsSayNotRunningForARunningBrowser() async {
+        // The permission check answers procNotFound once, then the script answers -600 once.
+        let automation = ScriptedAutomation(accesses: [.notRunning, .allowed], reads: [.failure(.notRunning), .success(one)])
+        #expect(await read(automation) == .tabs(one))
+        #expect(automation.readCalls == 2)
+    }
+
+    @Test func runningButSilentIsAFailureNotNotRunning() async {
+        let outcome = await read(ScriptedAutomation(accesses: [.notRunning]))
+        guard case .failed(let message) = outcome else { Issue.record("expected .failed, got \(outcome)"); return }
+        #expect(message.contains("Safari is running"))
+    }
+
+    @Test func quitBetweenTriesIsNotRunning() async {
+        #expect(await read(ScriptedAutomation(running: [true, false], accesses: [.notRunning])) == .access(.notRunning))
+    }
+
+    @Test func permissionAnswersAreNotRetried() async {
+        let denied = ScriptedAutomation(accesses: [.denied])
+        #expect(await read(denied) == .access(.denied))
+        #expect(await read(ScriptedAutomation(accesses: [.notDetermined])) == .access(.notDetermined))
+        #expect(await read(ScriptedAutomation(reads: [.failure(.notAllowed)])) == .access(.denied))
+        #expect(denied.readCalls == 0)
+    }
+
+    @Test func unsupportedBrowser() async {
+        let firefox = BrowserDefinition.all.first { $0.id == "firefox" }!
+        #expect(await BrowserTabReader.read(firefox, automation: ScriptedAutomation(), ask: false) == .access(.unsupported))
+    }
+}

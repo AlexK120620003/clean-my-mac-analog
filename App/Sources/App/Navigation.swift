@@ -383,16 +383,3 @@ private struct SidebarRow: View {
         .onHover { hovering = $0 }
     }
 }
-
-/// Small tag in module headers for screens that still show sample data.
-struct SampleDataTag: View {
-    var body: some View {
-        Text("Sample data")
-            .font(Typo.caption2)
-            .foregroundStyle(Palette.textTertiary)
-            .padding(.horizontal, 7)
-            .frame(height: 20)
-            .overlay(Capsule().strokeBorder(Palette.separatorStrong))
-            .help("This screen shows sample data until its work package is built.")
-    }
-}

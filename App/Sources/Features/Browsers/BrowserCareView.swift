@@ -101,7 +101,8 @@ struct BrowserCareView: View {
         case .loaded: "No duplicates"
         case .access(.unsupported): "Not readable"
         case .access(.denied), .access(.notDetermined): "Needs permission"
-        default: "Reading…"
+        case .failed: "No answer"
+        case .idle, .loading, .access(.notRunning), .access(.allowed): "Reading…"
         }
     }
 
@@ -158,7 +159,10 @@ struct BrowserCareView: View {
     @ViewBuilder
     private func tabsContent(_ entry: BrowserCareEntry) -> some View {
         let name = entry.definition.name
-        switch model.tabsState(of: entry) {
+        let state = model.tabsState(of: entry)
+        // "Not running" from Apple Events while the process list shows the browser: the model is
+        // already asking again, so this is still "reading".
+        switch state == .access(.notRunning) && model.usage(of: entry).isRunning ? .loading : state {
         case .idle, .loading:
             ScanProgressPanel(title: "Asking \(name) for its tabs", progress: nil)
                 .padding(.horizontal, Space.gutter)
