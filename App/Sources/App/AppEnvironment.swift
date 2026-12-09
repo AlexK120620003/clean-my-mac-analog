@@ -148,6 +148,19 @@ struct AppEnvironment: Sendable {
         JunkRules.withVolumeTrashes(rules, trashFolders: volumeTrashes())
     }
 
+    /// Simulators leave through `xcrun simctl delete`, so Xcode's device list stays in step.
+    /// Demo mode only removes the folder from the fake home.
+    func simulatorRemover(exclusions: [String]) -> SimulatorRemover {
+        let home = fileSystem.homeDirectory.path
+        let control: SimulatorControlling = isDemo ? FolderSimulatorControl(operations: operations, home: home) : SimctlSimulatorControl()
+        return SimulatorRemover(
+            control: control,
+            fileSystem: fileSystem,
+            policy: .forRules(junkRules().filter { $0.module == .junk }, home: home, exclusions: exclusions),
+            log: log
+        )
+    }
+
     func remover(module: ModuleID, exclusions: [String]) -> SafeRemover {
         let moduleRules = (module == .junk ? junkRules() : rules).filter { $0.module == module }
         return SafeRemover(

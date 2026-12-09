@@ -51,17 +51,25 @@ public struct IOSBackupInfo: Sendable, Equatable, Hashable {
 public protocol JunkDetailsProvider: Sendable {
     /// Info for a backup folder in `~/Library/Application Support/MobileSync/Backup/`.
     func backupInfo(at backupFolder: URL) -> IOSBackupInfo?
+    /// Info for a simulator folder in `~/Library/Developer/CoreSimulator/Devices/`.
+    func simulatorInfo(at deviceFolder: URL) -> SimulatorDeviceInfo?
 }
 
 /// Fixed answers, for demo mode and tests.
 public struct StaticJunkDetails: JunkDetailsProvider {
     public let backups: [String: IOSBackupInfo]
+    public let simulators: [String: SimulatorDeviceInfo]
 
-    public init(backups: [String: IOSBackupInfo] = [:]) {
+    public init(backups: [String: IOSBackupInfo] = [:], simulators: [String: SimulatorDeviceInfo] = [:]) {
         self.backups = backups
+        self.simulators = simulators
     }
 
     public func backupInfo(at backupFolder: URL) -> IOSBackupInfo? {
         backups[backupFolder.path]
+    }
+
+    public func simulatorInfo(at deviceFolder: URL) -> SimulatorDeviceInfo? {
+        simulators[deviceFolder.path]
     }
 }

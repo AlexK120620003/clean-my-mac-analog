@@ -9,7 +9,7 @@
 | Что | Состояние |
 |---|---|
 | Контракты (`ScanItem`, `Scanner`, `Remover`, `RemoveReport`...) | Готово, `Packages/CleanCoreKit/Sources/CleanCoreKit/Models` |
-| `SafeRemover` (белый и чёрный списки, Корзина, dry-run, журнал, Undo) | Готово, покрыто тестами |
+| `SafeRemover` (белый и чёрный списки, Корзина, dry-run, журнал, Undo, проверка «файл изменился после скана») | Готово, покрыто тестами |
 | Правила очистки в JSON + `RuleScanner` | Готово, `Resources/junk-rules.json` (12 правил) |
 | Журнал операций `~/Library/Logs/CleanAnalog/operations.jsonl` | Готово, экран History читает его |
 | Проверка Full Disk Access + онбординг | Готово |

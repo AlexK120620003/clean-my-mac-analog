@@ -35,6 +35,8 @@ final class JunkModel {
     var pendingConfirm = false
     /// Readable names for iOS backups, keyed by item id. Filled after each scan.
     private(set) var backupNames: [ScanItem.ID: IOSBackupInfo] = [:]
+    /// Xcode names of simulator folders (which are named by UDID on disk).
+    private(set) var simulatorNames: [ScanItem.ID: SimulatorDeviceInfo] = [:]
     /// Rules of the last scan: bundled ones plus the Trash on drives mounted at that moment.
     private(set) var rules: [CleanupRule]
     private var scanTask: Task<Void, Never>?
@@ -54,6 +56,7 @@ final class JunkModel {
         selection = []
         lastReport = nil
         backupNames = [:]
+        simulatorNames = [:]
     }
 
     var activeCategory: Category? {
@@ -110,6 +113,9 @@ final class JunkModel {
         backupNames = Dictionary(uniqueKeysWithValues: result.items
             .filter { $0.categoryID == "ios-backups" }
             .compactMap { item in details.backupInfo(at: item.url).map { (item.id, $0) } })
+        simulatorNames = Dictionary(uniqueKeysWithValues: result.items
+            .filter { $0.categoryID == SimulatorDeviceInfo.ruleID }
+            .compactMap { item in details.simulatorInfo(at: item.url).map { (item.id, $0) } })
         selection = Set(result.items.filter(\.selectedByDefault).map(\.id))
         if activeCategoryID == nil || !categories.contains(where: { $0.id == activeCategoryID }) {
             activeCategoryID = categories.first?.id
@@ -156,7 +162,8 @@ final class JunkModel {
     }
 
     func displayName(for item: ScanItem) -> String {
-        JunkCatalog.displayName(for: item, rule: rules.first { $0.id == item.categoryID }, backup: backupNames[item.id])
+        JunkCatalog.displayName(for: item, rule: rules.first { $0.id == item.categoryID }, backup: backupNames[item.id],
+                                simulator: simulatorNames[item.id])
     }
 
     /// "Trash and iOS Backups were skipped." for the Full Disk Access callout.
@@ -181,7 +188,8 @@ final class JunkModel {
         let settings = app.settings
         let remover = env.remover(module: .junk, exclusions: settings.exclusions)
         let report = await JunkRemovalPlan.run(items, preferTrash: !settings.safeItemsDeletePermanently,
-                                               dryRun: settings.dryRun, remover: remover)
+                                               dryRun: settings.dryRun, scannedAt: result?.startedAt, remover: remover,
+                                               simulators: env.simulatorRemover(exclusions: settings.exclusions))
         lastReport = report
 
         let count = CountFormat.items(report.succeeded.count)
@@ -212,9 +220,8 @@ final class JunkModel {
         case (.trash, false) where trashed.count == report.succeeded.count: verb = "Moved \(count) to Trash"
         default: verb = "Removed \(count)"
         }
-        let failures = report.failed.isEmpty ? "" : ", \(report.failed.count) failed"
         app.showToast(
-            "\(verb), \(size)\(failures)\(adminNote)",
+            "\(verb), \(size)\(report.problemsNote)\(adminNote)",
             undo: report.canUndo ? { [weak self] in self?.undo(trashed, app: app) } : nil,
             secondaryTitle: report.canUndo ? "Reveal in Trash" : nil,
             secondary: report.canUndo ? { Finder.revealTrash() } : nil

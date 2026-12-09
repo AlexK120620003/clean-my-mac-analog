@@ -183,6 +183,60 @@ struct RemoverTests {
         let report = await remover.remove(RemoveRequest(items: [item], dryRun: false))
         #expect(report.skippedNeedsAdmin == [item.id])
     }
+
+    @Test func keepsReviewedFilesThatChangedAfterTheScan() async throws {
+        let fs = InMemoryFileSystem(home: "/Users/alex")
+        let scan = Date().addingTimeInterval(-600)
+        let root = "/Users/alex/Library/Caches/demo"
+        fs.addFile("\(root)/old.bin", size: 10, modified: scan.addingTimeInterval(-3_600))
+        fs.addFile("\(root)/edited.bin", size: 10, modified: scan.addingTimeInterval(60))
+        fs.addFile("\(root)/live.log", size: 10, modified: scan.addingTimeInterval(60))
+        fs.addFile("\(root)/future.bin", size: 10, modified: Date().addingTimeInterval(86_400))
+        // The folder itself is new (created now), and so is the file inside it.
+        fs.addFile("\(root)/folder/inner.bin", size: 10, modified: scan.addingTimeInterval(60))
+
+        func item(_ name: String, risk: Risk = .review, isDirectory: Bool = false) -> ScanItem {
+            ScanItem(url: URL(fileURLWithPath: "\(root)/\(name)"), sizeBytes: 10, isDirectory: isDirectory,
+                     moduleID: .junk, categoryID: "x", risk: risk, reason: "")
+        }
+        let old = item("old.bin"), edited = item("edited.bin"), future = item("future.bin")
+        // Pre-selected by the scan: disposable, so a change does not matter.
+        let live = item("live.log", risk: .safe)
+        let folder = item("folder", isDirectory: true)
+        let all = [old, edited, live, future, folder]
+
+        let policy = SafetyPolicy(home: "/Users/alex", allowedRoots: ["~/Library/Caches"])
+        let remover = SafeRemover(fileSystem: fs, operations: fs, policy: policy, log: nil)
+
+        // A dry run reports the same thing and touches nothing.
+        let rehearsal = await remover.remove(RemoveRequest(items: all, dryRun: true, unchangedSince: scan))
+        #expect(rehearsal.changedSinceScan.map(\.itemID) == [edited.id])
+        #expect(fs.trashed.isEmpty)
+
+        let report = await remover.remove(RemoveRequest(items: all, dryRun: false, unchangedSince: scan))
+        #expect(report.succeeded == [old.id, live.id, future.id, folder.id])
+        #expect(report.failed.map(\.itemID) == [edited.id])
+        #expect(report.failed.first?.message == RemoveFailure.changedSinceScanMessage)
+        #expect(report.problemsNote == ", 1 changed since the scan and was kept")
+        #expect(fs.exists(edited.url))
+
+        // Without a scan time the check is off.
+        let unchecked = await remover.remove(RemoveRequest(items: [edited], dryRun: false))
+        #expect(unchecked.succeeded == [edited.id])
+        #expect(unchecked.problemsNote.isEmpty)
+    }
+
+    @Test func problemsNoteSeparatesChangedFromFailed() {
+        func report(_ failed: [RemoveFailure]) -> RemoveReport {
+            RemoveReport(freedBytesEstimated: 0, freedBytesMeasured: nil, succeeded: [], failed: failed,
+                         skippedNeedsAdmin: [], dryRun: false, mode: .trash)
+        }
+        let changed = { (id: String) in RemoveFailure(itemID: id, path: "/\(id)", message: RemoveFailure.changedSinceScanMessage) }
+        let broken = RemoveFailure(itemID: "c", path: "/c", message: "Permission denied")
+        #expect(report([]).problemsNote.isEmpty)
+        #expect(report([broken]).problemsNote == ", 1 failed")
+        #expect(report([changed("a"), changed("b"), broken]).problemsNote == ", 2 changed since the scan and were kept, 1 failed")
+    }
 }
 
 @Suite("Formatting and log")

@@ -382,7 +382,8 @@ final class SpaceMapModel {
             return item
         }
         let remover = env.userFilesRemover(exclusions: settings.exclusions)
-        let report = await remover.remove(RemoveRequest(items: items, modeOverride: .trash, dryRun: settings.dryRun))
+        let report = await remover.remove(RemoveRequest(items: items, modeOverride: .trash, dryRun: settings.dryRun,
+                                                         unchangedSince: before.scannedAt))
 
         let count = CountFormat.items(report.succeeded.count)
         let size = ByteFormat.about(report.freedBytesEstimated)
@@ -409,7 +410,7 @@ final class SpaceMapModel {
         }
         let trashed = report.trashed
         app.showToast(
-            "Moved \(count) to Trash, \(size)" + (report.failed.isEmpty ? "" : ", \(report.failed.count) failed"),
+            "Moved \(count) to Trash, \(size)\(report.problemsNote)",
             undo: report.canUndo ? { [weak self] in self?.undo(trashed, restoring: before, app: app) } : nil,
             secondaryTitle: report.canUndo ? "Reveal in Trash" : nil,
             secondary: report.canUndo ? { Finder.revealTrash() } : nil

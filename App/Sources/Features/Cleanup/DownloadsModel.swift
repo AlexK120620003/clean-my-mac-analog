@@ -143,11 +143,11 @@ final class DownloadsModel {
         var reports: [RemoveReport] = []
         if !fileItems.isEmpty {
             reports.append(await env.userFilesRemover(exclusions: settings.exclusions)
-                .remove(RemoveRequest(items: fileItems, modeOverride: .trash, dryRun: settings.dryRun)))
+                .remove(RemoveRequest(items: fileItems, modeOverride: .trash, dryRun: settings.dryRun, unchangedSince: finishedAt)))
         }
         if !mailItems.isEmpty {
             reports.append(await mailRemover(exclusions: settings.exclusions)
-                .remove(RemoveRequest(items: mailItems, modeOverride: .trash, dryRun: settings.dryRun)))
+                .remove(RemoveRequest(items: mailItems, modeOverride: .trash, dryRun: settings.dryRun, unchangedSince: finishedAt)))
         }
         let report = JunkRemovalPlan.merge(reports, dryRun: settings.dryRun)
 
@@ -164,7 +164,7 @@ final class DownloadsModel {
         mailAttachments.removeAll { removed.contains($0.id) }
         let trashed = report.trashed
         app.showToast(
-            "Moved \(count) to Trash, \(size)" + (report.failed.isEmpty ? "" : ", \(report.failed.count) failed"),
+            "Moved \(count) to Trash, \(size)\(report.problemsNote)",
             undo: report.canUndo ? { [weak self] in self?.undo(trashed, app: app) } : nil,
             secondaryTitle: report.canUndo ? "Reveal in Trash" : nil,
             secondary: report.canUndo ? { Finder.revealTrash() } : nil

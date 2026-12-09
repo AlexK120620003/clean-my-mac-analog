@@ -102,6 +102,19 @@
       "reason": "Debug symbols for a device OS version. Xcode copies them again when that device connects."
     },
     {
+      "id": "xcode-simulator-devices",
+      "module": "junk",
+      "title": "Simulators",
+      "group": "Xcode",
+      "symbol": "hammer",
+      "paths": ["~/Library/Developer/CoreSimulator/Devices/*"],
+      "exclude": ["device_set.plist", ".DS_Store"],
+      "risk": "review",
+      "mode": "delete",
+      "skipIfRunning": ["com.apple.iphonesimulator"],
+      "reason": "A simulator with the apps and data installed in it. Deleted through Xcode's own simctl, so it also leaves Xcode's device list. This is permanent. You can create it again in Xcode > Window > Devices and Simulators."
+    },
+    {
       "id": "xcode-archives",
       "module": "junk",
       "title": "Xcode Archives",

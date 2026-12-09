@@ -9,22 +9,31 @@ public enum JunkRemovalPlan {
     /// Categories whose items always use the rule's own mode, whatever the user's preference.
     public static let ownModeCategories: Set<String> = ["user-trash", JunkRules.volumeTrashRuleID]
 
+    /// Simulators are deleted by Xcode's own tool (`SimulatorRemover`), never as files.
+    public static func isSimulator(_ item: ScanItem) -> Bool {
+        item.categoryID == SimulatorDeviceInfo.ruleID
+    }
+
+    /// Requests for everything `SafeRemover` handles. Simulators are left out.
     /// - Parameter preferTrash: true when everything else should go to the Trash.
-    public static func requests(for items: [ScanItem], preferTrash: Bool, dryRun: Bool) -> [RemoveRequest] {
-        let own = items.filter { ownModeCategories.contains($0.categoryID) }
-        let rest = items.filter { !ownModeCategories.contains($0.categoryID) }
+    /// - Parameter scannedAt: when the items were scanned (`RemoveRequest.unchangedSince`).
+    public static func requests(for items: [ScanItem], preferTrash: Bool, dryRun: Bool, scannedAt: Date? = nil) -> [RemoveRequest] {
+        let files = items.filter { !isSimulator($0) }
+        let own = files.filter { ownModeCategories.contains($0.categoryID) }
+        let rest = files.filter { !ownModeCategories.contains($0.categoryID) }
         var requests: [RemoveRequest] = []
         if !rest.isEmpty {
-            requests.append(RemoveRequest(items: rest, modeOverride: preferTrash ? .trash : nil, dryRun: dryRun))
+            requests.append(RemoveRequest(items: rest, modeOverride: preferTrash ? .trash : nil, dryRun: dryRun, unchangedSince: scannedAt))
         }
         if !own.isEmpty {
-            requests.append(RemoveRequest(items: own, modeOverride: nil, dryRun: dryRun))
+            requests.append(RemoveRequest(items: own, modeOverride: nil, dryRun: dryRun, unchangedSince: scannedAt))
         }
         return requests
     }
 
     /// The mode each item will actually be removed with.
     public static func effectiveMode(of item: ScanItem, preferTrash: Bool) -> RemoveMode {
+        if isSimulator(item) { return .delete }
         if ownModeCategories.contains(item.categoryID) { return item.mode }
         return preferTrash ? .trash : item.mode
     }
@@ -34,11 +43,25 @@ public enum JunkRemovalPlan {
         items.contains { effectiveMode(of: $0, preferTrash: preferTrash) == .delete }
     }
 
-    /// Runs every request through the remover and merges the reports into one.
-    public static func run(_ items: [ScanItem], preferTrash: Bool, dryRun: Bool, remover: Remover) async -> RemoveReport {
+    /// Runs every request through the remover, simulators through `simulators`, and merges the
+    /// reports into one. Without a simulator remover, simulators are reported as failed.
+    public static func run(_ items: [ScanItem], preferTrash: Bool, dryRun: Bool, scannedAt: Date? = nil,
+                           remover: Remover, simulators: SimulatorRemover? = nil) async -> RemoveReport {
         var reports: [RemoveReport] = []
-        for request in requests(for: items, preferTrash: preferTrash, dryRun: dryRun) {
+        for request in requests(for: items, preferTrash: preferTrash, dryRun: dryRun, scannedAt: scannedAt) {
             reports.append(await remover.remove(request))
+        }
+        let devices = items.filter(isSimulator)
+        if !devices.isEmpty {
+            if let simulators {
+                reports.append(await simulators.remove(devices, dryRun: dryRun))
+            } else {
+                let failures = devices.map {
+                    RemoveFailure(itemID: $0.id, path: $0.url.path, message: "Simulators are removed through Xcode's simctl, which is not set up here")
+                }
+                reports.append(RemoveReport(freedBytesEstimated: 0, freedBytesMeasured: nil, succeeded: [], failed: failures,
+                                            skippedNeedsAdmin: [], dryRun: dryRun, mode: .trash))
+            }
         }
         return merge(reports, dryRun: dryRun)
     }

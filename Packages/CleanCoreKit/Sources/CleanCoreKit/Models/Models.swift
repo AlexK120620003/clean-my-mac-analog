@@ -174,11 +174,16 @@ public struct RemoveRequest: Sendable {
     /// Overrides each item's own mode when set (e.g. user chose "always Trash").
     public let modeOverride: RemoveMode?
     public let dryRun: Bool
+    /// When the items were scanned. A file the user picked by hand (not pre-selected by the scan)
+    /// that was modified after this moment is kept and reported as changed: what was reviewed is
+    /// no longer what is on disk. nil skips the check. See `SafeRemover.changedSinceScan`.
+    public let unchangedSince: Date?
 
-    public init(items: [ScanItem], modeOverride: RemoveMode? = .trash, dryRun: Bool) {
+    public init(items: [ScanItem], modeOverride: RemoveMode? = .trash, dryRun: Bool, unchangedSince: Date? = nil) {
         self.items = items
         self.modeOverride = modeOverride
         self.dryRun = dryRun
+        self.unchangedSince = unchangedSince
     }
 }
 
@@ -192,6 +197,11 @@ public struct RemoveFailure: Sendable, Hashable, Codable {
         self.path = path
         self.message = message
     }
+
+    /// Message of the failure recorded for a file that was modified after the scan.
+    public static let changedSinceScanMessage = "Changed since the scan. Scan again to review it."
+
+    public var isChangedSinceScan: Bool { message == RemoveFailure.changedSinceScanMessage }
 }
 
 /// An item moved to the Trash, kept so the operation can be undone.
@@ -240,6 +250,20 @@ public struct RemoveReport: Sendable {
     }
 
     public var canUndo: Bool { !dryRun && !trashed.isEmpty }
+
+    /// Items kept because they were modified after the scan (`RemoveRequest.unchangedSince`).
+    public var changedSinceScan: [RemoveFailure] { failed.filter { $0.isChangedSinceScan } }
+
+    /// Ending for result messages: ", 2 changed since the scan and were kept, 1 failed".
+    /// Empty when nothing went wrong.
+    public var problemsNote: String {
+        let changed = changedSinceScan.count
+        let other = failed.count - changed
+        var note = ""
+        if changed > 0 { note += ", \(changed) changed since the scan and \(changed == 1 ? "was" : "were") kept" }
+        if other > 0 { note += ", \(other) failed" }
+        return note
+    }
 
     /// What to show as "freed": the measured delta for permanent deletes when it is positive,
     /// the estimate otherwise (Trash moves free the space only once the Trash is emptied).
