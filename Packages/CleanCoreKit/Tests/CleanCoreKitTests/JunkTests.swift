@@ -40,6 +40,7 @@ struct JunkRuleTests {
         let ids = Set(try junkRules().map(\.id))
         for expected in ["user-caches", "user-logs", "crash-reports", "temp-files", "user-trash", "ios-backups",
                          "xcode-derived-data", "xcode-archives", "xcode-device-support", "xcode-simulator-caches",
+                         "xcode-simulator-devices",
                          "npm-cache", "yarn-cache", "pnpm-store", "homebrew-cache", "pip-cache", "cargo-registry-cache",
                          "gradle-cache", "system-caches", "system-logs"] {
             #expect(ids.contains(expected), "missing rule \(expected)")
@@ -121,6 +122,22 @@ struct JunkScannerTests {
         #expect(paths.count == result.items.count, "a path was reported twice")
     }
 
+    @Test func simulatorsAreOfferedForReviewAndNeverWhileTheyMayRun() async throws {
+        let (_, result, _) = try await scanDemo()
+        let simulators = result.items.filter { $0.categoryID == SimulatorDeviceInfo.ruleID }
+        #expect(simulators.map(\.url.path) == [FakeHome.demoSimulatorFolder()])
+        let simulator = try #require(simulators.first)
+        #expect(simulator.risk == .review && !simulator.selectedByDefault)
+        #expect(simulator.mode == .trash && simulator.isDirectory && !simulator.requiresAdmin)
+        // CoreSimulator's own index of the folder is not a simulator.
+        #expect(!result.items.contains { $0.url.lastPathComponent == "device_set.plist" })
+
+        for running in ["com.apple.dt.Xcode", "com.apple.iphonesimulator"] {
+            let (_, busy, _) = try await scanDemo(running: [running])
+            #expect(!busy.items.contains { $0.categoryID == SimulatorDeviceInfo.ruleID }, "offered while \(running) runs")
+        }
+    }
+
     @Test func systemItemsNeedAdminAndAreNotPreselected() async throws {
         let (_, result, _) = try await scanDemo()
         let system = result.items.filter { $0.categoryID.hasPrefix("system-") }
@@ -192,6 +209,11 @@ struct JunkCatalogTests {
         let info = FakeHome.demoJunkDetails().backupInfo(at: backup.url)
         #expect(JunkCatalog.displayName(for: backup, rule: rule("ios-backups"), backup: info) == "Alex's iPhone (iOS 18.2)")
         #expect(JunkCatalog.displayName(for: backup, rule: rule("ios-backups")) == "00008110-001A")
+
+        let simulator = item(FakeHome.demoSimulatorFolder(), SimulatorDeviceInfo.ruleID)
+        let device = FakeHome.demoJunkDetails().simulatorInfo(at: simulator.url)
+        #expect(JunkCatalog.displayName(for: simulator, rule: rule(SimulatorDeviceInfo.ruleID), simulator: device) == "iPhone 16 Pro (iOS 18.2)")
+        #expect(JunkCatalog.displayName(for: simulator, rule: rule(SimulatorDeviceInfo.ruleID)) == "5E2A7C1B-9D40-4F6E-8A13-0C2B7D9E4F51")
     }
 
     @Test func derivedDataHashStripping() {
@@ -257,8 +279,62 @@ struct IOSBackupInfoTests {
     }
 }
 
+@Suite("Simulator device info")
+struct SimulatorDeviceInfoTests {
+    func plist(_ body: String) -> Data {
+        Data("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0"><dict>\(body)</dict></plist>
+        """.utf8)
+    }
+
+    @Test func parsesNameRuntimeAndState() throws {
+        let info = try #require(SimulatorDeviceInfo(plistData: plist("""
+            <key>UDID</key><string>5E2A7C1B-9D40-4F6E-8A13-0C2B7D9E4F51</string>
+            <key>name</key><string>iPhone 16 Pro</string>
+            <key>runtime</key><string>com.apple.CoreSimulator.SimRuntime.iOS-18-2</string>
+            <key>state</key><integer>1</integer>
+            <key>lastBootedAt</key><date>2026-08-14T09:30:00Z</date>
+            """)))
+        #expect(info.name == "iPhone 16 Pro")
+        #expect(info.runtimeName == "iOS 18.2")
+        #expect(!info.isBooted)
+        #expect(info.title == "iPhone 16 Pro (iOS 18.2)")
+        #expect(info.lastBooted == Date(timeIntervalSince1970: 1_786_699_800))
+    }
+
+    @Test func marksBootedSimulators() throws {
+        let info = try #require(SimulatorDeviceInfo(plistData: plist("""
+            <key>name</key><string>Apple Vision Pro</string>
+            <key>runtime</key><string>com.apple.CoreSimulator.SimRuntime.xrOS-2-0</string>
+            <key>state</key><integer>3</integer>
+            """)))
+        #expect(info.isBooted)
+        #expect(info.title == "Apple Vision Pro (visionOS 2.0), booted")
+    }
+
+    @Test func survivesOddRuntimesAndRejectsGarbage() {
+        #expect(SimulatorDeviceInfo(name: "iPad", runtime: "com.apple.CoreSimulator.SimRuntime.iOS-17-0-1").title == "iPad (iOS 17.0.1)")
+        #expect(SimulatorDeviceInfo(name: "iPad", runtime: "something else").title == "iPad")
+        #expect(SimulatorDeviceInfo(name: "iPad").title == "iPad")
+        #expect(SimulatorDeviceInfo(plistData: Data("not a plist".utf8)) == nil)
+        #expect(SimulatorDeviceInfo(plistData: plist("<key>runtime</key><string>x</string>")) == nil)
+    }
+}
+
 @Suite("Junk removal plan")
 struct JunkRemovalPlanTests {
+    @Test func scanTimeReachesEveryRequest() async throws {
+        let (_, result, _) = try await scanDemo()
+        let trashItem = try #require(result.items.first { $0.categoryID == "user-trash" })
+        let cache = try #require(result.items.first { $0.categoryID == "user-caches" })
+        let requests = JunkRemovalPlan.requests(for: [cache, trashItem], preferTrash: true, dryRun: true, scannedAt: result.startedAt)
+        #expect(requests.count == 2)
+        #expect(requests.allSatisfy { $0.unchangedSince == result.startedAt })
+        #expect(JunkRemovalPlan.requests(for: [cache], preferTrash: true, dryRun: true).allSatisfy { $0.unchangedSince == nil })
+    }
+
     @Test func trashContentsAreAlwaysDeleted() async throws {
         let (_, result, _) = try await scanDemo()
         let trashItem = try #require(result.items.first { $0.categoryID == "user-trash" })

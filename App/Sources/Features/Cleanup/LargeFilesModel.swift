@@ -198,7 +198,8 @@ final class LargeFilesModel {
         let settings = app.settings
         let remover = env.userFilesRemover(exclusions: settings.exclusions)
         // User files always go to the Trash, whatever the "delete caches permanently" setting says.
-        let report = await remover.remove(RemoveRequest(items: chosen, modeOverride: .trash, dryRun: settings.dryRun))
+        let report = await remover.remove(RemoveRequest(items: chosen, modeOverride: .trash, dryRun: settings.dryRun,
+                                                         unchangedSince: result?.startedAt))
         lastReport = report
 
         let count = CountFormat.items(report.succeeded.count)
@@ -213,7 +214,7 @@ final class LargeFilesModel {
         items.removeAll { removed.contains($0.id) }
         let trashed = report.trashed
         app.showToast(
-            "Moved \(count) to Trash, \(size)" + (report.failed.isEmpty ? "" : ", \(report.failed.count) failed"),
+            "Moved \(count) to Trash, \(size)\(report.problemsNote)",
             undo: report.canUndo ? { [weak self] in self?.undo(trashed, app: app) } : nil,
             secondaryTitle: report.canUndo ? "Reveal in Trash" : nil,
             secondary: report.canUndo ? { Finder.revealTrash() } : nil

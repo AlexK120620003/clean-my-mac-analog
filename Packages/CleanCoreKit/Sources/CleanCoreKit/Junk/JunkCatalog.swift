@@ -32,7 +32,7 @@ public enum JunkCatalog {
     /// Group descriptions where the first rule's reason would be too narrow.
     public static let groupSummaries: [String: String] = [
         "Logs": "Diagnostic logs and crash reports. Only useful when reporting a bug.",
-        "Xcode": "Build output, simulator caches, device symbols and archives. Everything except archives comes back on its own.",
+        "Xcode": "Build output, simulators and their caches, device symbols and archives. Build output and caches come back on their own, simulators and archives do not.",
         "Developer Caches": "Package manager and build tool caches. Tools download or rebuild them when needed.",
         "iOS Backups": "Local iPhone and iPad backups and downloaded firmware. Backups are often tens of gigabytes.",
         "System Caches & Logs": "Caches and logs shared by all users. Removing them needs your admin password.",
@@ -75,9 +75,12 @@ public enum JunkCatalog {
     /// - Exact-path rules ("~/.npm/_cacache") show the rule title.
     /// - DerivedData folders drop Xcode's hash suffix: "CleanAnalog-gfhdkqzbx" -> "CleanAnalog".
     /// - iOS backups show the device name when the backup's Info.plist is readable.
-    public static func displayName(for item: ScanItem, rule: CleanupRule?, backup: IOSBackupInfo? = nil) -> String {
+    /// - Simulators show their Xcode name and OS when their device.plist is readable.
+    public static func displayName(for item: ScanItem, rule: CleanupRule?, backup: IOSBackupInfo? = nil,
+                                   simulator: SimulatorDeviceInfo? = nil) -> String {
         let name = item.url.lastPathComponent
         if let backup { return backup.title }
+        if let simulator { return simulator.title }
         guard let rule else { return name }
         let exactPaths = rule.paths.filter { !Glob.hasWildcard($0) }
         if !exactPaths.isEmpty, !rule.paths.contains(where: Glob.hasWildcard) {

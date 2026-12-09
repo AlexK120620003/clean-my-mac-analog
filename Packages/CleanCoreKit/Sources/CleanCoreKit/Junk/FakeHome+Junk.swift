@@ -15,10 +15,20 @@ public extension FakeHome {
         home + "/Library/Application Support/MobileSync/Backup/00008110-001A"
     }
 
+    /// Folder of the demo simulator (added by `addJunkExtras`).
+    static func demoSimulatorFolder(home: String = "/Users/alex") -> String {
+        home + "/Library/Developer/CoreSimulator/Devices/5E2A7C1B-9D40-4F6E-8A13-0C2B7D9E4F51"
+    }
+
     static func demoJunkDetails(home: String = "/Users/alex") -> StaticJunkDetails {
-        StaticJunkDetails(backups: [
-            demoBackupFolder(home: home): IOSBackupInfo(deviceName: "Alex's iPhone", productType: "iPhone16,1", productVersion: "18.2"),
-        ])
+        StaticJunkDetails(
+            backups: [
+                demoBackupFolder(home: home): IOSBackupInfo(deviceName: "Alex's iPhone", productType: "iPhone16,1", productVersion: "18.2"),
+            ],
+            simulators: [
+                demoSimulatorFolder(home: home): SimulatorDeviceInfo(name: "iPhone 16 Pro", runtime: "com.apple.CoreSimulator.SimRuntime.iOS-18-2"),
+            ]
+        )
     }
 
     /// The fake home with the junk extras added.
@@ -50,6 +60,9 @@ public extension FakeHome {
         file("Library/Developer/CoreSimulator/Caches/dyld/24C101/dyld_sim_shared_cache_arm64e", 2_100 * mb, ageDays: 14)
         file("Library/Developer/Xcode/UserData/Previews/Simulator Devices/6A1F/data/x", 900 * mb, ageDays: 5)
         file("Library/Developer/Xcode/Archives/2026-10-14/CleanAnalog 0.1.xcarchive/Info.plist", 310 * mb, ageDays: 46)
+        // A simulator with an app installed, next to CoreSimulator's own index of the folder.
+        file(demoSimulatorFolder(home: home) + "/data/Containers/Data/Application/x", 3_730 * mb, ageDays: 21)
+        file("Library/Developer/CoreSimulator/Devices/device_set.plist", 23_417, ageDays: 21)
 
         // Developer caches that live inside ~/Library/Caches must not show up as user caches too.
         file("Library/Caches/Yarn/v6/npm-react-19.0.0/package.tgz", 520 * mb, ageDays: 2)

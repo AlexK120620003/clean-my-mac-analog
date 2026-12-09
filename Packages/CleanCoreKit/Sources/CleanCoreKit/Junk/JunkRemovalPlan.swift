@@ -10,15 +10,16 @@ public enum JunkRemovalPlan {
     public static let ownModeCategories: Set<String> = ["user-trash", JunkRules.volumeTrashRuleID]
 
     /// - Parameter preferTrash: true when everything else should go to the Trash.
-    public static func requests(for items: [ScanItem], preferTrash: Bool, dryRun: Bool) -> [RemoveRequest] {
+    /// - Parameter scannedAt: when the items were scanned (`RemoveRequest.unchangedSince`).
+    public static func requests(for items: [ScanItem], preferTrash: Bool, dryRun: Bool, scannedAt: Date? = nil) -> [RemoveRequest] {
         let own = items.filter { ownModeCategories.contains($0.categoryID) }
         let rest = items.filter { !ownModeCategories.contains($0.categoryID) }
         var requests: [RemoveRequest] = []
         if !rest.isEmpty {
-            requests.append(RemoveRequest(items: rest, modeOverride: preferTrash ? .trash : nil, dryRun: dryRun))
+            requests.append(RemoveRequest(items: rest, modeOverride: preferTrash ? .trash : nil, dryRun: dryRun, unchangedSince: scannedAt))
         }
         if !own.isEmpty {
-            requests.append(RemoveRequest(items: own, modeOverride: nil, dryRun: dryRun))
+            requests.append(RemoveRequest(items: own, modeOverride: nil, dryRun: dryRun, unchangedSince: scannedAt))
         }
         return requests
     }
@@ -35,9 +36,10 @@ public enum JunkRemovalPlan {
     }
 
     /// Runs every request through the remover and merges the reports into one.
-    public static func run(_ items: [ScanItem], preferTrash: Bool, dryRun: Bool, remover: Remover) async -> RemoveReport {
+    public static func run(_ items: [ScanItem], preferTrash: Bool, dryRun: Bool, scannedAt: Date? = nil,
+                           remover: Remover) async -> RemoveReport {
         var reports: [RemoveReport] = []
-        for request in requests(for: items, preferTrash: preferTrash, dryRun: dryRun) {
+        for request in requests(for: items, preferTrash: preferTrash, dryRun: dryRun, scannedAt: scannedAt) {
             reports.append(await remover.remove(request))
         }
         return merge(reports, dryRun: dryRun)

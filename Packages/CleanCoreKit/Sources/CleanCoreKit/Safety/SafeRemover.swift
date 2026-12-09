@@ -2,8 +2,9 @@ import Foundation
 
 /// The only code path in the app that removes files (PLAN.md, section 6, "safety layer").
 ///
-/// For every item: policy check (blocklist beats allowlist), existence check, symlinks are
-/// removed as links and never resolved, then Trash or delete. Dry runs produce the same report
+/// For every item: policy check (blocklist beats allowlist), existence check, "changed since
+/// the scan" check for reviewed files, symlinks are removed as links and never resolved, then
+/// Trash or delete. Dry runs produce the same report
 /// without touching anything. Every call is written to the operation log.
 public struct SafeRemover: Remover {
     public let fileSystem: FileSystem
@@ -49,8 +50,12 @@ public struct SafeRemover: Remover {
                 failed.append(RemoveFailure(itemID: item.id, path: item.url.path, message: reason))
                 continue
             }
-            guard fileSystem.exists(item.url) else {
+            guard let info = try? fileSystem.info(at: item.url) else {
                 failed.append(RemoveFailure(itemID: item.id, path: item.url.path, message: "No longer exists"))
+                continue
+            }
+            if let since = request.unchangedSince, SafeRemover.changedSinceScan(item, info: info, since: since, now: clock()) {
+                failed.append(RemoveFailure(itemID: item.id, path: item.url.path, message: RemoveFailure.changedSinceScanMessage))
                 continue
             }
             if !request.dryRun {
@@ -111,6 +116,20 @@ public struct SafeRemover: Remover {
             try? log.append(record)
         }
         return report
+    }
+
+    /// True when a file the user reviewed was modified after the scan, so the size and date they
+    /// saw are stale.
+    ///
+    /// Deliberately narrow, to stay free of false alarms:
+    /// - Folders are not checked. Caches and app data change all the time, so a folder that is
+    ///   in use would be refused after every rescan.
+    /// - Items the scan pre-selects are disposable by definition (live logs, caches), so a change
+    ///   does not matter.
+    /// - A date in the future says nothing about the scan and is ignored.
+    public static func changedSinceScan(_ item: ScanItem, info: FileInfo, since: Date, now: Date) -> Bool {
+        guard !item.selectedByDefault, !info.isDirectory || info.isSymlink, let modified = info.modified else { return false }
+        return modified > since && modified <= now
     }
 
     /// Undo for Trash operations: moves items back. Returns the ones that could not be restored.
