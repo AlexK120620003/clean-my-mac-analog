@@ -188,7 +188,8 @@ final class JunkModel {
         let settings = app.settings
         let remover = env.remover(module: .junk, exclusions: settings.exclusions)
         let report = await JunkRemovalPlan.run(items, preferTrash: !settings.safeItemsDeletePermanently,
-                                               dryRun: settings.dryRun, scannedAt: result?.startedAt, remover: remover)
+                                               dryRun: settings.dryRun, scannedAt: result?.startedAt, remover: remover,
+                                               simulators: env.simulatorRemover(exclusions: settings.exclusions))
         lastReport = report
 
         let count = CountFormat.items(report.succeeded.count)

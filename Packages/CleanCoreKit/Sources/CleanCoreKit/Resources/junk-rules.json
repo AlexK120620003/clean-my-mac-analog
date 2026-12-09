@@ -110,9 +110,9 @@
       "paths": ["~/Library/Developer/CoreSimulator/Devices/*"],
       "exclude": ["device_set.plist", ".DS_Store"],
       "risk": "review",
-      "mode": "trash",
-      "skipIfRunning": ["com.apple.dt.Xcode", "com.apple.iphonesimulator"],
-      "reason": "A simulator with the apps and data installed in it. Removing it takes it out of Xcode's device list. You can add it again in Xcode > Window > Devices and Simulators."
+      "mode": "delete",
+      "skipIfRunning": ["com.apple.iphonesimulator"],
+      "reason": "A simulator with the apps and data installed in it. Deleted through Xcode's own simctl, so it also leaves Xcode's device list. This is permanent. You can create it again in Xcode > Window > Devices and Simulators."
     },
     {
       "id": "xcode-archives",

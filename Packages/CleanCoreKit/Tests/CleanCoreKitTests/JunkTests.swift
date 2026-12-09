@@ -54,7 +54,8 @@ struct JunkRuleTests {
             #expect(rule.symbol != nil, "\(rule.id) has no symbol")
             // Permanent deletion only for things that rebuild themselves or are already in the Trash.
             if rule.mode == .delete {
-                #expect(rule.risk == .safe || rule.id == "user-trash" || rule.id == "gradle-cache", "\(rule.id) deletes but is \(rule.risk)")
+                #expect(rule.risk == .safe || ["user-trash", "gradle-cache", SimulatorDeviceInfo.ruleID].contains(rule.id),
+                        "\(rule.id) deletes but is \(rule.risk)")
             }
             // System-wide locations need admin, user ones must not.
             let systemWide = rule.paths.allSatisfy { $0.hasPrefix("/") && !$0.hasPrefix(FakeHome.demoTempDirectory) }
@@ -122,20 +123,21 @@ struct JunkScannerTests {
         #expect(paths.count == result.items.count, "a path was reported twice")
     }
 
-    @Test func simulatorsAreOfferedForReviewAndNeverWhileTheyMayRun() async throws {
+    @Test func simulatorsAreOfferedForReviewAndNeverWhileSimulatorRuns() async throws {
         let (_, result, _) = try await scanDemo()
         let simulators = result.items.filter { $0.categoryID == SimulatorDeviceInfo.ruleID }
         #expect(simulators.map(\.url.path) == [FakeHome.demoSimulatorFolder()])
         let simulator = try #require(simulators.first)
         #expect(simulator.risk == .review && !simulator.selectedByDefault)
-        #expect(simulator.mode == .trash && simulator.isDirectory && !simulator.requiresAdmin)
+        #expect(simulator.mode == .delete && simulator.isDirectory && !simulator.requiresAdmin)
         // CoreSimulator's own index of the folder is not a simulator.
         #expect(!result.items.contains { $0.url.lastPathComponent == "device_set.plist" })
 
-        for running in ["com.apple.dt.Xcode", "com.apple.iphonesimulator"] {
-            let (_, busy, _) = try await scanDemo(running: [running])
-            #expect(!busy.items.contains { $0.categoryID == SimulatorDeviceInfo.ruleID }, "offered while \(running) runs")
-        }
+        // simctl is safe to use next to Xcode, but not under a simulator that is on screen.
+        let (_, withXcode, _) = try await scanDemo(running: ["com.apple.dt.Xcode"])
+        #expect(withXcode.items.contains { $0.categoryID == SimulatorDeviceInfo.ruleID })
+        let (_, withSimulator, _) = try await scanDemo(running: ["com.apple.iphonesimulator"])
+        #expect(!withSimulator.items.contains { $0.categoryID == SimulatorDeviceInfo.ruleID })
     }
 
     @Test func systemItemsNeedAdminAndAreNotPreselected() async throws {
@@ -323,8 +325,135 @@ struct SimulatorDeviceInfoTests {
     }
 }
 
+/// Records what it was asked to delete and removes the folder like simctl would.
+private final class RecordingSimulatorControl: SimulatorControlling, @unchecked Sendable {
+    private let lock = NSLock()
+    private var udids: [String] = []
+    let fileSystem: InMemoryFileSystem
+    let failure: String?
+
+    init(fileSystem: InMemoryFileSystem, failure: String? = nil) {
+        self.fileSystem = fileSystem
+        self.failure = failure
+    }
+
+    var deleted: [String] {
+        lock.lock(); defer { lock.unlock() }
+        return udids
+    }
+
+    func delete(udid: String) async -> String? {
+        if let failure { return failure }
+        record(udid)
+        return await FolderSimulatorControl(operations: fileSystem, home: home).delete(udid: udid)
+    }
+
+    private func record(_ udid: String) {
+        lock.lock(); defer { lock.unlock() }
+        udids.append(udid)
+    }
+}
+
+@Suite("Simulator remover")
+struct SimulatorRemoverTests {
+    let udid = "5E2A7C1B-9D40-4F6E-8A13-0C2B7D9E4F51"
+
+    func setUp(failure: String? = nil) async throws -> (InMemoryFileSystem, ScanItem, RecordingSimulatorControl, SimulatorRemover, InMemoryOperationLog) {
+        let (fs, result, rules) = try await scanDemo()
+        let simulator = try #require(result.items.first { $0.categoryID == SimulatorDeviceInfo.ruleID })
+        let control = RecordingSimulatorControl(fileSystem: fs, failure: failure)
+        let log = InMemoryOperationLog()
+        let remover = SimulatorRemover(control: control, fileSystem: fs, policy: .forRules(rules, home: home), log: log)
+        return (fs, simulator, control, remover, log)
+    }
+
+    @Test func recognisesOnlyDeviceFolders() {
+        let devices = SimulatorRemover.devicesFolder(home: home)
+        func parse(_ path: String) -> String? { SimulatorRemover.udid(of: URL(fileURLWithPath: path), home: home) }
+        #expect(parse("\(devices)/\(udid)") == udid)
+        #expect(parse("\(devices)/\(udid)/") == udid)
+        #expect(parse("\(devices)/device_set.plist") == nil)
+        #expect(parse("\(devices)/\(udid)/data") == nil)
+        #expect(parse(devices) == nil)
+        #expect(parse("\(home)/Documents/\(udid)") == nil)
+    }
+
+    @Test func deletesThroughTheControlAndLogs() async throws {
+        let (fs, simulator, control, remover, log) = try await setUp()
+
+        let rehearsal = await remover.remove([simulator], dryRun: true)
+        #expect(rehearsal.dryRun && rehearsal.succeeded == [simulator.id])
+        #expect(control.deleted.isEmpty && fs.exists(simulator.url))
+
+        let report = await remover.remove([simulator], dryRun: false)
+        #expect(report.succeeded == [simulator.id] && report.failed.isEmpty)
+        #expect(report.mode == .delete && !report.canUndo)
+        #expect(report.freedBytes == simulator.sizeBytes)
+        #expect(control.deleted == [udid])
+        #expect(!fs.exists(simulator.url))
+        let records = try log.readAll()
+        #expect(records.count == 2)
+        #expect(records.last?.mode == .delete && records.last?.paths == [simulator.url.path])
+    }
+
+    @Test func reportsWhatSimctlSaidAndRefusesOtherPaths() async throws {
+        let (fs, simulator, control, remover, _) = try await setUp(failure: "Invalid device: \(udid)")
+        let report = await remover.remove([simulator], dryRun: false)
+        #expect(report.succeeded.isEmpty)
+        #expect(report.failed.first?.message == "Invalid device: \(udid)")
+        #expect(fs.exists(simulator.url))
+
+        let stranger = ScanItem(url: URL(fileURLWithPath: "\(home)/Library/Caches/com.spotify.client"), sizeBytes: 1, isDirectory: true,
+                                moduleID: .junk, categoryID: SimulatorDeviceInfo.ruleID, risk: .review, reason: "")
+        let refused = await remover.remove([stranger], dryRun: false)
+        #expect(refused.failed.first?.message == "Not a simulator folder")
+        #expect(control.deleted.isEmpty && fs.exists(stranger.url))
+    }
+
+    @Test func simctlFailuresBecomeMessages() async {
+        struct Runner: ProcessRunning {
+            let result: ProcessResult
+            func run(_ executable: String, _ arguments: [String]) async throws -> ProcessResult {
+                #expect(executable == "/usr/bin/xcrun" && arguments == ["simctl", "delete", "ABC"])
+                return result
+            }
+        }
+        let fine = await SimctlSimulatorControl(runner: Runner(result: ProcessResult(status: 0, output: ""))).delete(udid: "ABC")
+        #expect(fine == nil)
+        let invalid = await SimctlSimulatorControl(runner: Runner(result: ProcessResult(status: 148, output: "Invalid device: ABC\n"))).delete(udid: "ABC")
+        #expect(invalid == "Invalid device: ABC")
+        let silent = await SimctlSimulatorControl(runner: Runner(result: ProcessResult(status: 1, output: ""))).delete(udid: "ABC")
+        #expect(silent == "simctl exited with status 1")
+    }
+}
+
 @Suite("Junk removal plan")
 struct JunkRemovalPlanTests {
+    @Test func simulatorsNeverReachSafeRemover() async throws {
+        let (fs, result, rules) = try await scanDemo()
+        let simulator = try #require(result.items.first { $0.categoryID == SimulatorDeviceInfo.ruleID })
+        let cache = try #require(result.items.first { $0.categoryID == "user-caches" })
+        let requests = JunkRemovalPlan.requests(for: [cache, simulator], preferTrash: true, dryRun: false)
+        #expect(requests.flatMap(\.items) == [cache])
+        #expect(JunkRemovalPlan.effectiveMode(of: simulator, preferTrash: true) == .delete)
+        #expect(JunkRemovalPlan.deletesPermanently([simulator], preferTrash: true))
+
+        let safeRemover = SafeRemover(fileSystem: fs, operations: fs, policy: .forRules(rules, home: home), log: nil)
+        // Without a simulator remover the simulator is reported, not touched.
+        let without = await JunkRemovalPlan.run([simulator], preferTrash: true, dryRun: false, remover: safeRemover)
+        #expect(without.succeeded.isEmpty && without.failed.map(\.itemID) == [simulator.id])
+        #expect(fs.exists(simulator.url) && fs.trashed.isEmpty && fs.deleted.isEmpty)
+
+        let control = RecordingSimulatorControl(fileSystem: fs)
+        let simulators = SimulatorRemover(control: control, fileSystem: fs, policy: .forRules(rules, home: home), log: nil)
+        let report = await JunkRemovalPlan.run([cache, simulator], preferTrash: true, dryRun: false, remover: safeRemover, simulators: simulators)
+        #expect(Set(report.succeeded) == [cache.id, simulator.id] && report.failed.isEmpty)
+        #expect(fs.trashed == [cache.url.path])
+        #expect(control.deleted == [simulator.url.lastPathComponent])
+        #expect(report.mode == .trash) // mixed: the cache went to the Trash
+        #expect(report.trashed.map(\.itemID) == [cache.id])
+    }
+
     @Test func scanTimeReachesEveryRequest() async throws {
         let (_, result, _) = try await scanDemo()
         let trashItem = try #require(result.items.first { $0.categoryID == "user-trash" })

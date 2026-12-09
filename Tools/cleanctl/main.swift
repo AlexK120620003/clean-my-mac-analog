@@ -114,8 +114,12 @@ case "scan":
         print(String(data: try encoder.encode(result.items), encoding: .utf8) ?? "[]")
     } else {
         let homePath = fileSystem.homeDirectory.path
+        let details: JunkDetailsProvider = demo ? FakeHome.demoJunkDetails() : MacJunkDetails()
         for item in result.items {
-            print("\(pad(item.risk.rawValue, 8)) \(lpad(ByteFormat.string(item.sizeBytes), 9))  \(pad(item.categoryID, 22)) \(PathFormat.abbreviated(item.url.path, home: homePath))")
+            // Simulator folders are named by UDID: show what Xcode calls them.
+            let simulator = item.categoryID == SimulatorDeviceInfo.ruleID ? details.simulatorInfo(at: item.url) : nil
+            let name = simulator.map { "  [\($0.title)]" } ?? ""
+            print("\(pad(item.risk.rawValue, 8)) \(lpad(ByteFormat.string(item.sizeBytes), 9))  \(pad(item.categoryID, 22)) \(PathFormat.abbreviated(item.url.path, home: homePath))\(name)")
         }
         let safe = result.items.filter { $0.risk == .safe }.reduce(0) { $0 + $1.sizeBytes }
         print("\n\(CountFormat.items(result.items.count)), \(ByteFormat.about(result.totalBytes)) in total, \(ByteFormat.string(safe)) Safe.")
@@ -132,11 +136,14 @@ case "clean":
     let items = result.items.filter { (all || $0.risk == .safe) && (category == nil || $0.categoryID == category) }
     let remover = SafeRemover(fileSystem: fileSystem, operations: operations,
                               policy: .forRules(rules, home: fileSystem.homeDirectory.path), log: log)
-    let report = await JunkRemovalPlan.run(items, preferTrash: true, dryRun: !execute, remover: remover)
+    let homePath = fileSystem.homeDirectory.path
+    let control: SimulatorControlling = demo ? FolderSimulatorControl(operations: operations, home: homePath) : SimctlSimulatorControl()
+    let simulators = SimulatorRemover(control: control, fileSystem: fileSystem, policy: .forRules(rules, home: homePath), log: log)
+    let report = await JunkRemovalPlan.run(items, preferTrash: true, dryRun: !execute, remover: remover, simulators: simulators)
     print("\(report.dryRun ? "Dry run: would remove" : "Removed") \(CountFormat.items(report.succeeded.count)), \(ByteFormat.about(report.freedBytesEstimated)).")
     for failure in report.failed { print("  failed: \(failure.path): \(failure.message)") }
     if !report.skippedNeedsAdmin.isEmpty { print("  skipped \(report.skippedNeedsAdmin.count) items that need admin rights") }
-    if report.dryRun { print("Nothing changed. Add --execute to remove these items (to the Trash, except Trash contents).") }
+    if report.dryRun { print("Nothing changed. Add --execute to remove these items (to the Trash, except Trash contents and simulators).") }
 
 case "history":
     let limit = Int(option("--limit") ?? "20") ?? 20
