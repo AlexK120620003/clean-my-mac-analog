@@ -326,7 +326,7 @@ struct SimulatorDeviceInfoTests {
 }
 
 /// Records what it was asked to delete and removes the folder like simctl would.
-private final class RecordingSimulatorControl: SimulatorControlling, @unchecked Sendable {
+final class RecordingSimulatorControl: SimulatorControlling, @unchecked Sendable {
     private let lock = NSLock()
     private var udids: [String] = []
     let fileSystem: InMemoryFileSystem
@@ -504,7 +504,9 @@ struct JunkRemovalPlanTests {
     @Test func dryRunTouchesNothing() async throws {
         let (fs, result, rules) = try await scanDemo()
         let remover = SafeRemover(fileSystem: fs, operations: fs, policy: .forRules(rules, home: home), log: nil)
-        let report = await JunkRemovalPlan.run(result.items, preferTrash: true, dryRun: true, remover: remover)
+        let simulators = SimulatorRemover(control: FolderSimulatorControl(operations: fs, home: home), fileSystem: fs,
+                                          policy: .forRules(rules, home: home), log: nil)
+        let report = await JunkRemovalPlan.run(result.items, preferTrash: true, dryRun: true, remover: remover, simulators: simulators)
         #expect(report.dryRun)
         #expect(fs.trashed.isEmpty && fs.deleted.isEmpty)
         #expect(report.freedBytesMeasured == nil)
