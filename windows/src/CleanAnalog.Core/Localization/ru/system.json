@@ -89,7 +89,7 @@
     "Reading Startup folders…": "Чтение папок автозагрузки…",
     "Reading scheduled tasks…": "Чтение задач планировщика…",
     "Reading services…": "Чтение служб…",
-    "{0} could not be read.": "Не удалось прочитать {0}.",
+    
     "Scheduled tasks could not be read.": "Не удалось прочитать задачи планировщика.",
     "Services could not be read.": "Не удалось прочитать службы.",
     "Could not read startup items: {0}": "Не удалось прочитать автозагрузку: {0}",

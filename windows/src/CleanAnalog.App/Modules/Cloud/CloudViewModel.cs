@@ -47,7 +47,7 @@ public sealed partial class CloudFileRow : ObservableObject
     public string Location { get; }
     public string Provider => CloudRoot.Shown(File.Provider);
     public long Size => File.Bytes;
-    public string StateText => File.State == CloudFileState.Pinned ? L.T("Always kept on this PC") : L.T("Downloaded");
+    public string StateText => File.State == CloudFileState.Pinned ? L.T("Always kept on this PC") : L.T("Downloaded", "cloud");
     [ObservableProperty] bool _busy;
 }
 

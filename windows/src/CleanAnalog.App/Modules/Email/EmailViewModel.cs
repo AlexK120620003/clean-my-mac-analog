@@ -34,7 +34,7 @@ public sealed partial class EmailRowItem : ObservableObject
         _changed = changed;
         IsUnsubscribed = unsubscribed;
         var parts = new List<string>();
-        if (row.IsMessage) parts.Add(row.UnreadCount > 0 ? L.T("Unread") : L.T("Read"));
+        if (row.IsMessage) parts.Add(row.UnreadCount > 0 ? L.T("Unread") : L.T("Read", "email"));
         else
         {
             parts.Add(Fmt.Count(row.Count, "email"));

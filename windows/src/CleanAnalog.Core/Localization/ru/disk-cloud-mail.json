@@ -15,7 +15,7 @@
     "Dry run": "Пробный режим",
     "Run dry run": "Пробный запуск",
     "Turn off dry run": "Выключить пробный режим",
-    "Dry run is on, so nothing will change. You get the same report.": "Включён пробный режим, поэтому ничего не изменится. Отчёт будет тем же.",
+    
     "Free up space": "Освободить место",
     "Updated {0}": "Обновлено {0}",
     "Demo data": "Демо-данные",
@@ -52,7 +52,7 @@
     "{0} not listed on this PC yet; what is inside is unknown without going online.": "{0}: ещё не перечислено на этом ПК; что внутри, без сети не узнать.",
     "{0} could not be read.": "Не удалось прочитать: {0}.",
     "Always kept on this PC": "Всегда на этом ПК",
-    "Downloaded": "Скачан",
+    "cloud|Downloaded": "Скачан",
     "Dry run is on: Free up space only reports what it would do.": "Включён пробный режим: «Освободить место» только сообщает, что бы сделало.",
     "Free up space keeps the file in the cloud and removes the local copy. It downloads again when you open it.": "«Освободить место» оставляет файл в облаке и удаляет локальную копию. При открытии он скачается снова.",
     "Looking for cloud folders…": "Поиск облачных папок…",
@@ -171,7 +171,7 @@
     "(no subject)": "(без темы)",
     "Draft": "Черновик",
     "Unread": "Не прочитано",
-    "Read": "Прочитано",
+    "email|Read": "Прочитано",
     "{0}% read": "прочитано {0}%",
     "{0} starred": "со звёздочкой: {0}",
     "One-click unsubscribe": "Быстрая отписка",
@@ -239,7 +239,7 @@
 
     // ----- Space Map -----
     "What takes space, as blocks you can open.": "Что занимает место — блоками, которые можно открыть.",
-    "Not scanned yet": "Ещё не просканировано",
+    
     "Maps every folder by size. Big blocks are big folders: click one to look inside. Nothing changes until you move something to the Recycle Bin.": "Показывает все папки по размеру. Большие блоки — большие папки: щёлкните блок, чтобы заглянуть внутрь. Ничего не меняется, пока вы не переместите что-нибудь в Корзину.",
     "Mapping folders…": "Построение карты папок…",
     "Up one level": "На уровень выше",

@@ -12,7 +12,7 @@ public sealed class LocalizationTests
     public void Russian_tables_load_without_errors()
     {
         var (texts, nouns, errors) = L.LoadEmbedded(typeof(L).Assembly);
-        Assert.Empty(errors);
+        Assert.True(errors.Count == 0, "\n" + string.Join("\n", errors));
         Assert.NotEmpty(texts);
         Assert.True(nouns.ContainsKey("item"));
     }

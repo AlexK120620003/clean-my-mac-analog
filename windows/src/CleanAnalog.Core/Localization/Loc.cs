@@ -66,6 +66,16 @@ public static class L
         return english;
     }
 
+    /// <summary>
+    /// Text whose English word means different things on different screens ("Read" as an email state vs disk reads).
+    /// Looks up "context|english" first, then the plain key; English stays as is.
+    /// </summary>
+    public static string T(string english, string context)
+    {
+        if (!IsRussian || string.IsNullOrEmpty(english)) return english;
+        return _ru.TryGetValue(context + "|" + english, out var ru) ? ru : T(english);
+    }
+
     /// <summary>Formatted text: the key has numbered placeholders, like string.Format.</summary>
     public static string F(string englishFormat, params object?[] args)
     {
