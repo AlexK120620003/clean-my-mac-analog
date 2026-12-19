@@ -5,6 +5,7 @@
         xmlns:t="clr-namespace:CleanAnalog.App.Theme"
         xmlns:sv="clr-namespace:CleanAnalog.App.Services"
         xmlns:c="clr-namespace:CleanAnalog.App.Controls"
+        xmlns:set="clr-namespace:CleanAnalog.App.Modules.Settings"
         Title="CleanAnalog" Width="1200" Height="780" MinWidth="960" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource BgPrimary}"
@@ -65,7 +66,7 @@
                 </Grid.RowDefinitions>
                 <Grid Margin="16,12,10,8">
                     <StackPanel Orientation="Horizontal">
-                        <Image Source="/Assets/AppIcon.png" Width="22" Height="22" Margin="0,0,8,0" />
+                        <Image Source="{Binding Path=(set:AppIconManager.CurrentImage)}" Width="22" Height="22" Margin="0,0,8,0" />
                         <TextBlock Style="{StaticResource Text.Headline}" Text="CleanAnalog" VerticalAlignment="Center" />
                     </StackPanel>
                     <Button Style="{StaticResource Button.Icon}" HorizontalAlignment="Right" Content="&#xE700;" Command="{Binding ToggleSidebarCommand}" ToolTip="Hide sidebar" />
@@ -139,7 +140,7 @@
         </Border>
 
         <!-- ===== Main column ===== -->
-        <Grid Grid.Column="1">
+        <Grid x:Name="MainColumn" Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -209,7 +210,7 @@
                 </c:SelectionTrack>
             </StackPanel>
 
-            <!-- Current screen -->
+            <!-- Current screen. Tabs/Dock: a centred column (side margins set in code, glides on change). -->
             <ContentControl x:Name="Host" Grid.Row="2" Content="{Binding CurrentView}" Focusable="False" />
 
             <!-- Dock -->
