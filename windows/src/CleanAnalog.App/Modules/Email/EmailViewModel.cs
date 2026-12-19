@@ -403,11 +403,14 @@ public sealed partial class EmailViewModel : ObservableObject
 
     static IReadOnlyList<string> Ids(IEnumerable<EmailRowItem> rows) => rows.SelectMany(r => r.Row.MessageIds).Distinct().ToList();
 
+    IReadOnlyList<string> InboxIds(IEnumerable<EmailRowItem> rows) =>
+        EmailAnalysis.InboxOnly(rows.SelectMany(r => r.Row.MessageIds), id => _snapshot?.Messages.GetValueOrDefault(id));
+
     [RelayCommand]
     async Task ArchiveAsync()
     {
         var sel = Selection();
-        var ids = sel.SelectMany(r => r.Row.MessageIds).Where(id => _snapshot?.Messages.GetValueOrDefault(id)?.IsInInbox == true).Distinct().ToList();
+        var ids = InboxIds(sel);
         if (sel.Count == 0) return;
         if (ids.Count == 0) { S.Toasts.Show("These emails are already out of the Inbox."); return; }
         var ok = await Confirm(new ConfirmRequest
@@ -493,8 +496,12 @@ public sealed partial class EmailViewModel : ObservableObject
         var notes = new List<string>();
         if (oneClick > 0) notes.Add($"{Fmt.Count(oneClick, "sender")}: CleanAnalog sends the sender's one-click unsubscribe request. Nothing from your mailbox is sent.");
         if (manual.Count > 0) notes.Add($"{Fmt.Count(manual.Count, "sender")}: their unsubscribe page or a prepared email opens for you to finish" + (manual.Count > MaxOpenedPages ? $" (first {MaxOpenedPages})." : "."));
-        var ids = Ids(sel);
-        if (then == "archive") notes.Add($"Then {Fmt.Count(ids.Count, "email")} from them leave the Inbox.");
+        // Archiving only concerns mail still in the Inbox: count and act on those alone.
+        var ids = then == "archive" ? InboxIds(sel) : Ids(sel);
+        if (then == "archive")
+            notes.Add(ids.Count > 0
+                ? $"Then {Fmt.Count(ids.Count, "email")} from them in the Inbox leave the Inbox and stay in All Mail."
+                : "None of their emails are in the Inbox, so nothing is archived.");
         if (then == "trash") notes.Add($"Then {Fmt.Count(ids.Count, "email")} from them move to Gmail's Trash, emptied after 30 days.");
         var title = sel.Count == 1 ? $"Unsubscribe from {sel[0].Title}?" : $"Unsubscribe from {Fmt.Count(sel.Count, "sender")}?";
         var ok = await Confirm(new ConfirmRequest

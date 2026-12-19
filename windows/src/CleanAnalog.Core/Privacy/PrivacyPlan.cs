@@ -166,7 +166,8 @@ public sealed class PrivacyScanner
         {
             int? count = null;
             try { count = _clipboard.Count(); } catch { }
-            if (_clipboard.IsHistoryEnabled || count > 0)
+            // An empty history has nothing to clear (it stays listed only while its size is unknown).
+            if (count > 0 || (count == null && _clipboard.IsHistoryEnabled))
             {
                 rows.Add(new ScanItem
                 {

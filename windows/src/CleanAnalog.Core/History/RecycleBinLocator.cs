@@ -1,4 +1,5 @@
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Removal;
 using CleanAnalog.Core.Safety;
 
@@ -11,7 +12,11 @@ public interface IRecycleBinLocator
     RecycledEntry? Find(string originalPath, DateTimeOffset around);
 }
 
-/// <summary>Locator for <see cref="FolderRecycleBin"/> (demo mode and tests): entries are named "&lt;id&gt;_&lt;name&gt;".</summary>
+/// <summary>
+/// Locator for <see cref="FolderRecycleBin"/> (demo mode and tests): entries are named "&lt;id&gt;_&lt;name&gt;",
+/// and the bin's index says which path each came from, so several "Cache" folders each go back to
+/// their own place. Entries the index does not know (bins from older builds) match by name.
+/// </summary>
 public sealed class FolderRecycleBinLocator(string binFolder) : IRecycleBinLocator
 {
     public RecycledEntry? Find(string originalPath, DateTimeOffset around)
@@ -19,10 +24,21 @@ public sealed class FolderRecycleBinLocator(string binFolder) : IRecycleBinLocat
         try
         {
             if (!Directory.Exists(binFolder)) return null;
-            var name = Path.GetFileName(originalPath.TrimEnd('\\', '/'));
+            var wanted = originalPath.TrimEnd('\\', '/');
+            var name = Path.GetFileName(wanted);
+            var index = FolderRecycleBin.ReadIndex(binFolder);
+            bool Matches(string p)
+            {
+                var n = Path.GetFileName(p);
+                if (index.TryGetValue(n, out var from)) return PathUtil.PathEquals(from.TrimEnd('\\', '/'), wanted);
+                int u = n.IndexOf('_');
+                return u > 0 && string.Equals(n[(u + 1)..], name, StringComparison.OrdinalIgnoreCase);
+            }
             var match = Directory.EnumerateFileSystemEntries(binFolder)
-                .Where(p => { var n = Path.GetFileName(p); int u = n.IndexOf('_'); return u > 0 && string.Equals(n[(u + 1)..], name, StringComparison.OrdinalIgnoreCase); })
-                .OrderByDescending(p => File.GetLastAccessTimeUtc(p))
+                .Where(Matches)
+                // Recorded entries first: a by-name guess only when nothing recorded fits.
+                .OrderByDescending(p => index.ContainsKey(Path.GetFileName(p)))
+                .ThenByDescending(p => File.GetLastAccessTimeUtc(p))
                 .FirstOrDefault();
             return match == null ? null : new RecycledEntry(originalPath, match, null, around);
         }

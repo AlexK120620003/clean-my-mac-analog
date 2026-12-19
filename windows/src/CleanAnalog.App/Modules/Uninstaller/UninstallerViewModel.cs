@@ -84,7 +84,8 @@ public sealed partial class TraceRow : ObservableObject
     public string Reason => Trace.ProtectedReason != null ? "Protected: " + Trace.ProtectedReason.TrimEnd('.') + ". It stays."
         : Trace.ConfidenceLabel + ". " + Trace.Reason.TrimEnd('.') + ".";
     public long Size => Trace.SizeBytes;
-    public bool HasSize => Trace.IsFile;
+    // A protected folder is not measured (a shared install folder can hold hundreds of GB of games).
+    public bool HasSize => Trace.IsFile && !(Trace.IsProtected && Trace.SizeBytes == 0);
     public Risk Risk => Trace.Confidence == TraceConfidence.High ? Risk.Review : Risk.Caution;
     public bool RequiresAdmin => Trace.RequiresAdmin && !Trace.IsProtected;
     public bool IsProtected => Trace.IsProtected;
@@ -173,7 +174,8 @@ public sealed partial class UninstallerViewModel : ObservableObject
 
     void Notify()
     {
-        foreach (var n in new[] { nameof(CountText), nameof(StatusText), nameof(HasSelection) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(CountText), nameof(StatusText), nameof(HasSelection), nameof(ShowNoMatches), nameof(NoMatchesTitle), nameof(NoMatchesMessage), nameof(NoMatchesAction) })
+            OnPropertyChanged(n);
     }
 
     partial void OnFilterChanged(string value) => Refresh();
@@ -213,6 +215,29 @@ public sealed partial class UninstallerViewModel : ObservableObject
     {
         Kind = "broken";
         if (State != ScreenState.Results) _ = ScanAsync();
+    }
+
+    /// <summary>Opens the whole list (App Leftovers "Open Installed apps"): no kind filter, no search left over from before.</summary>
+    public void ShowAll()
+    {
+        Kind = "all";
+        Filter = "";
+        if (State != ScreenState.Results) _ = ScanAsync();
+    }
+
+    /// <summary>The search (or kind filter) matched nothing while there are programs: say so instead of an empty list.</summary>
+    public bool ShowNoMatches => _all.Count > 0 && Visible.Count == 0;
+    public string NoMatchesTitle => !string.IsNullOrWhiteSpace(Filter) ? $"No programs match \u201C{Filter.Trim()}\u201D" : "No programs of this kind";
+    public string NoMatchesMessage => !string.IsNullOrWhiteSpace(Filter)
+        ? Kind == "all" ? "Check the spelling, or search by publisher." : "Check the spelling, or show all apps."
+        : "Choose All to see every installed program.";
+    public string NoMatchesAction => !string.IsNullOrWhiteSpace(Filter) ? "Clear search" : "Show all apps";
+
+    [RelayCommand]
+    void ClearSearch()
+    {
+        Filter = "";
+        if (Visible.Count == 0) Kind = "all";
     }
 
     void Refresh()

@@ -23,6 +23,30 @@ public class DiskHistoryTests
     static DiskSample FreeOnly(DateTimeOffset date, long free) => new() { Date = date, Free = free, Total = 500 * GB };
 
     [Fact]
+    public void RowsThatReadAlikeGetTheirFolderOrDirection()
+    {
+        var local = Path.Combine(Home, "AppData", "Local");
+        var roaming = Path.Combine(Home, "AppData", "Roaming");
+        var chromeCache = Path.Combine(local, "Google", "Chrome", "User Data", "Default", "Cache");
+        var edgeCache = Path.Combine(local, "Microsoft", "Edge", "User Data", "Default", "Cache");
+        var rows = new List<DiskChange>
+        {
+            new("a", local, DiskHistoryNames.Name(local, Env), 3 * GB, DiskChangeKind.Merged),
+            new("b", roaming, DiskHistoryNames.Name(roaming, Env), -2 * GB, DiskChangeKind.Merged),
+            new("c", chromeCache, "Cache", GB, DiskChangeKind.Item),
+            new("d", edgeCache, "Cache", GB, DiskChangeKind.Item),
+            new("e", Path.Combine(Home, "Videos"), "Videos", 2 * GB, DiskChangeKind.Item),
+            new("f", Path.Combine(Home, "Videos"), "Videos", -GB, DiskChangeKind.Merged),
+            new("#small", "", "Many small changes", GB, DiskChangeKind.Merged),
+        };
+        Assert.Equal("App data", rows[0].Name);
+        Assert.Equal("App data", rows[1].Name);
+        var names = DiskHistoryAnalysis.UniqueNames(rows, Env).Select(r => r.Name).ToList();
+        Assert.Equal(["App data (Local)", "App data (Roaming)", "Cache (Chrome)", "Cache (Edge)", "Videos, grew", "Videos, shrank", "Many small changes"], names);
+        Assert.Equal(names.Count, names.Distinct().Count());
+    }
+
+    [Fact]
     public void FolderCheckPolicy()
     {
         var last = Folders(Now.AddHours(-5), 100 * GB, ("", 10 * GB));

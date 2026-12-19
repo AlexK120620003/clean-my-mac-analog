@@ -315,6 +315,63 @@ public class TraceScanAndRemovalTests
         Assert.DoesNotContain(traces, t => t.Target.EndsWith("Rider"));
     }
 
+    [Fact]
+    public void ForcedRemovalOfAProgramInASharedNamedFolderFindsWhatPointsIntoIt()
+    {
+        using var m = new TempMachine();
+        var env = m.Env;
+        var steam = Path.Combine(env.ProgramFilesX86, "Steam");
+        var exe = Path.Combine(steam, "steam.exe");
+        m.File(exe, 1000);
+        var game = Path.Combine(steam, "steamapps", "common", "Portal 2");
+        var gameExe = Path.Combine(game, "portal2.exe");
+        m.File(gameExe, 1000);
+        var reg = new MemoryRegistry();
+        void K(RegHive h, string p, RegView v, params (string, object?)[] kv) => reg.Key(h, p, v, kv.ToDictionary(x => x.Item1, x => x.Item2));
+        K(RegHive.LocalMachine, UninstallEntryParser.UninstallPath + @"\Steam", RegView.Registry32,
+            ("DisplayName", "Steam"), ("Publisher", "Valve Corporation"), ("InstallLocation", steam), ("UninstallString", $"\"{steam}\\uninstall.exe\""), ("DisplayIcon", exe));
+        K(RegHive.LocalMachine, UninstallEntryParser.UninstallPath + @"\Steam App 620", RegView.Registry64,
+            ("DisplayName", "Portal 2"), ("Publisher", "Valve"), ("InstallLocation", game), ("UninstallString", $"\"{exe}\" steam://uninstall/620"));
+        K(RegHive.CurrentUser, @"Software\Classes\steam\shell\open\command", RegView.Default, ("", $"\"{exe}\" -- \"%1\""));
+        var desk = m.File(Path.Combine(env.Desktop, "Steam.lnk"), 300);
+        var gameLink = m.File(Path.Combine(env.Desktop, "Portal 2.lnk"), 300);
+        var links = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [desk] = exe, [gameLink] = gameExe };
+        var apps = new AppInventory(reg, null).Read().Apps;
+        var app = apps.Single(a => a.Name == "Steam");
+        var portal = apps.Single(a => a.Name == "Portal 2");
+
+        Assert.Null(AppFolder.Of(app, env));
+        Assert.Equal(steam, AppFolder.PointerOf(app, env), StringComparer.OrdinalIgnoreCase);
+
+        var src = new TraceSources { Env = env, Sizer = new DirectorySizer(new RoundedAllocatedSize()), Registry = reg, Shortcuts = new Links(links), Policy = new SafetyPolicy(env) };
+        var traces = new TraceScanner(src).Scan(new TraceRequest { App = app, Others = [portal], Forced = true });
+        string Dump() => string.Join("\n", traces.Select(t => $"{t.Kind} {t.Target} {t.Confidence} {t.ProtectedReason}"));
+
+        Assert.True(traces.Any(t => t.Kind == TraceKind.Shortcut && t.Target.Equals(desk, StringComparison.OrdinalIgnoreCase)), Dump());
+        Assert.True(traces.Any(t => t.Target.Equals(@"HKCU\Software\Classes\steam", StringComparison.OrdinalIgnoreCase)), Dump());
+        // The folder itself is listed, protected, and never selected.
+        var folder = traces.Single(t => t.Kind == TraceKind.Folder && t.Target.Equals(steam, StringComparison.OrdinalIgnoreCase));
+        Assert.True(folder.IsProtected);
+        Assert.False(folder.SelectedByDefault);
+        // A game installed inside it belongs to the game.
+        Assert.DoesNotContain(traces, t => t.Target.Equals(gameLink, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(traces, t => t.Target.Contains("Steam App 620", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void PointerFolderNeedsTheProgramsOwnFilesInIt()
+    {
+        using var m = new TempMachine();
+        var env = m.Env;
+        var google = Path.Combine(env.ProgramFiles, "Google");
+        // A vendor folder as InstallLocation, with the program deeper inside: never a pointer folder.
+        var app = new InstalledApp { Id = "g", Name = "Google Thing", InstallLocation = google, UninstallString = $"\"{google}\\Thing\\1.0\\setup.exe\" --uninstall" };
+        Assert.Null(AppFolder.PointerOf(app, env));
+        Assert.Null(AppFolder.PointerOf(new InstalledApp { Id = "pf", Name = "X", InstallLocation = env.ProgramFiles, UninstallString = $"\"{env.ProgramFiles}\\u.exe\"" }, env));
+        Assert.Null(AppFolder.PointerOf(new InstalledApp { Id = "cf", Name = "X", InstallLocation = Path.Combine(env.ProgramFiles, "Common Files", "Steam"), UninstallString = $"\"{env.ProgramFiles}\\Common Files\\Steam\\u.exe\"" }, env));
+        Assert.Null(AppFolder.PointerOf(new InstalledApp { Id = "w", Name = "X", InstallLocation = Path.Combine(env.Windows, "Steam"), UninstallString = $"\"{env.Windows}\\Steam\\u.exe\"" }, env));
+    }
+
     static TraceActions Actions(TempMachine m, MemoryRegistry reg, FakeElevated elevated)
     {
         var journal = new OperationJournal(Path.Combine(m.Root, "ops.jsonl"));

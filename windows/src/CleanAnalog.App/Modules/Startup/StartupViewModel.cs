@@ -301,8 +301,9 @@ public sealed partial class StartupViewModel : ObservableObject
             var p = AppsPlatform.Current;
             await Task.Run(() => StartupToggle.Revert(p.RegistryWriter, change));
             S.SetState("startup.prev." + before.Id, null);
-            row.SetQuietly(before.Enabled, before);
-            Replace(row.Item, before);
+            // A Rescan may have built new rows since the toast appeared: update the one on screen.
+            Replace(before, before);
+            (LiveRow(before.Id) ?? row).SetQuietly(before.Enabled, before);
             S.Toasts.Show($"Put {before.Name} back as it was.");
         }
         catch (Exception ex) { S.Toasts.Error("Could not undo: " + ex.Message); }
@@ -351,10 +352,18 @@ public sealed partial class StartupViewModel : ObservableObject
             Replace(item, updated);
             Journal(item, on, dry: false, error: null);
             S.Toasts.Show(on ? $"{item.Name} starts with Windows again." : $"{item.Name} now starts only when needed.",
-                "Undo", () => { row.SetQuietly(!on); _ = ToggleServiceAsync(row, !on); });
+                "Undo", () =>
+                {
+                    var live = LiveRow(item.Id) ?? row;
+                    live.SetQuietly(!on);
+                    _ = ToggleServiceAsync(live, !on);
+                });
         }
         finally { row.IsBusy = false; }
     }
+
+    /// <summary>The row now on screen for this item (rows are rebuilt on every scan and filter change).</summary>
+    StartupRow? LiveRow(string id) => Sections.SelectMany(s => s.Rows).FirstOrDefault(r => r.Item.Id == id);
 
     void Replace(StartupItem old, StartupItem updated)
     {
@@ -402,7 +411,9 @@ public sealed partial class StartupViewModel : ObservableObject
             ConfirmText = dry ? "Run dry run" : "Move to Recycle Bin",
         });
         if (!ok) return;
-        var item = new ScanItem { Path = path, Name = Path.GetFileName(path), ModuleId = "startup", CategoryId = "startup-folder", Risk = Risk.Review }.Normalized();
+        long size = 0;
+        try { size = new FileInfo(path).Length; } catch { }
+        var item = new ScanItem { Path = path, Name = Path.GetFileName(path), SizeBytes = size, ModuleId = "startup", CategoryId = "startup-folder", Risk = Risk.Review }.Normalized();
         var folder = StartupScanner.UserStartupFolder(S.Env);
         var report = await S.Remover.RemoveAsync([item], new RemoveRequest
         {

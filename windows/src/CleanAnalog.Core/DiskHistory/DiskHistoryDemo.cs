@@ -41,8 +41,9 @@ public static class DiskHistoryDemo
         var dSteps = new (double Ago, long Bytes)[] { (25, -31_200_000_000), (9.5, -38 * GB), (3.1, 3_600_000_000) };
         const long dTotal = Drives.DemoDriveList.DataTotal;
         const long dStartFree = Drives.DemoDriveList.DataFree + 31_200_000_000 + 38 * GB - 3_600_000_000;
-        const long total = 1000 * GB;
-        long baseFree = 210 * GB;
+        // The same C: as Overview and the drive list show (DemoDriveList), ending at its free space.
+        const long total = Drives.DemoDriveList.SystemTotal;
+        long baseFree = Drives.DemoDriveList.SystemFree + steps.Sum(s => s.Bytes) + (long)(49 * 0.12 * GB);
         var rnd = new Random(7);
 
         var samples = new List<DiskSample>();
@@ -67,6 +68,12 @@ public static class DiskHistoryDemo
             if (!folderCheck) { samples.Add(new DiskSample { Date = t, Free = free, Total = total, Drives = drives }); continue; }
             var folders = Expand(sizes, roots, env, drift);
             samples.Add(new DiskSample { Date = t, Free = free, Total = total, Folders = folders, Roots = roots, Source = "walk", Drives = drives });
+        }
+        // Land exactly on the free space the rest of the demo shows (Overview, the drive list).
+        if (samples.Count > 0)
+        {
+            var off = Drives.DemoDriveList.SystemFree - samples[^1].Free;
+            samples = samples.Select(s => s with { Free = s.Free + off }).ToList();
         }
         return samples;
     }

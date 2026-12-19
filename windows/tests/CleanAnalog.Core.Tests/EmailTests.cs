@@ -346,6 +346,17 @@ public class EmailAnalysisTests
     };
 
     [Fact]
+    public void InboxOnlyKeepsMailStillInTheInbox()
+    {
+        var inbox = Msg("n@list.com", "INBOX", "CATEGORY_PROMOTIONS");
+        var archived = Msg("n@list.com", "CATEGORY_PROMOTIONS");
+        var trashed = Msg("n@list.com", "TRASH");
+        var all = new[] { inbox, archived, trashed }.ToDictionary(m => m.Id);
+        var ids = EmailAnalysis.InboxOnly([inbox.Id, archived.Id, trashed.Id, inbox.Id, "missing"], id => all.GetValueOrDefault(id));
+        Assert.Equal([inbox.Id], ids);
+    }
+
+    [Fact]
     public void ClassifiesByCategory()
     {
         var promoOld = Msg("p@x.com", "CATEGORY_PROMOTIONS");

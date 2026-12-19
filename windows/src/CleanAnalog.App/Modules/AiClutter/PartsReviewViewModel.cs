@@ -3,6 +3,7 @@ using CleanAnalog.App.Modules.Common;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
+using CleanAnalog.Core.Removal;
 
 namespace CleanAnalog.App.Modules.AiClutter;
 
@@ -33,6 +34,15 @@ public abstract class PartsReviewViewModel : ReviewViewModel
 
     protected override Task<IReadOnlyList<ScanItem>> HandleSpecialAsync(IReadOnlyList<ScanItem> items, bool dryRun) =>
         Task.FromResult(ExpandParts(items));
+
+    /// <summary>The toast counts the rows the user confirmed, not the files behind them.</summary>
+    protected override int RowsDone(IReadOnlyList<ScanItem> selected, RemoveReport report) => RowsWithFilesDone(selected, report);
+
+    protected int RowsWithFilesDone(IReadOnlyList<ScanItem> selected, RemoveReport report)
+    {
+        var done = report.Removed.Select(i => i.Id).ToHashSet();
+        return selected.Count(r => Parts.TryGetValue(r.Id, out var ps) ? ps.Any(p => done.Contains(p.Id)) : done.Contains(r.Id));
+    }
 
     /// <summary>Removed parts take their row with them; rows partly removed are rescanned.</summary>
     protected override async Task AfterRemovalAsync(ISet<ScanItem> removed)

@@ -30,6 +30,30 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="TextTrimming" Value="None" />
         </Style>
+        <!-- PasswordBox has no style in the shared theme: match the themed TextBox look. -->
+        <Style TargetType="PasswordBox">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource Accent}" />
+            <Setter Property="Background" Value="{DynamicResource FillTrack}" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="PasswordBox">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10" BorderThickness="1" BorderBrush="Transparent">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -126,9 +150,7 @@
                             <TextBlock Style="{StaticResource Text.Caption}" Text="Client ID" Margin="0,8,0,4" />
                             <TextBox Text="{Binding ClientIdInput, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Client ID" />
                             <TextBlock Style="{StaticResource Text.Caption}" Text="Client secret" Margin="0,10,0,4" />
-                            <PasswordBox x:Name="SecretBox" PasswordChanged="Secret_Changed" AutomationProperties.Name="Client secret"
-                                         FontFamily="{StaticResource UiFont}" Padding="10,6" Background="{DynamicResource FillTrack}" Foreground="{DynamicResource TextPrimary}"
-                                         CaretBrush="{DynamicResource TextPrimary}" BorderBrush="{DynamicResource SeparatorStrong}" />
+                            <PasswordBox x:Name="SecretBox" PasswordChanged="Secret_Changed" AutomationProperties.Name="Client secret" />
                             <TextBlock Style="{StaticResource Text.Caption}" Foreground="{DynamicResource RiskCaution}" Text="{Binding SetupError}" TextWrapping="Wrap" TextTrimming="None"
                                        Margin="0,8,0,0" Visibility="{Binding SetupError, Converter={StaticResource Vis}}" />
                             <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0"

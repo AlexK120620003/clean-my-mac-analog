@@ -56,7 +56,7 @@ public sealed record DiskComparison
         }
         if (Math.Abs(Unexplained) >= DiskHistoryAnalysis.MinDelta)
             rows.Add(new DiskChange("#unexplained", "", "Not explained by folders", Unexplained, DiskChangeKind.Unexplained));
-        return rows;
+        return DiskHistoryAnalysis.UniqueNames(rows, env);
     }
 
     /// <summary>When many small changes would end up in one "Other" row, the tail is added up by area instead.</summary>
@@ -263,6 +263,41 @@ public static class DiskHistoryAnalysis
             Unexplained = lost - measured, SmallChanges = measured - changes.Sum(c => c.Bytes),
             Estimated = a.IsEstimated || b.IsEstimated, Roots = roots,
         };
+    }
+
+    /// <summary>
+    /// Rows that would read alike ("App data" twice: Local and Roaming, or one that grew and one that
+    /// shrank) get the folder that tells them apart: "App data (Local)", "Cache (Chrome)". Rows with
+    /// the same folder on both sides end in ", grew" / ", shrank".
+    /// </summary>
+    public static List<DiskChange> UniqueNames(List<DiskChange> rows, PathEnvironment env)
+    {
+        static bool Named(DiskChange r) => !string.IsNullOrEmpty(r.Path) && r.Kind is DiskChangeKind.Item or DiskChangeKind.Merged or DiskChangeKind.Rest;
+        string Qualifier(DiskChange r)
+        {
+            var path = r.Path.TrimEnd('\\');
+            var last = Path.GetFileName(path);
+            if (last.Length > 0 && !last.Equals(r.Name, StringComparison.OrdinalIgnoreCase)) return last;
+            var parent = Path.GetDirectoryName(path);
+            return string.IsNullOrEmpty(parent) ? "" : DiskHistoryNames.Name(parent, env);
+        }
+        var result = rows.ToList();
+        List<List<int>> Alike() => Enumerable.Range(0, result.Count).Where(i => Named(result[i]))
+            .GroupBy(i => result[i].Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.ToList()).ToList();
+        // Different folders: add the folder that tells them apart, when it differs between them.
+        foreach (var g in Alike())
+        {
+            var quals = g.Select(i => Qualifier(result[i])).ToList();
+            if (quals.Distinct(StringComparer.OrdinalIgnoreCase).Count() < 2) continue;
+            for (int k = 0; k < g.Count; k++)
+                if (quals[k].Length > 0 && !quals[k].Equals(result[g[k]].Name, StringComparison.OrdinalIgnoreCase))
+                    result[g[k]] = result[g[k]] with { Name = $"{result[g[k]].Name} ({quals[k]})" };
+        }
+        // Still alike (the same folder grew in one place and shrank in another): say which way.
+        foreach (var g in Alike())
+            foreach (var i in g)
+                result[i] = result[i] with { Name = result[i].Name + (result[i].Bytes > 0 ? ", grew" : ", shrank") };
+        return result;
     }
 
     /// <summary>The <paramref name="limit"/> biggest changes; the rest of each sign merged into one "Other" row.</summary>
