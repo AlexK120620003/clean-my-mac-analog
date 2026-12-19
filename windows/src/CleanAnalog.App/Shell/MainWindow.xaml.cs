@@ -2,7 +2,10 @@
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using CleanAnalog.App.Services;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.App.Theme;
 
 namespace CleanAnalog.App.Shell;
@@ -49,6 +52,44 @@ public partial class MainWindow : Window
             MoveColumn(TargetSide(), glide: Environment.TickCount64 > _followUntil, threshold: GlideThreshold);
         Activated += (_, _) => vm.RefreshDisk();
         PreviewKeyDown += OnPreviewKeyDown;
+        L.Changed += OnLanguageChanged;
+        Closed += (_, _) => L.Changed -= OnLanguageChanged;
+    }
+
+    // ----- Language switch -----
+
+    /// <summary>
+    /// A language switch rebuilds the screens on a posted callback. Before that runs, a snapshot of the window
+    /// is laid over it and fades out once the new screens are laid out, so the text cross-fades instead of jumping.
+    /// Instant with animations off.
+    /// </summary>
+    void OnLanguageChanged()
+    {
+        if (!Dispatcher.CheckAccess() || !IsLoaded || !Motion.Enabled) return;
+        double w = ShellRoot.ActualWidth, h = ShellRoot.ActualHeight;
+        if (w < 1 || h < 1) return;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(w * dpi.DpiScaleX), (int)Math.Ceiling(h * dpi.DpiScaleY),
+            dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            var rect = new Rect(0, 0, w, h);
+            // Opaque first, so the new text does not show through the snapshot's transparent areas.
+            if (Background != null) dc.DrawRectangle(Background, null, rect);
+            dc.DrawRectangle(new VisualBrush(ShellRoot) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, rect);
+        }
+        bmp.Render(dv);
+        bmp.Freeze();
+        var shot = new Image { Source = bmp, Stretch = Stretch.Fill, IsHitTestVisible = false };
+        Grid.SetColumnSpan(shot, Math.Max(1, ShellRoot.ColumnDefinitions.Count));
+        Grid.SetRowSpan(shot, Math.Max(1, ShellRoot.RowDefinitions.Count));
+        Panel.SetZIndex(shot, 10000);
+        ShellRoot.Children.Add(shot);
+        // Loaded priority runs after the posted rebuild (Normal) and its layout and render passes.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            Motion.Animate(shot, OpacityProperty, 0, Motion.EmphasizedMs + 120, Motion.EaseOut, from: 1,
+                done: () => ShellRoot.Children.Remove(shot)));
     }
 
     // ----- Centred page column (Tabs and Dock) -----
