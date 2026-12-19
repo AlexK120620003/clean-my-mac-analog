@@ -15,14 +15,33 @@ public sealed class WindowsRecycleBin : IRecycleBin, IRecycleBinEmptier
 {
     readonly string _sid = WindowsIdentity.GetCurrent().User?.Value ?? "";
 
+    /// <summary>
+    /// Only local fixed drives have a Recycle Bin. On USB sticks, memory cards and network shares
+    /// the shell would delete for good, so nothing is removed there.
+    /// </summary>
+    public static bool HasRecycleBin(string path)
+    {
+        try
+        {
+            var root = Path.GetPathRoot(path);
+            if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\")) return false;
+            var d = new DriveInfo(root);
+            return d.IsReady && d.DriveType == DriveType.Fixed;
+        }
+        catch { return false; }
+    }
+
     public RecycledEntry Recycle(string path)
     {
+        if (!HasRecycleBin(path))
+            throw new IOException("This drive has no Recycle Bin (USB, card or network drive), so it was left in place");
         var before = DateTimeOffset.Now.AddSeconds(-2);
         var op = new Native.SHFILEOPSTRUCT
         {
             wFunc = Native.FO_DELETE,
             pFrom = path + "\0\0",
-            fFlags = (ushort)(Native.FOF_ALLOWUNDO | Native.FOF_NOCONFIRMATION | Native.FOF_SILENT | Native.FOF_NOERRORUI),
+            // WANTNUKEWARNING: if Windows can't recycle it (too big for the bin), it asks instead of deleting for good.
+            fFlags = (ushort)(Native.FOF_ALLOWUNDO | Native.FOF_NOCONFIRMATION | Native.FOF_WANTNUKEWARNING | Native.FOF_SILENT | Native.FOF_NOERRORUI),
         };
         int rc = Native.SHFileOperation(ref op);
         if (rc != 0 || op.fAnyOperationsAborted)

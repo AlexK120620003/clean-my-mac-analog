@@ -1,5 +1,6 @@
-﻿using System.Text;
+using System.Text;
 using CleanAnalog.Core.Privacy;
+using CleanAnalog.Platform.FileSystem;
 using CleanAnalog.Platform.Services;
 
 namespace CleanAnalog.Core.Tests;
@@ -26,5 +27,13 @@ public class CommandOutputTests
         var output = "Profiles on interface Wi-Fi:\n\nGroup policy profiles (read only)\n---------------------------------\n    <Нет>\n\nUser profiles\n-------------\n    Все профили пользователей : Дом\n";
         var list = WifiParser.ParseProfiles(output);
         Assert.Equal(["Дом"], list.Select(p => p.Name));
+    }
+
+    [Fact]
+    public void OnlyLocalFixedDrivesHaveARecycleBin()
+    {
+        Assert.True(WindowsRecycleBin.HasRecycleBin(Path.Combine(Path.GetTempPath(), "x.txt")));
+        Assert.False(WindowsRecycleBin.HasRecycleBin(@"\\server\share\file.txt"));
+        Assert.False(WindowsRecycleBin.HasRecycleBin("relative.txt"));
     }
 }

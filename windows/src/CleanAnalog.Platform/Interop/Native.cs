@@ -11,6 +11,8 @@ internal static partial class Native
     public const ushort FOF_ALLOWUNDO = 0x0040;
     public const ushort FOF_NOERRORUI = 0x0400;
     public const ushort FOF_NOCONFIRMMKDIR = 0x0200;
+    /// <summary>Ask the user if a file would be deleted for good instead of recycled (overrides FOF_NOCONFIRMATION for that case).</summary>
+    public const ushort FOF_WANTNUKEWARNING = 0x4000;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct SHFILEOPSTRUCT
