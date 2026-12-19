@@ -6,6 +6,7 @@ using System.Windows.Input;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.DiskMap;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 
 namespace CleanAnalog.App.Modules.SpaceMap;
 
@@ -24,7 +25,7 @@ public partial class SpaceMapView : UserControl
         IsVisibleChanged += (_, e) => { if (e.NewValue is true) Vm.RefreshDrives(); };
         Map.NodeActivated += n => { if (n.CanOpen) Vm.Open(n); };
         Map.HoverChanged += n => HoverLine.Text = n == null
-            ? "Click a block to open it. Right-click for more."
+            ? L.T("Click a block to open it. Right-click for more.")
             : $"{AppServices.Current.Env.Pretty(n.FullPath)} · {Fmt.Bytes(n.Size)} · {n.KindText}";
     }
 
@@ -53,10 +54,10 @@ public partial class SpaceMapView : UserControl
     void ShowMenu(DiskNode n, FrameworkElement target)
     {
         var menu = new ContextMenu { PlacementTarget = target };
-        if (n.CanOpen) menu.Items.Add(Item("Open", () => Vm.Open(n)));
-        if (n.Kind != DiskNodeKind.NoAccess) menu.Items.Add(Item("Reveal in Explorer", () => ShellActions.Reveal(n.FullPath)));
+        if (n.CanOpen) menu.Items.Add(Item(L.T("Open"), () => Vm.Open(n)));
+        if (n.Kind != DiskNodeKind.NoAccess) menu.Items.Add(Item(L.T("Reveal in Explorer"), () => ShellActions.Reveal(n.FullPath)));
         var why = Vm.ProtectedReason(n);
-        var add = Item(why == null ? "Add to Basket" : "Protected: " + why, () => Vm.AddToBasket(n));
+        var add = Item(why == null ? L.T("Add to Basket") : L.F("Protected: {0}", why), () => Vm.AddToBasket(n));
         add.IsEnabled = why == null;
         menu.Items.Add(add);
         menu.IsOpen = true;

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 
 namespace CleanAnalog.Core.Email;
 
@@ -9,9 +11,9 @@ public sealed record EmailScanProgress(EmailScanStage Stage, int Found = 0, int 
 {
     public string Text => Stage switch
     {
-        EmailScanStage.Connecting => "Connecting to Gmail…",
-        EmailScanStage.Listing => $"Listing emails… {Found:N0} found",
-        _ => Total == 0 ? "Up to date" : $"Reading headers… {Done:N0} of {Total:N0}",
+        EmailScanStage.Connecting => L.T("Connecting to Gmail…"),
+        EmailScanStage.Listing => L.F("Listing emails… {0} found", Fmt.Number(Found)),
+        _ => Total == 0 ? L.T("Up to date") : L.F("Reading headers… {0} of {1}", Fmt.Number(Done), Fmt.Number(Total)),
     };
     public double? Fraction => Stage == EmailScanStage.Fetching && Total > 0 ? (double)Done / Total : null;
 }
@@ -197,14 +199,14 @@ public sealed class GmailEmailService : IEmailService
         {
             // Some accounts refuse TRASH in batchModify: fall back to messages.trash.
             var failed = await _client.TrashEachAsync(ids, ct);
-            if (failed.Count > 0) throw GmailException.Http(400, $"{failed.Count} emails could not be moved to Trash");
+            if (failed.Count > 0) throw GmailException.Http(400, L.F("{0} emails could not be moved to Trash", failed.Count));
         }
     }
 
     public async Task UntrashAsync(IReadOnlyList<string> ids, CancellationToken ct)
     {
         var failed = await _client.UntrashEachAsync(ids, ct);
-        if (failed.Count > 0) throw GmailException.Http(400, $"{failed.Count} emails could not be restored");
+        if (failed.Count > 0) throw GmailException.Http(400, L.F("{0} emails could not be restored", failed.Count));
     }
 
     public async Task<IReadOnlyList<string>> DeleteDraftsAsync(IReadOnlyList<string> draftIds, CancellationToken ct) =>

@@ -5,6 +5,7 @@ using CleanAnalog.App.Services;
 using CleanAnalog.Core.Cloud;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Platform.Cloud;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,20 +17,23 @@ public sealed partial class CloudProviderRow : ObservableObject
 {
     public CloudProviderRow(CloudProviderSummary s) { Summary = s; }
     public CloudProviderSummary Summary { get; }
-    public string Title => Summary.Root.Title;
+    /// <summary>As shown (account words translated). Compare with <c>Summary.Root.Title</c>, which stays English.</summary>
+    public string Title => CloudRoot.Shown(Summary.Root.Title);
     public string Path => Summary.Root.Path;
-    public string OnDevice => Summary.Missing ? "Folder not found" : Fmt.Bytes(Summary.OnDeviceBytes);
-    public string OnDeviceDetail => Fmt.Count(Summary.OnDeviceFiles, "file") + (Summary.PinnedFiles > 0 ? $", {Summary.PinnedFiles} always kept" : "");
+    public string OnDevice => Summary.Missing ? L.T("Folder not found") : Fmt.Bytes(Summary.OnDeviceBytes);
+    public string OnDeviceDetail => Summary.PinnedFiles > 0
+        ? L.F("{0}, {1} always kept", Fmt.Count(Summary.OnDeviceFiles, "file"), Fmt.Number(Summary.PinnedFiles))
+        : Fmt.Count(Summary.OnDeviceFiles, "file");
     public string OnlineOnly => Summary.Root.UsesPlaceholders ? Fmt.Bytes(Summary.OnlineOnlyBytes) : "—";
-    public string OnlineOnlyDetail => Summary.Root.UsesPlaceholders ? Fmt.Count(Summary.OnlineOnlyFiles, "file") : "Not measured";
+    public string OnlineOnlyDetail => Summary.Root.UsesPlaceholders ? Fmt.Count(Summary.OnlineOnlyFiles, "file") : L.T("Not measured");
     public string Notes
     {
         get
         {
             var n = new List<string>();
-            if (Summary.Root.Note != null) n.Add(Summary.Root.Note);
-            if (Summary.UnlistedFolders > 0) n.Add($"{Fmt.Count(Summary.UnlistedFolders, "folder")} not listed on this PC yet; what is inside is unknown without going online.");
-            if (Summary.UnreadableFolders > 0) n.Add($"{Fmt.Count(Summary.UnreadableFolders, "folder")} could not be read.");
+            if (Summary.Root.Note != null) n.Add(L.T(Summary.Root.Note));
+            if (Summary.UnlistedFolders > 0) n.Add(L.F("{0} not listed on this PC yet; what is inside is unknown without going online.", Fmt.Count(Summary.UnlistedFolders, "folder")));
+            if (Summary.UnreadableFolders > 0) n.Add(L.F("{0} could not be read.", Fmt.Count(Summary.UnreadableFolders, "folder")));
             return string.Join(" ", n);
         }
     }
@@ -41,9 +45,9 @@ public sealed partial class CloudFileRow : ObservableObject
     public CloudFile File { get; }
     public string Name => System.IO.Path.GetFileName(File.Path);
     public string Location { get; }
-    public string Provider => File.Provider;
+    public string Provider => CloudRoot.Shown(File.Provider);
     public long Size => File.Bytes;
-    public string StateText => File.State == CloudFileState.Pinned ? "Always kept on this PC" : "Downloaded";
+    public string StateText => File.State == CloudFileState.Pinned ? L.T("Always kept on this PC") : L.T("Downloaded");
     [ObservableProperty] bool _busy;
 }
 
@@ -80,7 +84,7 @@ public sealed partial class CloudViewModel : ObservableObject
     public bool HasFiles => Files.Count > 0;
     public bool NoProviders => State == ScreenState.Results && Providers.Count == 0;
     public bool HasProviders => State == ScreenState.Results && Providers.Count > 0;
-    public string DryRunNote => S.Settings.DryRun ? "Dry run is on: Free up space only reports what it would do." : "Free up space keeps the file in the cloud and removes the local copy. It downloads again when you open it.";
+    public string DryRunNote => S.Settings.DryRun ? L.T("Dry run is on: Free up space only reports what it would do.") : L.T("Free up space keeps the file in the cloud and removes the local copy. It downloads again when you open it.");
 
     internal (ICloudRootSource Roots, ICloudFileSystem Fs, ICloudFileActions Actions) Services() =>
         S.IsDemo ? (CloudDemo.Roots(S.Env), CloudDemo.FileSystem(S.Env), CloudDemo.Actions)
@@ -94,9 +98,9 @@ public sealed partial class CloudViewModel : ObservableObject
         var ct = _cts.Token;
         var previous = State == ScreenState.Results ? ScreenState.Results : ScreenState.NotScanned;
         State = ScreenState.Scanning;
-        ProgressText = "Looking for cloud folders…";
+        ProgressText = L.T("Looking for cloud folders…");
         var (rootsSource, fs, _) = Services();
-        var progress = new Progress<(string Path, long Bytes)>(p => ProgressText = $"{S.Env.Pretty(p.Path)}\n{Fmt.Bytes(p.Bytes)} on this PC so far");
+        var progress = new Progress<(string Path, long Bytes)>(p => ProgressText = L.F("{0}\n{1} on this PC so far", S.Env.Pretty(p.Path), Fmt.Bytes(p.Bytes)));
         try
         {
             var result = await Task.Run(() =>
@@ -107,7 +111,7 @@ public sealed partial class CloudViewModel : ObservableObject
             Apply(result);
         }
         catch (OperationCanceledException) { State = previous; }
-        catch (Exception ex) { State = previous; S.Toasts.Error("Measuring failed: " + ex.Message); }
+        catch (Exception ex) { State = previous; S.Toasts.Error(L.F("Measuring failed: {0}", ex.Message)); }
     }
 
     [RelayCommand] void Cancel() => _cts?.Cancel();
@@ -116,8 +120,8 @@ public sealed partial class CloudViewModel : ObservableObject
     {
         Providers.ReplaceWith(r.Providers.Select(p => new CloudProviderRow(p)));
         Files.ReplaceWith(r.LargestDownloaded.Select(f => new CloudFileRow(f, S.Env)));
-        TotalsText = r.Providers.Count == 0 ? "" : $"{Fmt.Bytes(r.OnDeviceBytes)} on this PC · {Fmt.Bytes(r.OnlineOnlyBytes)} online only";
-        StatusText = $"Measured {Fmt.Ago(r.Finished)}" + (S.IsDemo ? " · demo data" : "");
+        TotalsText = r.Providers.Count == 0 ? "" : L.F("{0} on this PC · {1} online only", Fmt.Bytes(r.OnDeviceBytes), Fmt.Bytes(r.OnlineOnlyBytes));
+        StatusText = S.IsDemo ? L.F("Measured {0} · demo data", Fmt.Ago(r.Finished)) : L.F("Measured {0}", Fmt.Ago(r.Finished));
         State = ScreenState.Results;
         OnPropertyChanged(nameof(HasFiles));
         OnPropertyChanged(nameof(NoProviders));
@@ -132,31 +136,35 @@ public sealed partial class CloudViewModel : ObservableObject
         var dry = S.Settings.DryRun;
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = dry ? $"Simulate freeing up {row.Name}?" : $"Free up {Fmt.Bytes(row.Size)}?",
-            Message = $"{(dry ? "Would free" : "Frees")} {Fmt.Bytes(row.Size)} on this PC. The file stays in {row.Provider} and downloads again when you open it.",
-            Notes = dry ? ["Dry run is on, so nothing will change. You get the same report."] :
-                row.File.State == CloudFileState.Pinned ? ["The file is set to always stay on this PC; that setting is removed."] : [],
-            ConfirmText = dry ? "Run dry run" : "Free up space",
+            Title = dry ? L.F("Simulate freeing up {0}?", row.Name) : L.F("Free up {0}?", Fmt.Bytes(row.Size)),
+            Message = dry
+                ? L.F("Would free {0} on this PC. The file stays in {1} and downloads again when you open it.", Fmt.Bytes(row.Size), row.Provider)
+                : L.F("Frees {0} on this PC. The file stays in {1} and downloads again when you open it.", Fmt.Bytes(row.Size), row.Provider),
+            Notes = dry ? [L.T("Dry run is on, so nothing will change. You get the same report.")] :
+                row.File.State == CloudFileState.Pinned ? [L.T("The file is set to always stay on this PC; that setting is removed.")] : [],
+            ConfirmText = dry ? L.T("Run dry run") : L.T("Free up space"),
         });
         if (!ok) return;
         row.Busy = true;
         var (_, _, actions) = Services();
-        var (success, message) = await Task.Run(() => CloudScanner.FreeUp(actions, row.File, dry));
+        var outcome = await Task.Run(() => CloudScanner.FreeUpOutcome(actions, row.File, dry));
+        var success = outcome.Ok;
+        var message = outcome.Text;
         row.Busy = false;
         S.Journal.Append(new OperationRecord
         {
             Module = "cloud", Mode = "action", DryRun = dry, Succeeded = success ? 1 : 0, Failed = success ? 0 : 1,
             EstimatedBytes = success ? row.Size : 0, Paths = [row.File.Path], Title = $"Cloud · Free up space · {row.Name}",
-            Errors = success ? [] : [new OperationError(row.File.Path, message)],
+            Errors = success ? [] : [new OperationError(row.File.Path, outcome.English)],
         });
         // A refusal (e.g. the file has not finished uploading) would be refused for real too: no "Turn off dry run" then.
-        if (dry && success) { S.Toasts.Show(message, "Turn off dry run", () => S.Navigation.Go("settings")); return; }
+        if (dry && success) { S.Toasts.Show(message, L.T("Turn off dry run"), () => S.Navigation.Go("settings")); return; }
         if (dry) { S.Toasts.Show(message, isError: true); return; }
         S.Toasts.Show(message, isError: !success);
         if (success)
         {
             Files.Remove(row);
-            var p = Providers.FirstOrDefault(x => x.Title == row.Provider);
+            var p = Providers.FirstOrDefault(x => x.Summary.Root.Title == row.File.Provider);
             if (p != null)
             {
                 p.Summary.OnDeviceBytes -= row.Size; p.Summary.OnDeviceFiles--;
@@ -166,7 +174,7 @@ public sealed partial class CloudViewModel : ObservableObject
             }
             var on = Providers.Sum(x => x.Summary.OnDeviceBytes);
             var off = Providers.Sum(x => x.Summary.OnlineOnlyBytes);
-            TotalsText = $"{Fmt.Bytes(on)} on this PC · {Fmt.Bytes(off)} online only";
+            TotalsText = L.F("{0} on this PC · {1} online only", Fmt.Bytes(on), Fmt.Bytes(off));
             S.Badges.Set("cloud", on > 0 ? Fmt.Bytes(on) : null);
             OnPropertyChanged(nameof(HasFiles));
         }

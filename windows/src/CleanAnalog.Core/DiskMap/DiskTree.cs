@@ -1,4 +1,5 @@
 using System.Text;
+using CleanAnalog.Core.Localization;
 
 namespace CleanAnalog.Core.DiskMap;
 
@@ -48,7 +49,7 @@ public sealed class DiskNode
     }
 
     /// <summary>Shown on the block: "1,204 smaller files" for a merged block.</summary>
-    public string DisplayName => Kind == DiskNodeKind.SmallFiles ? $"{Files:N0} smaller files" : Parent == null ? Name : Name;
+    public string DisplayName => Kind == DiskNodeKind.SmallFiles ? L.Count(Files, "smaller file") : Parent == null ? Name : Name;
 
     public bool CanOpen => Kind == DiskNodeKind.Directory && HasChildren;
 
@@ -111,10 +112,10 @@ public sealed class DiskNode
     /// <summary>What the tooltip says about the block's kind.</summary>
     public string KindText => Kind switch
     {
-        DiskNodeKind.SmallFiles => "Files under 512 KB, merged into one block",
-        DiskNodeKind.NoAccess => "No access. Run as administrator to see inside",
-        DiskNodeKind.File => "File",
-        _ => Files == 1 ? "Folder, 1 file" : $"Folder, {Files:N0} files",
+        DiskNodeKind.SmallFiles => L.T("Files under 512 KB, merged into one block"),
+        DiskNodeKind.NoAccess => L.T("No access. Run as administrator to see inside"),
+        DiskNodeKind.File => L.T("File"),
+        _ => L.F("Folder, {0}", L.Count(Files, "file")),
     };
 }
 
