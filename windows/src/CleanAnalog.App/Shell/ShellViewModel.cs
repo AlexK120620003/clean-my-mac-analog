@@ -4,6 +4,7 @@ using System.Windows;
 using CleanAnalog.App.Modules.Overview;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,24 +16,26 @@ public sealed partial class NavItem : ObservableObject
     public NavItem(ModuleDescriptor d) { Descriptor = d; }
     public ModuleDescriptor Descriptor { get; }
     public string Id => Descriptor.Id;
-    public string Title => Descriptor.Title;
+    public string Title => L.T(Descriptor.Title);
     public string Glyph => Descriptor.Glyph;
     [ObservableProperty] string? _badge;
     [ObservableProperty] bool _isSelected;
+    public void Relocalize() => OnPropertyChanged(string.Empty);
 }
 
 public sealed partial class NavSectionItem : ObservableObject
 {
     public NavSectionItem(NavSection s, IEnumerable<NavItem> items) { Section = s; Items = new(items); }
     public NavSection Section { get; }
-    public string Title => Section.Title;
-    public string ShortTitle => Section.ShortTitle;
+    public string Title => L.T(Section.Title);
+    public string ShortTitle => L.T(Section.ShortTitle);
     public string Glyph => Section.Glyph;
     public bool ShowHeading => Section.ShowHeading && Section.Title.Length > 0;
-    public string Heading => Section.Title.ToUpperInvariant();
+    public string Heading => L.T(Section.Title).ToUpper(L.Culture);
     public ObservableCollection<NavItem> Items { get; }
     [ObservableProperty] string? _badge;
     [ObservableProperty] bool _isSelected;
+    public void Relocalize() => OnPropertyChanged(string.Empty);
 }
 
 /// <summary>Another fixed drive in the sidebar footer.</summary>
@@ -53,6 +56,14 @@ public sealed partial class ShellViewModel : ObservableObject
         S.Badges.Changed += RefreshBadges;
         S.SettingsChanged += () => { NavStyle = S.Settings.Navigation; };
         S.EnvironmentChanged += () => { _views.Clear(); Navigate(CurrentId, force: true); RefreshDisk(); };
+        // New language: rebuild the screens (their texts are made when they are built) and rename the menu.
+        L.Changed += () => Ui.Post(() =>
+        {
+            foreach (var s in Sections) { s.Relocalize(); foreach (var i in s.Items) i.Relocalize(); }
+            _views.Clear();
+            Navigate(CurrentId, force: true);
+            RefreshDisk();
+        });
         _navStyle = S.Settings.Navigation;
         Navigate("overview");
         RefreshDisk();

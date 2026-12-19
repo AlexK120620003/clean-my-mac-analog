@@ -33,6 +33,8 @@ public sealed class AppSettings
 {
     // General
     public Appearance Appearance { get; set; } = Appearance.System;
+    /// <summary>UI language; System picks Russian on a Russian Windows, otherwise English.</summary>
+    public CleanAnalog.Core.Localization.AppLanguage Language { get; set; } = CleanAnalog.Core.Localization.AppLanguage.System;
     public NavigationStyle Navigation { get; set; } = NavigationStyle.Sidebar;
     public TrayStyle TrayStyle { get; set; } = TrayStyle.Classic;
     public DiskHistoryStyle DiskHistoryStyle { get; set; } = DiskHistoryStyle.TideLine;

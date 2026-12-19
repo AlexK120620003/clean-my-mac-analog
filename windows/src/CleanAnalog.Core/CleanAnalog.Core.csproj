@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\**\*.json" />
+    <EmbeddedResource Include="Localization\ru\*.json" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.IO.Hashing" Version="9.0.0" />

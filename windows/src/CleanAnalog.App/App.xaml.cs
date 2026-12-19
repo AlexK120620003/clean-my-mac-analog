@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using CleanAnalog.App.Services;
 using CleanAnalog.App.Shell;
 using CleanAnalog.App.Theme;
+using CleanAnalog.Core.Localization;
 
 namespace CleanAnalog.App;
 
@@ -17,19 +18,23 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        // The UI is English: format dates and numbers the English way on every PC, so a Ukrainian or
-        // Russian Windows doesn't mix "12 вер. 2026" or "3 164" into English text.
-        var english = System.Globalization.CultureInfo.GetCultureInfo("en-US");
-        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = english;
-        System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = english;
-        System.Globalization.CultureInfo.CurrentCulture = english;
-        System.Globalization.CultureInfo.CurrentUICulture = english;
-        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
-            new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(english.IetfLanguageTag)));
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
         // --demo: demo machine for this run only; real settings are not touched.
         var services = new AppServices(demoSession: e.Args.Contains("--demo"));
+        // UI language (English or Russian). Dates and numbers follow the UI language, never the
+        // Windows region, so a Ukrainian Windows doesn't mix its month names into English text.
+        L.Set(services.Settings.Language);
+        ApplyCulture();
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(L.Culture.IetfLanguageTag)));
+        L.Changed += () =>
+        {
+            ApplyCulture();
+            var lang = System.Windows.Markup.XmlLanguage.GetLanguage(L.Culture.IetfLanguageTag);
+            foreach (Window w in Windows) w.Language = lang;
+        };
+        services.SettingsChanged += () => L.Set(services.Settings.Language);
         ThemeManager.Initialize(services.Settings.Appearance);
         services.SettingsChanged += () => ThemeManager.Apply(services.Settings.Appearance);
         StartupHooks.RunAll(e);
@@ -71,6 +76,15 @@ public partial class App : Application
 
     /// <summary>Set by the tray icon when it is running, so closing the window keeps the app alive.</summary>
     public static bool TrayPresent { get; set; }
+
+    static void ApplyCulture()
+    {
+        var c = L.Culture;
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = c;
+        System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = c;
+        System.Globalization.CultureInfo.CurrentCulture = c;
+        System.Globalization.CultureInfo.CurrentUICulture = c;
+    }
 
     static string? ArgValue(string[] args, string name)
     {

@@ -1,0 +1,49 @@
+{
+  // Shared words used on many screens. Area files (shell.json, junk.json, ...) hold the rest.
+  // Keys are the exact English text. Values keep every {0}, {1} placeholder of the key.
+  "nouns": {
+    "item": "элемент|элемента|элементов",
+    "file": "файл|файла|файлов",
+    "folder": "папка|папки|папок",
+    "app": "приложение|приложения|приложений",
+    "program": "программа|программы|программ",
+    "day": "день|дня|дней",
+    "month": "месяц|месяца|месяцев",
+    "year": "год|года|лет",
+    "hour": "час|часа|часов",
+    "minute": "минута|минуты|минут",
+    "second": "секунда|секунды|секунд",
+    "operation": "операция|операции|операций",
+    "area": "раздел|раздела|разделов",
+    "error": "ошибка|ошибки|ошибок"
+  },
+  "texts": {
+    "Today": "Сегодня",
+    "Yesterday": "Вчера",
+    "yesterday": "вчера",
+    "never": "никогда",
+    "just now": "только что",
+    "{0} min ago": "{0} мин назад",
+    "{0} h ago": "{0} ч назад",
+    "Language": "Язык",
+    "System follows the Windows display language.": "«Системный» следует языку интерфейса Windows.",
+    "System": "Системный",
+    "Scan": "Сканировать",
+    "Rescan": "Пересканировать",
+    "Cancel": "Отмена",
+    "Close": "Закрыть",
+    "Undo": "Отменить",
+    "Review": "Проверить",
+    "Safe": "Безопасно",
+    "Caution": "Осторожно",
+    "Move to Trash": "В Корзину",
+    "Select Safe only": "Выбрать только безопасное",
+    "Reveal in Explorer": "Показать в проводнике",
+    "Copy path": "Копировать путь",
+    "Open": "Открыть",
+    "Settings": "Настройки",
+    "Overview": "Обзор",
+    "Nothing selected": "Ничего не выбрано",
+    "Scanning…": "Сканирование…"
+  }
+}

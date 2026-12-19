@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:CleanAnalog.App.Controls"
              xmlns:t="clr-namespace:CleanAnalog.App.Theme"
+             xmlns:l="clr-namespace:CleanAnalog.App.Localization"
              xmlns:s="clr-namespace:CleanAnalog.App.Modules.Settings">
     <!-- Settings (spec 26): General, Cleanup, Exclusions, Schedule, Notifications, Permissions, Advanced. -->
     <UserControl.Resources>
@@ -109,6 +110,16 @@
                                 <TextBlock Style="{StaticResource RowDetail}" Text="System follows the Windows light or dark mode." />
                             </StackPanel>
                             <ContentPresenter Grid.Column="2" Content="{Binding Appearance}" ContentTemplate="{StaticResource Segments}" VerticalAlignment="Center" />
+                        </Grid>
+                        <Border Style="{StaticResource Line}" />
+                        <Grid Margin="0,10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE774;" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T Language}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'System follows the Windows display language.'}" />
+                            </StackPanel>
+                            <ContentPresenter Grid.Column="2" Content="{Binding Language}" ContentTemplate="{StaticResource Segments}" VerticalAlignment="Center" />
                         </Grid>
                         <Border Style="{StaticResource Line}" />
                         <Grid Margin="0,10">

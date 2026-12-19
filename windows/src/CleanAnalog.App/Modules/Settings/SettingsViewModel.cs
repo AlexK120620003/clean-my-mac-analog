@@ -109,6 +109,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         Appearance = new ChoiceGroup(v => Change(() => Set.Appearance = (Appearance)v))
             .Add("System", Core.Settings.Appearance.System).Add("Light", Core.Settings.Appearance.Light).Add("Dark", Core.Settings.Appearance.Dark);
+        // Language names stay in their own language, so they can be found whichever one is on.
+        Language = new ChoiceGroup(v => Change(() => Set.Language = (Core.Localization.AppLanguage)v))
+            .Add("System", Core.Localization.AppLanguage.System).Add("English", Core.Localization.AppLanguage.English).Add("Русский", Core.Localization.AppLanguage.Russian);
         Animations = new ChoiceGroup(v => { if (_loading) return; Theme.Motion.Mode = (Theme.MotionMode)v; S.NotifySettingsChanged(); })
             .Add("Match Windows", Theme.MotionMode.System).Add("Always", Theme.MotionMode.On).Add("Off", Theme.MotionMode.Off);
         Navigation = new ChoiceGroup(v => Change(() => Set.Navigation = (NavigationStyle)v))
@@ -139,6 +142,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // ----- choices -----
     public ChoiceGroup Appearance { get; }
+    public ChoiceGroup Language { get; }
     /// <summary>Animations: follow Windows' "Animation effects", always on, or off (stored in module state).</summary>
     public ChoiceGroup Animations { get; }
     public ChoiceGroup Navigation { get; }
@@ -340,6 +344,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         try
         {
             Appearance.Show(Set.Appearance);
+            Language.Show(Set.Language);
             Animations.Show(Theme.Motion.Mode);
             Navigation.Show(Set.Navigation);
             TrayStyle.Show(Set.TrayStyle);
