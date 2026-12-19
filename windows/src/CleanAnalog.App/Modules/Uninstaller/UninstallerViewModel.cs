@@ -94,6 +94,7 @@ public sealed partial class TraceRow : ObservableObject
         TraceKind.Shortcut => "\uE71B",
         TraceKind.File => "\uE8A5",
         TraceKind.RegistryKey => "\uE74C",
+        TraceKind.RegistryValue => "\uE8EC",
         TraceKind.Service => "\uE912",
         TraceKind.ScheduledTask => "\uE823",
         _ => "\uE83D",
@@ -294,6 +295,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
         Refresh();
         Selected = Visible.FirstOrDefault(r => r.App.Id == selectedId) ?? Visible.FirstOrDefault();
         _ = LoadIconsAsync(_all);
+        _ = RefreshPendingAsync();
     }
 
     async Task LoadIconsAsync(IReadOnlyList<AppRow> rows)
@@ -353,6 +355,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
             Destructive = !dry,
         });
         if (!ok) return;
+        if (!await EnsureClosedAsync([app])) return;
 
         if (dry)
         {
@@ -412,6 +415,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
             ConfirmText = "Scan for traces",
         });
         if (!ok) return;
+        if (!await EnsureClosedAsync([app])) return;
         await ScanTracesAsync([app], TraceMode.Forced);
     }
 
@@ -437,6 +441,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
             Destructive = !dry,
         });
         if (!ok) return;
+        if (!await EnsureClosedAsync(rows.Select(r => r.App).ToList())) return;
         if (dry)
         {
             foreach (var r in rows) Journal(r.App, r.Command!.Display, dry: true, error: null);
@@ -598,6 +603,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
         if (files.Count > 0) parts.Add($"{Fmt.Count(files.Count, "file or folder", "files and folders")} ({Fmt.Bytes(files.Sum(f => f.SizeBytes))})");
         void Add(TraceKind k, string one, string many) { var n = t.Count(x => x.Kind == k); if (n > 0) parts.Add(Fmt.Count(n, one, many)); }
         Add(TraceKind.RegistryKey, "registry key", "registry keys");
+        Add(TraceKind.RegistryValue, "registry value", "registry values");
         Add(TraceKind.Service, "service", "services");
         Add(TraceKind.ScheduledTask, "scheduled task", "scheduled tasks");
         Add(TraceKind.FirewallRule, "firewall rule", "firewall rules");
@@ -641,6 +647,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
             RecycleProgramFolder = p.RecycleProgramFolder,
             Policy = () => S.Policy,
             BackupRoot = BackupRoot,
+            InUse = p.InUse,
         });
     }
 
@@ -667,6 +674,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
             Destructive = !dry,
         });
         if (!ok) return;
+        TraceRemovalReport? finished = null;
         IsBusy = true;
         BusyText = dry ? "Checking…" : "Removing traces…";
         try
@@ -682,6 +690,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
                 Title = (dry ? "Dry run: " : "") + $"Remove traces of {name}",
             });
             ShowReport(report, remover);
+            finished = report;
             if (!dry)
             {
                 foreach (var r in Leftovers.Where(l => report.Outcomes.Any(o => o.Done && o.Trace.Id == l.Trace.Id)).ToList()) Leftovers.Remove(r);
@@ -691,6 +700,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
             }
         }
         finally { IsBusy = false; BusyText = ""; LeftoverSelectionChanged(); }
+        if (finished != null) await OfferRestartDeleteAsync(finished, traces, name);
     }
 
     void ShowReport(TraceRemovalReport report, TraceRemover remover)
@@ -761,29 +771,31 @@ public sealed partial class UninstallerViewModel : ObservableObject
         var notes = new List<string>
         {
             "Close other setups and updates first: what they create would be recorded too.",
-            "Only names are recorded (folders, shortcuts, registry keys, services, tasks, firewall rules), never file contents.",
+            "Only names are recorded (folders, files, shortcuts, registry keys and values, services, tasks, firewall rules), never file contents.",
+            "With administrator rights, Install Tracker watches the setup itself with Windows event tracing. Without them, CleanAnalog compares two snapshots instead.",
         };
         if (S.Settings.DryRun) notes.Add("Dry run only affects removals. The setup itself runs normally.");
         if (S.IsDemo) notes.Add("Demo: installs a pretend program on the demo machine.");
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
             Title = $"Install and track {file}?",
-            Message = "CleanAnalog lists what is on the PC, runs the setup, lists again and remembers what appeared. Uninstalling the program later removes exactly that.",
+            Message = "CleanAnalog records what the setup creates and remembers it. Uninstalling the program later removes exactly that.",
             Notes = notes,
             ConfirmText = "Run setup",
         });
         if (!ok) return;
 
         var p = AppsPlatform.Current;
+        var cmd = setup.EndsWith(".msi", StringComparison.OrdinalIgnoreCase)
+            ? new CommandParts(Path.Combine(S.Env.Windows, "System32", "msiexec.exe"), $"/i \"{setup}\"")
+            : new CommandParts(setup, "");
         IsBusy = true;
         try
         {
+            if (await TraceInstallAsync(setup, file, cmd)) return;
             BusyText = "Taking the first snapshot…";
             var before = await Task.Run(async () => InstallTracker.Take(await TrackerSourcesAsync(), CancellationToken.None));
             BusyText = $"{file} is running. Finish its steps…";
-            var cmd = setup.EndsWith(".msi", StringComparison.OrdinalIgnoreCase)
-                ? new CommandParts(Path.Combine(S.Env.Windows, "System32", "msiexec.exe"), $"/i \"{setup}\"")
-                : new CommandParts(setup, "");
             var (_, error) = await p.Installer.RunAsync(cmd);
             if (error != null) { S.Toasts.Error($"{file} did not run. {error}"); return; }
             var done = await S.Dialogs.ConfirmAsync(new ConfirmRequest

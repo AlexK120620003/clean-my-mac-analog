@@ -30,6 +30,8 @@ public interface IRegistryEditor : IRegistryReader
     void SetValue(RegHive hive, string path, RegValue value, RegView view = RegView.Default);
     /// <summary>Deletes a key with all its subkeys. Missing keys are ignored.</summary>
     void DeleteKeyTree(RegHive hive, string path, RegView view = RegView.Default);
+    /// <summary>Deletes one value. A missing value or key is ignored.</summary>
+    void DeleteValue(RegHive hive, string path, string name, RegView view = RegView.Default);
 }
 
 /// <summary>

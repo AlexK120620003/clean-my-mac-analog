@@ -6,7 +6,7 @@ using CleanAnalog.Core.Startup;
 
 namespace CleanAnalog.Core.Apps;
 
-public enum TraceKind { Folder, File, Shortcut, RegistryKey, Service, ScheduledTask, FirewallRule }
+public enum TraceKind { Folder, File, Shortcut, RegistryKey, RegistryValue, Service, ScheduledTask, FirewallRule }
 
 public enum TraceConfidence { Low = 0, Medium = 1, High = 2 }
 
@@ -29,6 +29,8 @@ public sealed record AppTrace
     public string? Detail { get; init; }
     public ScanItem? Item { get; init; }
     public RegKeyRef? Key { get; init; }
+    /// <summary>For <see cref="TraceKind.RegistryValue"/>: the value in <see cref="Key"/> ("" is the default value). The key itself stays.</summary>
+    public string? ValueName { get; init; }
     public ServiceInfo? Service { get; init; }
     public TaskInfo? Task { get; init; }
     public FirewallRule? Rule { get; init; }
@@ -53,6 +55,7 @@ public sealed record AppTrace
         TraceKind.File => "File",
         TraceKind.Shortcut => "Shortcut",
         TraceKind.RegistryKey => "Registry key",
+        TraceKind.RegistryValue => "Registry value",
         TraceKind.Service => "Service",
         TraceKind.ScheduledTask => "Scheduled task",
         _ => "Firewall rule",
@@ -313,12 +316,15 @@ public sealed class TraceScanner(TraceSources src)
         (RegHive.LocalMachine, "SOFTWARE", RegView.Registry32),
     ];
 
+    /// <summary>"HKCU\Software\Microsoft\Windows\CurrentVersion\Run › Tray".</summary>
+    public static string ValueTarget(RegKeyRef key, string name) => key.Display + " › " + (name.Length == 0 ? "(Default)" : name);
+
     void AddKey(Acc acc, RegKeyRef key, TraceConfidence conf, string reason, bool tracked = false)
     {
         if (acc.Seen(TraceKind.RegistryKey + "|" + key.Display.ToLowerInvariant())) return;
         if (src.Registry.Values(key.Hive, key.Path, key.View) == null) return;
         // A key below one already listed goes with it.
-        if (acc.List.Any(t => t.Key != null && t.Key.Contains(key))) return;
+        if (acc.List.Any(t => t.Kind == TraceKind.RegistryKey && t.Key != null && t.Key.Contains(key))) return;
         acc.Add(new AppTrace
         {
             Kind = TraceKind.RegistryKey,
@@ -611,6 +617,32 @@ public sealed class TraceScanner(TraceSources src)
         }
         foreach (var k in diff.AddedKeys)
             if (RegKeyRef.Parse(k) is { } key) AddKey(acc, key, TraceConfidence.High, "Created while it was installed (Install Tracker)", tracked: true);
+        foreach (var v in diff.AddedValues)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (RegKeyRef.Parse(v.Key) is not { } key) continue;
+            // A value inside a key that is removed as a whole goes with it.
+            if (acc.List.Any(t => t.Kind == TraceKind.RegistryKey && t.Key != null && t.Key.Contains(key))) continue;
+            var values = src.Registry.Values(key.Hive, key.Path, key.View);
+            if (values == null || !values.ContainsKey(v.Name)) continue;
+            var id = TraceKind.RegistryValue + "|" + ValueTarget(key, v.Name).ToLowerInvariant();
+            if (acc.Seen(id)) continue;
+            acc.Add(new AppTrace
+            {
+                Kind = TraceKind.RegistryValue,
+                Target = ValueTarget(key, v.Name),
+                Name = v.Name.Length == 0 ? "(Default) in " + key.Name : v.Name,
+                Reason = v.Certain ? "Added to an existing key while it was installed (Install Tracker); only this value is removed"
+                    : "Written to an existing key while it was installed; Windows did not say whether it was there before",
+                Confidence = v.Certain ? TraceConfidence.High : TraceConfidence.Low,
+                ProtectedReason = RegistryValueProtection.Check(key, v.Name),
+                RequiresAdmin = key.Hive == RegHive.LocalMachine,
+                Detail = key.Display + " · value " + (v.Name.Length == 0 ? "(Default)" : v.Name),
+                Key = key,
+                ValueName = v.Name,
+                Tracked = true,
+            });
+        }
         foreach (var s in src.Services ?? [])
             if (diff.AddedServices.Contains(s.Name, StringComparer.OrdinalIgnoreCase) && !acc.Seen(TraceKind.Service + "|" + s.Name.ToLowerInvariant()))
                 acc.Add(new AppTrace

@@ -29,8 +29,10 @@ public sealed record InstallDiff
     public IReadOnlyList<string> AddedTasks { get; init; } = [];
     public IReadOnlyList<string> AddedFirewallRules { get; init; } = [];
     public IReadOnlyList<string> NewPrograms { get; init; } = [];
-    public bool IsEmpty => AddedPaths.Count + AddedKeys.Count + AddedServices.Count + AddedTasks.Count + AddedFirewallRules.Count + NewPrograms.Count == 0;
-    public int Count => AddedPaths.Count + AddedKeys.Count + AddedServices.Count + AddedTasks.Count + AddedFirewallRules.Count;
+    /// <summary>Install Tracker v2 only: values added to keys that existed before (removed one by one).</summary>
+    public IReadOnlyList<TrackedValue> AddedValues { get; init; } = [];
+    public bool IsEmpty => AddedPaths.Count + AddedKeys.Count + AddedServices.Count + AddedTasks.Count + AddedFirewallRules.Count + NewPrograms.Count + AddedValues.Count == 0;
+    public int Count => AddedPaths.Count + AddedKeys.Count + AddedServices.Count + AddedTasks.Count + AddedFirewallRules.Count + AddedValues.Count;
 }
 
 /// <summary>A tracked installation, stored per program.</summary>
@@ -41,6 +43,10 @@ public sealed record TrackedInstall
     public string? Installer { get; init; }
     public DateTimeOffset Installed { get; init; } = DateTimeOffset.Now;
     public required InstallDiff Diff { get; init; }
+    /// <summary>"trace" (Install Tracker v2, event tracing) or "snapshot" (before-and-after lists).</summary>
+    public string Method { get; init; } = "snapshot";
+    /// <summary>The full traced record, with what was only reported (v2 only).</summary>
+    public InstallRecord? Record { get; init; }
 }
 
 /// <summary>
@@ -88,6 +94,15 @@ public static class InstallTracker
         (RegHive.LocalMachine, @"SOFTWARE\Classes\CLSID", RegView.Registry64, 1),
         (RegHive.LocalMachine, @"SOFTWARE\Classes\CLSID", RegView.Registry32, 1),
     ];
+
+    /// <summary>Only the cheap lists (programs, services, tasks, firewall rules), no folder or key walk. Install Tracker v2 adds them to its trace.</summary>
+    public static InstallSnapshot TakeLists(Sources s, CancellationToken ct = default) => new()
+    {
+        Services = s.Services?.ToList() ?? [],
+        Tasks = s.Tasks?.Select(t => t.Path).ToList() ?? [],
+        FirewallRules = s.FirewallRules?.Select(r => r.Id).ToList() ?? [],
+        UninstallIds = new AppInventory(s.Registry, null).Read(ct).Apps.Select(a => a.Id).ToList(),
+    };
 
     public static InstallSnapshot Take(Sources s, CancellationToken ct = default)
     {

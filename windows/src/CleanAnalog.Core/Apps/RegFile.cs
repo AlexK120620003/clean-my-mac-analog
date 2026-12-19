@@ -46,6 +46,43 @@ public static class RegFile
             Walk(reg, key.Child(sub), sb, ref count);
     }
 
+    /// <summary>
+    /// Exports only the named values (no subkeys, no other values), so restoring the backup puts
+    /// back exactly what was removed. Null when none of them exists.
+    /// </summary>
+    public static string? ExportValues(IRegistryEditor reg, IEnumerable<(RegKeyRef Key, string Name)> values)
+    {
+        var sb = new StringBuilder();
+        sb.Append(Header).Append("\r\n");
+        bool any = false;
+        foreach (var group in values.GroupBy(v => v.Key))
+        {
+            var raw = reg.RawValues(group.Key.Hive, group.Key.Path, group.Key.View);
+            if (raw == null) continue;
+            var lines = new List<string>();
+            foreach (var name in group.Select(g => g.Name).Distinct(StringComparer.OrdinalIgnoreCase))
+                if (raw.FirstOrDefault(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } v) lines.Add(ValueLine(v));
+            if (lines.Count == 0) continue;
+            any = true;
+            sb.Append("\r\n[").Append(group.Key.RegFileName).Append("]\r\n");
+            foreach (var l in lines) sb.Append(l).Append("\r\n");
+        }
+        return any ? sb.ToString() : null;
+    }
+
+    /// <summary>A .reg file that deletes single values (<c>"name"=-</c>) and leaves the keys.</summary>
+    public static string DeleteValuesScript(IEnumerable<(RegKeyRef Key, string Name)> values)
+    {
+        var sb = new StringBuilder(Header).Append("\r\n");
+        foreach (var group in values.GroupBy(v => v.Key))
+        {
+            sb.Append("\r\n[").Append(group.Key.RegFileName).Append("]\r\n");
+            foreach (var name in group.Select(g => g.Name).Distinct(StringComparer.OrdinalIgnoreCase))
+                sb.Append(name.Length == 0 ? "@" : "\"" + Escape(name) + "\"").Append("=-\r\n");
+        }
+        return sb.ToString();
+    }
+
     /// <summary>A .reg file that deletes the keys (<c>[-HKEY_...]</c>).</summary>
     public static string DeleteScript(IEnumerable<RegKeyRef> keys)
     {
@@ -218,8 +255,16 @@ public static class RegFile
         {
             if (!allow(b.Key)) throw new UnauthorizedAccessException("Refused to write " + b.Key.Display);
             if (b.Delete) { editor.DeleteKeyTree(b.Key.Hive, b.Key.Path, b.Key.View); n++; continue; }
+            if (b.Values.Count == 0 && b.DeletedValues.Count > 0)
+            {
+                // Only value deletions: the key stays as it is (and is not created when missing).
+                foreach (var name in b.DeletedValues) editor.DeleteValue(b.Key.Hive, b.Key.Path, name, b.Key.View);
+                n++;
+                continue;
+            }
             editor.CreateKey(b.Key.Hive, b.Key.Path, b.Key.View);
             foreach (var v in b.Values) editor.SetValue(b.Key.Hive, b.Key.Path, v, b.Key.View);
+            foreach (var name in b.DeletedValues) editor.DeleteValue(b.Key.Hive, b.Key.Path, name, b.Key.View);
             n++;
         }
         return n;
