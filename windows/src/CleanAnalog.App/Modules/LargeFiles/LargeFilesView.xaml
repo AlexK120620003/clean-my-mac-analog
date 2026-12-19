@@ -26,6 +26,12 @@
                     </Border>
                 </WrapPanel>
                 <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding NotSearchedText}" TextWrapping="Wrap" TextTrimming="None" Margin="2,2,0,0" />
+                <Border Style="{StaticResource Callout}" Margin="0,8,0,0" Visibility="{Binding HasThresholdNote, Converter={StaticResource Vis}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Link}" Content="Scan again" Command="{Binding ScanCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding ThresholdNote}" TextWrapping="Wrap" TextTrimming="None" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
             </StackPanel>
         </common:ReviewPage.Toolbar>
     </common:ReviewPage>

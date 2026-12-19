@@ -116,7 +116,7 @@
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE945;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Style="{StaticResource RowTitle}" Text="Animations" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Match Windows follows Settings &gt; Accessibility &gt; Animation effects. Hover effects change after a restart." />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="Match Windows follows Settings &gt; Accessibility &gt; Animation effects." />
                             </StackPanel>
                             <ContentPresenter Grid.Column="2" Content="{Binding Animations}" ContentTemplate="{StaticResource Segments}" VerticalAlignment="Center" />
                         </Grid>
@@ -236,7 +236,7 @@
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE8B7;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Style="{StaticResource RowTitle}" Text="Large file threshold" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Smallest file Large &amp; Old Files looks for. Applies from the next scan." />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="Smallest file Large &amp; Old Files looks for. A higher value filters the list at once; a lower one needs a new scan." />
                             </StackPanel>
                             <ComboBox Grid.Column="2" Width="120" ItemsSource="{Binding Thresholds}" SelectedValuePath="Value" SelectedValue="{Binding LargeFileThreshold}"
                                       VerticalAlignment="Center" AutomationProperties.Name="Large file threshold" />

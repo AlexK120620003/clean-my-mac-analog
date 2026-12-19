@@ -20,7 +20,8 @@ public sealed class SpringEase : Freezable, IEasingFunction
 
     public double Damping { get => (double)GetValue(DampingProperty); set => SetValue(DampingProperty, value); }
 
-    public double Ease(double normalizedTime) => MotionMath.Spring(normalizedTime, Damping);
+    // Motion off: jump to the end. Read on every frame, so XAML storyboards follow the setting live.
+    public double Ease(double normalizedTime) => Motion.Enabled ? MotionMath.Spring(normalizedTime, Damping) : 1;
 
     protected override Freezable CreateInstanceCore() => new SpringEase();
 }
@@ -38,7 +39,7 @@ public sealed class CubicBezierEase : Freezable, IEasingFunction
     public double X2 { get => (double)GetValue(X2Property); set => SetValue(X2Property, value); }
     public double Y2 { get => (double)GetValue(Y2Property); set => SetValue(Y2Property, value); }
 
-    public double Ease(double normalizedTime) => MotionMath.CubicBezier(normalizedTime, X1, Y1, X2, Y2);
+    public double Ease(double normalizedTime) => Motion.Enabled ? MotionMath.CubicBezier(normalizedTime, X1, Y1, X2, Y2) : 1;
 
     protected override Freezable CreateInstanceCore() => new CubicBezierEase();
 }
@@ -165,13 +166,12 @@ public static class Motion
         _ => SystemAnimationsOn,
     };
 
-    static Duration Dur(double ms) => new(TimeSpan.FromMilliseconds(Enabled ? ms : 0));
-
-    // x:Static targets for Motion.xaml.
-    public static Duration Fast => Dur(FastMs);
-    public static Duration Standard => Dur(StandardMs);
-    public static Duration Emphasized => Dur(EmphasizedMs);
-    public static Duration RevealDuration => Dur(RevealMs);
+    // x:Static targets for Motion.xaml. Always the full length: XAML reads them once, so motion on/off is
+    // applied live by the easings (SpringEase/CubicBezierEase jump to the end while motion is off).
+    public static Duration Fast => new(TimeSpan.FromMilliseconds(FastMs));
+    public static Duration Standard => new(TimeSpan.FromMilliseconds(StandardMs));
+    public static Duration Emphasized => new(TimeSpan.FromMilliseconds(EmphasizedMs));
+    public static Duration RevealDuration => new(TimeSpan.FromMilliseconds(RevealMs));
 
     // ----- Easings -----
     public static IEasingFunction Smooth { get; } = Frozen(new SpringEase { Damping = 1.0 });

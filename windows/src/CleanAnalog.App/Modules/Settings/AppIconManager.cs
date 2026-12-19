@@ -82,6 +82,19 @@ public sealed class AppIconManager : IStartupHook
         Application.Current.Dispatcher.BeginInvoke(() =>
         {
             foreach (Window w in Application.Current.Windows) Apply(w);
+            var now = (AppServices.Current.Settings.AppIcon, ThemeManager.IsDark);
+            if (_announced == now) return;
+            _announced = now;
+            IconChanged?.Invoke();
         });
     }
+
+    // ----- for icons outside WPF windows (the tray icon) -----
+    static (AppIconStyle, bool)? _announced;
+
+    /// <summary>Raised on the UI thread when the chosen icon or light/dark changes (after windows are updated).</summary>
+    public static event Action? IconChanged;
+
+    /// <summary>The .ico for the current App icon setting and theme (the one windows show).</summary>
+    public static Uri CurrentIconUri => IconUri(AppServices.Current.Settings.AppIcon, ThemeManager.IsDark, "ico");
 }
