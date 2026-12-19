@@ -69,8 +69,8 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
         Svc.Changed += () => Ui.Post(() => _ = LoadAsync());
     }
 
-    public IReadOnlyList<string> PeriodOptions { get; } = [L.Count(7, "day"), L.Count(30, "day"), L.Count(3, "month")];
-    public IReadOnlyList<string> StyleOptions { get; } = [L.T("Tide line"), L.T("Chronicle"), L.T("Waterfall")];
+    public IReadOnlyList<string> PeriodOptions => [L.Count(7, "day"), L.Count(30, "day"), L.Count(3, "month")];
+    public IReadOnlyList<string> StyleOptions => [L.T("Tide line"), L.T("Chronicle"), L.T("Waterfall")];
 
     /// <summary>A date in the app language, with the English or the Russian pattern.</summary>
     internal static string When(DateTime d, string en, string ru) => d.ToString(L.IsRussian ? ru : en, L.Culture);
