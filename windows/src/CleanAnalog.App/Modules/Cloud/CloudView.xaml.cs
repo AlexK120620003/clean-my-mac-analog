@@ -7,5 +7,6 @@ public partial class CloudView : UserControl
     public CloudView()
     {
         InitializeComponent();
+        DataContext = CloudViewModel.Shared;
     }
 }

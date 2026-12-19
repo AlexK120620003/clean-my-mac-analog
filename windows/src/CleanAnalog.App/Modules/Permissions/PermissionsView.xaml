@@ -1,7 +1,132 @@
 <UserControl x:Class="CleanAnalog.App.Modules.Permissions.PermissionsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:common="clr-namespace:CleanAnalog.App.Modules.Common">
-    <!-- Placeholder: replace with the real screen. -->
-    <common:PlaceholderPage Title="App Permissions" />
+             xmlns:c="clr-namespace:CleanAnalog.App.Controls"
+             xmlns:t="clr-namespace:CleanAnalog.App.Theme"
+             xmlns:m="clr-namespace:CleanAnalog.App.Modules.Permissions"
+             x:Name="Root">
+    <UserControl.Resources>
+        <t:VisibleConverter x:Key="Vis" />
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <c:ModuleHeader Title="App Permissions" Subtitle="Which apps may use your camera, microphone, location and more." Status="{Binding StatusText}">
+            <c:ModuleHeader.Actions>
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource Button.Secondary}" Content="Privacy settings" Command="{Binding OpenPrivacySettingsCommand}" Margin="0,0,8,0" />
+                    <Button Style="{StaticResource Button.Secondary}" Command="{Binding ScanCommand}" Visibility="{Binding IsResults, Converter={StaticResource Vis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72C;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
+                            <TextBlock Text="Refresh" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </c:ModuleHeader.Actions>
+        </c:ModuleHeader>
+
+        <c:EmptyState Grid.Row="1" Glyph="&#xE72E;" Title="See who can use what" Visibility="{Binding IsNotScanned, Converter={StaticResource Vis}}"
+                      Message="Reads the permissions Windows keeps for each app, and when each app last used your camera, microphone or location. Nothing is changed here; each list links to its page in Settings.">
+            <c:EmptyState.Action>
+                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="Show permissions" Padding="22,8" />
+            </c:EmptyState.Action>
+        </c:EmptyState>
+
+        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Width="360" Visibility="{Binding IsScanning, Converter={StaticResource Vis}}">
+            <TextBlock Style="{StaticResource Text.Headline}" Text="Reading permissions…" HorizontalAlignment="Center" />
+            <ProgressBar Margin="0,14,0,0" IsIndeterminate="True" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="28,0,28,16" Visibility="{Binding IsResults, Converter={StaticResource Vis}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <Grid Grid.Row="1" Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="240" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource SegmentHost}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Segment}" GroupName="PermView" Content="By permission" IsChecked="{Binding ByPermission, Mode=OneWay}"
+                                     Command="{Binding ShowViewCommand}" CommandParameter="permission" />
+                        <RadioButton Style="{StaticResource Segment}" GroupName="PermView" Content="By app" IsChecked="{Binding ByApp, Mode=OneWay}"
+                                     Command="{Binding ShowViewCommand}" CommandParameter="app" />
+                    </StackPanel>
+                </Border>
+                <CheckBox Grid.Column="2" Content="Allowed only" IsChecked="{Binding OnlyAllowed}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                <TextBox Grid.Column="3" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filter by app or permission" />
+            </Grid>
+            <TextBlock Grid.Row="2" Style="{StaticResource Text.Secondary}" Text="Nothing matches." Visibility="{Binding NothingMatches, Converter={StaticResource Vis}}" />
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Groups}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type m:PermissionGroup}">
+                            <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <Grid Margin="18,14,18,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="18" Foreground="{DynamicResource Accent}" Margin="0,0,12,0" />
+                                        <StackPanel Grid.Column="1">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource Text.Headline}" Text="{Binding Title}" />
+                                                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding CountText}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Subtitle}" TextWrapping="Wrap" TextTrimming="None" Visibility="{Binding Subtitle, Converter={StaticResource Vis}}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Style="{StaticResource Button.Link}" Content="{Binding SettingsLabel}" VerticalAlignment="Center"
+                                                Visibility="{Binding HasSettings, Converter={StaticResource Vis}}"
+                                                Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=m:PermissionsView}}" CommandParameter="{Binding SettingsUri}" />
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Lines}" Margin="18,0,18,10">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type m:PermissionLine}">
+                                                <Grid Margin="0,5">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="170" />
+                                                        <ColumnDefinition Width="110" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Margin="30,0,10,0">
+                                                        <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Title}" />
+                                                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Sub}" Visibility="{Binding Sub, Converter={StaticResource Vis}}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                        <Border Background="{DynamicResource RiskCautionSoft}" CornerRadius="8" Padding="8,2" Margin="0,0,6,0" Visibility="{Binding InUse, Converter={StaticResource Vis}}">
+                                                            <TextBlock Text="In use" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource RiskCaution}" />
+                                                        </Border>
+                                                        <Border Background="{DynamicResource FillTrack}" CornerRadius="8" Padding="8,2" Visibility="{Binding Missing, Converter={StaticResource Vis}}"
+                                                                ToolTip="The app is gone; Windows still keeps its permission entry. It does nothing.">
+                                                            <TextBlock Text="App removed" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="2" Style="{StaticResource Text.Secondary}" Text="{Binding LastUsedText}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="3" Style="{StaticResource Text.BodyMedium}" Text="{Binding DecisionText}" VerticalAlignment="Center" />
+                                                    <Button Grid.Column="4" Style="{StaticResource Button.Link}" Content="Change" VerticalAlignment="Center" ToolTip="Opens this permission in Settings"
+                                                            Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=m:PermissionsView}}" CommandParameter="{Binding SettingsUri}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
 </UserControl>

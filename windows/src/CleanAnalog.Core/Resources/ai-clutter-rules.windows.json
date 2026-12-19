@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "tools": [
+    { "id": "ollama", "name": "Ollama", "summary": "Local models pulled with ollama pull, the server logs and downloaded updates.", "processes": ["ollama.exe", "ollama app.exe"] },
+    { "id": "lmstudio", "name": "LM Studio", "summary": "Models downloaded in LM Studio, its server logs and web cache.", "processes": ["lm studio.exe", "lms.exe"] },
+    { "id": "huggingface", "name": "Hugging Face", "summary": "Models and datasets cached by transformers, diffusers and huggingface_hub." },
+    { "id": "pytorch", "name": "PyTorch Hub", "summary": "Pretrained weights downloaded by torch.hub and torchvision." },
+    { "id": "whisper", "name": "Whisper", "summary": "Speech models downloaded by the openai-whisper Python package." },
+    { "id": "gpt4all", "name": "GPT4All", "summary": "Local models downloaded in GPT4All.", "processes": ["chat.exe", "gpt4all.exe"] },
+    { "id": "comfyui", "name": "ComfyUI", "summary": "Checkpoints, LoRAs and other models in the default ComfyUI folders.", "processes": ["comfyui.exe"] },
+    { "id": "a1111", "name": "Stable Diffusion WebUI", "summary": "Models in the default stable-diffusion-webui folder." },
+    { "id": "claude", "name": "Claude", "summary": "Claude desktop app: web cache, logs, older bundled Claude Code versions and its Linux virtual machine.", "processes": ["claude.exe"] },
+    { "id": "claudecode", "name": "Claude Code", "summary": "Claude Code CLI: chats saved per project folder and older versions." },
+    { "id": "chatgpt", "name": "ChatGPT", "summary": "ChatGPT desktop app cache.", "processes": ["chatgpt.exe"] },
+    { "id": "codex", "name": "Codex", "summary": "Codex CLI: caches and logs. Sessions are left alone.", "processes": ["codex.exe"] },
+    { "id": "cursor", "name": "Cursor", "summary": "Cursor editor: web and extension caches, logs.", "processes": ["cursor.exe"] },
+    { "id": "windsurf", "name": "Windsurf", "summary": "Windsurf editor: web and extension caches, logs.", "processes": ["windsurf.exe"] },
+    { "id": "vscode", "name": "VS Code AI extensions", "summary": "Older versions of GitHub Copilot and other AI extensions kept after updates.", "processes": ["code.exe"] }
+  ],
+  "rules": [
+    { "id": "ollama-logs", "tool": "ollama", "kind": "logs", "paths": ["%LOCALAPPDATA%\\Ollama\\*.log"], "combine": "Server logs",
+      "reason": "Logs. Only useful when reporting a bug." },
+    { "id": "ollama-updates", "tool": "ollama", "kind": "cache", "paths": ["%LOCALAPPDATA%\\Ollama\\updates\\*"], "combine": "Downloaded updates",
+      "reason": "Update installer Ollama already applied or will download again." },
+
+    { "id": "lmstudio-models", "tool": "lmstudio", "kind": "model", "paths": ["%USERPROFILE%\\.lmstudio\\models\\*\\*", "%USERPROFILE%\\.cache\\lm-studio\\models\\*\\*"],
+      "reason": "Downloaded model. Remove it if you no longer use it; LM Studio downloads it again when you pick it." },
+    { "id": "lmstudio-logs", "tool": "lmstudio", "kind": "logs", "paths": ["%USERPROFILE%\\.lmstudio\\server-logs\\*"], "combine": "Server logs",
+      "reason": "Logs. Only useful when reporting a bug." },
+    { "id": "lmstudio-cache", "tool": "lmstudio", "kind": "cache", "combine": "App cache",
+      "paths": ["%APPDATA%\\LM Studio\\Cache", "%APPDATA%\\LM Studio\\Code Cache", "%APPDATA%\\LM Studio\\GPUCache", "%APPDATA%\\LM Studio\\DawnGraphiteCache", "%APPDATA%\\LM Studio\\DawnWebGPUCache"],
+      "reason": "Cache. The app rebuilds it when needed." },
+
+    { "id": "hf-hub", "tool": "huggingface", "kind": "model",
+      "paths": ["%USERPROFILE%\\.cache\\huggingface\\hub\\models--*", "%USERPROFILE%\\.cache\\huggingface\\hub\\datasets--*", "%USERPROFILE%\\.cache\\huggingface\\hub\\spaces--*"],
+      "reason": "Cached from the Hugging Face Hub. Code that loads it downloads it again on the next run." },
+    { "id": "hf-xet", "tool": "huggingface", "kind": "cache", "paths": ["%USERPROFILE%\\.cache\\huggingface\\xet\\*"], "combine": "Download cache",
+      "reason": "Chunk cache used while downloading from the Hub. Rebuilt as needed." },
+
+    { "id": "torch-checkpoints", "tool": "pytorch", "kind": "model", "paths": ["%USERPROFILE%\\.cache\\torch\\hub\\checkpoints\\*"],
+      "reason": "Pretrained weights. torch.hub downloads them again when code asks for them." },
+
+    { "id": "whisper-models", "tool": "whisper", "kind": "model", "paths": ["%USERPROFILE%\\.cache\\whisper\\*.pt"],
+      "reason": "Whisper model. Downloaded again the next time a script loads it." },
+
+    { "id": "gpt4all-models", "tool": "gpt4all", "kind": "model", "paths": ["%LOCALAPPDATA%\\nomic.ai\\GPT4All\\*.gguf"],
+      "reason": "Downloaded model. Remove it if you no longer use it; the tool downloads it again when you pick it." },
+
+    { "id": "comfyui-models", "tool": "comfyui", "kind": "model",
+      "paths": ["%USERPROFILE%\\ComfyUI\\models\\*\\*", "%USERPROFILE%\\ComfyUI_windows_portable\\ComfyUI\\models\\*\\*", "%DOCUMENTS%\\ComfyUI\\models\\*\\*"],
+      "exclude": ["put_*_here", "*.yaml", "*.json", "*.txt", "*.md"],
+      "reason": "Model file in ComfyUI. Workflows that use it stop working until you download it again." },
+    { "id": "a1111-models", "tool": "a1111", "kind": "model",
+      "paths": ["%USERPROFILE%\\stable-diffusion-webui\\models\\*\\*"],
+      "exclude": ["Put *", "*.yaml", "*.json", "*.txt", "*.md"],
+      "reason": "Model file in Stable Diffusion WebUI. Download it again to use it." },
+
+    { "id": "claude-cache", "tool": "claude", "kind": "cache", "combine": "App cache",
+      "paths": ["%APPDATA%\\Claude\\Cache", "%APPDATA%\\Claude\\Code Cache", "%APPDATA%\\Claude\\GPUCache", "%APPDATA%\\Claude\\DawnGraphiteCache", "%APPDATA%\\Claude\\DawnWebGPUCache", "%APPDATA%\\Claude\\GPUPersistentCache"],
+      "reason": "Cache. The app rebuilds it when needed." },
+    { "id": "claude-logs", "tool": "claude", "kind": "logs", "paths": ["%APPDATA%\\Claude\\logs\\*"], "combine": "Logs",
+      "reason": "Logs. Only useful when reporting a bug." },
+    { "id": "claude-old-versions", "tool": "claude", "kind": "oldVersion", "keepNewest": true,
+      "paths": ["%APPDATA%\\Claude\\claude-code\\*", "%APPDATA%\\Claude\\claude-code-vm\\*"],
+      "reason": "Older Claude Code build kept after an update. The newest one stays." },
+    { "id": "claude-vm", "tool": "claude", "kind": "vm", "paths": ["%APPDATA%\\Claude\\vm_bundles\\*"],
+      "reason": "Linux system image Claude runs code in. Claude downloads it again, several GB, the next time it needs it." },
+
+    { "id": "claudecode-projects", "tool": "claudecode", "kind": "history", "paths": ["%USERPROFILE%\\.claude\\projects\\*"],
+      "reason": "Claude Code chats started in this folder. Without them, claude --resume cannot reopen these conversations." },
+    { "id": "claudecode-old-versions", "tool": "claudecode", "kind": "oldVersion", "keepNewest": true, "paths": ["%USERPROFILE%\\.local\\share\\claude\\versions\\*"],
+      "reason": "Older Claude Code version kept after an update. The newest one stays." },
+
+    { "id": "chatgpt-cache", "tool": "chatgpt", "kind": "cache", "combine": "App cache",
+      "paths": ["%LOCALAPPDATA%\\Packages\\OpenAI.ChatGPT-Desktop_*\\LocalCache\\Roaming\\ChatGPT\\Cache", "%LOCALAPPDATA%\\Packages\\OpenAI.ChatGPT-Desktop_*\\LocalCache\\Local\\Microsoft\\Windows\\INetCache"],
+      "reason": "Cache. The app rebuilds it when needed." },
+
+    { "id": "codex-cache", "tool": "codex", "kind": "cache", "combine": "App cache", "paths": ["%USERPROFILE%\\.codex\\cache"],
+      "reason": "Cache. The app rebuilds it when needed." },
+    { "id": "codex-logs", "tool": "codex", "kind": "logs", "combine": "Logs", "paths": ["%USERPROFILE%\\.codex\\log\\*"],
+      "reason": "Logs. Only useful when reporting a bug." },
+
+    { "id": "cursor-cache", "tool": "cursor", "kind": "cache", "combine": "App cache",
+      "paths": ["%APPDATA%\\Cursor\\Cache", "%APPDATA%\\Cursor\\Code Cache", "%APPDATA%\\Cursor\\GPUCache", "%APPDATA%\\Cursor\\DawnGraphiteCache", "%APPDATA%\\Cursor\\DawnWebGPUCache",
+                "%APPDATA%\\Cursor\\CachedData", "%APPDATA%\\Cursor\\CachedExtensionVSIXs"],
+      "reason": "Cache. The app rebuilds it when needed." },
+    { "id": "cursor-logs", "tool": "cursor", "kind": "logs", "combine": "Logs", "paths": ["%APPDATA%\\Cursor\\logs\\*"],
+      "reason": "Logs. Only useful when reporting a bug." },
+
+    { "id": "windsurf-cache", "tool": "windsurf", "kind": "cache", "combine": "App cache",
+      "paths": ["%APPDATA%\\Windsurf\\Cache", "%APPDATA%\\Windsurf\\Code Cache", "%APPDATA%\\Windsurf\\GPUCache", "%APPDATA%\\Windsurf\\DawnGraphiteCache", "%APPDATA%\\Windsurf\\DawnWebGPUCache",
+                "%APPDATA%\\Windsurf\\CachedData", "%APPDATA%\\Windsurf\\CachedExtensionVSIXs"],
+      "reason": "Cache. The app rebuilds it when needed." },
+    { "id": "windsurf-logs", "tool": "windsurf", "kind": "logs", "combine": "Logs", "paths": ["%APPDATA%\\Windsurf\\logs\\*"],
+      "reason": "Logs. Only useful when reporting a bug." },
+
+    { "id": "vscode-copilot-old", "tool": "vscode", "kind": "oldVersion", "keepNewest": true, "versionGroup": true,
+      "paths": ["%USERPROFILE%\\.vscode\\extensions\\github.copilot-*",
+                "%USERPROFILE%\\.vscode\\extensions\\continue.continue-*", "%USERPROFILE%\\.vscode\\extensions\\saoudrizwan.claude-dev-*",
+                "%USERPROFILE%\\.vscode\\extensions\\anthropic.claude-code-*"],
+      "reason": "Older version of an AI extension left after an update. VS Code uses the newest one." }
+  ]
+}
