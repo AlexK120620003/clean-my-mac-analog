@@ -3,6 +3,7 @@ using CleanAnalog.App.Services;
 using CleanAnalog.Core.Apps;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Startup;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -52,25 +53,25 @@ public sealed partial class UninstallerViewModel
 
         var name = apps.Count == 1 ? apps[0].Name : Fmt.Count(apps.Count, "program");
         var notes = toClose.Take(10).Select(x => x.Display).ToList();
-        if (toClose.Count > 10) notes.Add($"and {toClose.Count - 10} more");
-        foreach (var s in skipped.Take(4)) notes.Add($"Left alone: {s.Process.Name}. {s.Reason}.");
-        if (dry) notes.Add("Dry run is on, so nothing is closed.");
+        if (toClose.Count > 10) notes.Add(L.F("and {0} more", toClose.Count - 10));
+        foreach (var s in skipped.Take(4)) notes.Add(L.F("Left alone: {0}. {1}.", s.Process.Name, L.T(s.Reason)));
+        if (dry) notes.Add(L.T("Dry run is on, so nothing is closed."));
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = $"Close {name} first?",
-            Message = $"{Fmt.Count(toClose.Count, "process", "processes")} run from its folder. Files in use cannot be removed. CleanAnalog asks each window to close, like clicking X. Save your work first.",
+            Title = L.F("Close {0} first?", name),
+            Message = L.F("{0} run from its folder. Files in use cannot be removed. CleanAnalog asks each window to close, like clicking X. Save your work first.", Fmt.Count(toClose.Count, "process", "processes")),
             Notes = notes,
-            ConfirmText = dry ? "Continue dry run" : "Close and continue",
+            ConfirmText = L.T(dry ? "Continue dry run" : "Close and continue"),
         });
         if (!ok) return false;
         if (dry)
         {
-            S.Toasts.Show($"Dry run: would close {string.Join(", ", toClose.Select(x => x.Name).Distinct().Take(4))}. Nothing changed.");
+            S.Toasts.Show(L.F("Dry run: would close {0}. Nothing changed.", string.Join(", ", toClose.Select(x => x.Name).Distinct().Take(4))));
             return true;
         }
 
         var closer = new ProgramCloser(p.Processes);
-        BusyText = $"Closing {name}…";
+        BusyText = L.F("Closing {0}…", name);
         var report = await closer.CloseAsync(toClose, TimeSpan.FromSeconds(8), dryRun: false);
         var ended = new List<RunningProcess>();
         var errors = new List<(RunningProcess Process, string Error)>();
@@ -78,11 +79,11 @@ public sealed partial class UninstallerViewModel
         {
             var force = await S.Dialogs.ConfirmAsync(new ConfirmRequest
             {
-                Title = $"End {Fmt.Count(report.StillRunning.Count, "process", "processes")}?",
-                Message = "They did not close or have no window. Ending them loses any unsaved work in them.",
+                Title = L.F("End {0}?", Fmt.Count(report.StillRunning.Count, "process", "processes")),
+                Message = L.T("They did not close or have no window. Ending them loses any unsaved work in them."),
                 Notes = report.StillRunning.Select(x => x.Display).Take(10).ToList(),
-                ConfirmText = "End them",
-                CancelText = "Leave them running",
+                ConfirmText = L.T("End them"),
+                CancelText = L.T("Leave them running"),
                 Destructive = true,
             });
             if (force)
@@ -101,7 +102,7 @@ public sealed partial class UninstallerViewModel
         });
         BusyText = "";
         var left = report.StillRunning.Count - ended.Count;
-        if (left > 0) S.Toasts.Show($"{Fmt.Count(left, "process", "processes")} still running. Files they use can be deleted at the next restart.", isError: true);
+        if (left > 0) S.Toasts.Show(L.F("{0} still running. Files they use can be deleted at the next restart.", Fmt.Count(left, "process", "processes")), isError: true);
         return true;
     }
 
@@ -117,13 +118,14 @@ public sealed partial class UninstallerViewModel
         var dir = Path.Combine(S.ModuleDataDir("uninstaller"), "traces");
         Directory.CreateDirectory(dir);
         var log = Path.Combine(dir, $"trace-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}.jsonl");
-        BusyText = "Listing services and tasks…";
+        BusyText = L.T("Listing services and tasks…");
         var before = await Task.Run(async () => InstallTracker.TakeLists(await TrackerSourcesAsync(), CancellationToken.None));
-        BusyText = "Starting Install Tracker. Windows asks for administrator rights…";
+        BusyText = L.T("Starting Install Tracker. Windows asks for administrator rights…");
         var start = await p.Tracer.StartAsync(log);
         if (!start.Ready)
         {
-            S.Toasts.Show((start.Declined ? "No administrator rights for Install Tracker" : start.Error?.TrimEnd('.') ?? "Install Tracker did not start") + ". Using snapshots instead.");
+            var why = start.Declined ? L.T("No administrator rights for Install Tracker") : start.Error is { } e ? L.T(e.TrimEnd('.')) : L.T("Install Tracker did not start");
+            S.Toasts.Show(L.F("{0}. Using snapshots instead.", why));
             return false;
         }
         using var session = start.Session!;
@@ -131,33 +133,33 @@ public sealed partial class UninstallerViewModel
         if (pid == null)
         {
             await session.StopAsync(TimeSpan.FromSeconds(10));
-            S.Toasts.Error($"{file} did not run. {error}");
+            S.Toasts.Error(L.F("{0} did not run. {1}", file, error is { } err ? L.T(err) : ""));
             return true;
         }
         session.SetRoot(pid.Value);
-        BusyText = $"{file} is running. Install Tracker records what it creates…";
+        BusyText = L.F("{0} is running. Install Tracker records what it creates…", file);
         await exited;
 
         // Setups often hand work to Windows Installer or child processes: wait until the tracer sees the whole tree end.
-        BusyText = "Waiting for the setup to finish its work…";
+        BusyText = L.T("Waiting for the setup to finish its work…");
         for (int i = 0; i < 120 && !session.Stopped; i++) await Task.Delay(250);
         if (!session.Stopped)
         {
             var done = await S.Dialogs.ConfirmAsync(new ConfirmRequest
             {
-                Title = "Has the setup finished?",
-                Message = "Its first window closed, but parts of it are still running. When it is completely done, stop tracking and save what it created.",
-                ConfirmText = "Done, save",
-                CancelText = "Stop without saving",
+                Title = L.T("Has the setup finished?"),
+                Message = L.T("Its first window closed, but parts of it are still running. When it is completely done, stop tracking and save what it created."),
+                ConfirmText = L.T("Done, save"),
+                CancelText = L.T("Stop without saving"),
             });
             if (!done)
             {
                 await session.StopAsync(TimeSpan.FromSeconds(20));
-                S.Toasts.Show("Tracking stopped. Nothing was saved.");
+                S.Toasts.Show(L.T("Tracking stopped. Nothing was saved."));
                 return true;
             }
         }
-        BusyText = "Reading what the setup created…";
+        BusyText = L.T("Reading what the setup created…");
         await session.StopAsync(TimeSpan.FromSeconds(20));
         var events = await Task.Run(session.ReadEvents);
         var after = await Task.Run(async () => InstallTracker.TakeLists(await TrackerSourcesAsync(), CancellationToken.None));
@@ -176,7 +178,7 @@ public sealed partial class UninstallerViewModel
         if (news.Count == 0)
         {
             Apply(snap);
-            S.Toasts.Show($"No new program appeared in Installed apps, so nothing was saved ({Fmt.Count(record.Count, "change")} seen).");
+            S.Toasts.Show(L.F("No new program appeared in Installed apps, so nothing was saved ({0} seen).", Fmt.Count(record.Count, "change")));
             return true;
         }
         var diff = record.ToDiff(news.Select(n => n.Id).ToList());
@@ -188,9 +190,12 @@ public sealed partial class UninstallerViewModel
             Title = "Install and track (event tracing) " + string.Join(", ", news.Select(n => n.Name)),
         });
         Apply(await Task.Run(() => Read(CancellationToken.None)), news[0].Id);
-        var extra = record.AddedValues.Count > 0 ? $", including {Fmt.Count(record.AddedValues.Count, "value")} added to existing registry keys" : "";
-        var lost = record.Lost > 0 ? " Some events were lost, so the record may be incomplete." : "";
-        S.Toasts.Show($"Tracked {string.Join(", ", news.Select(n => n.Name))}: {Fmt.Count(record.Count, "item")} recorded{extra}. Uninstalling it later removes exactly these.{lost}", seconds: 10);
+        var names = string.Join(", ", news.Select(n => n.Name));
+        var tracked = record.AddedValues.Count > 0
+            ? L.F("Tracked {0}: {1} recorded, including {2} added to existing registry keys. Uninstalling it later removes exactly these.", names, Fmt.Count(record.Count, "item"), Fmt.Count(record.AddedValues.Count, "value"))
+            : L.F("Tracked {0}: {1} recorded. Uninstalling it later removes exactly these.", names, Fmt.Count(record.Count, "item"));
+        var lost = record.Lost > 0 ? " " + L.T("Some events were lost, so the record may be incomplete.") : "";
+        S.Toasts.Show(tracked + lost, seconds: 10);
         return true;
     }
 
@@ -225,12 +230,12 @@ public sealed partial class UninstallerViewModel
                     Errors = notRemoved.Select(i => new OperationError(i.Path, "Still there after restart")).ToList(),
                     Title = "Deleted at restart",
                 });
-                S.Toasts.Show(notRemoved.Count == 0 ? $"Deleted at restart: {Fmt.Count(removed.Count, "item")}."
-                    : $"Deleted at restart: {removed.Count}. {notRemoved.Count} still there (Windows could not delete them, or the deletion was cancelled).", isError: notRemoved.Count > 0);
+                S.Toasts.Show(notRemoved.Count == 0 ? L.F("Deleted at restart: {0}.", Fmt.Count(removed.Count, "item"))
+                    : L.F("Deleted at restart: {0}. {1} still there (Windows could not delete them, or the deletion was cancelled).", removed.Count, notRemoved.Count), isError: notRemoved.Count > 0);
             }
             HasPendingRestart = pending.Count > 0;
-            PendingRestartText = pending.Count == 0 ? "" : $"{Fmt.Count(pending.Count, "item")} will be removed after restart ({Fmt.Bytes(pending.Sum(i => i.SizeBytes))}): "
-                + string.Join(", ", pending.Take(3).Select(i => Path.GetFileName(i.Path))) + (pending.Count > 3 ? "…" : "");
+            PendingRestartText = pending.Count == 0 ? "" : L.F("{0} will be removed after restart ({1}): {2}", Fmt.Count(pending.Count, "item"), Fmt.Bytes(pending.Sum(i => i.SizeBytes)),
+                string.Join(", ", pending.Take(3).Select(i => Path.GetFileName(i.Path))) + (pending.Count > 3 ? "…" : ""));
         }
         catch { HasPendingRestart = false; }
     }
@@ -252,32 +257,32 @@ public sealed partial class UninstallerViewModel
         var plan = await Task.Run(() => RebootDeletePlanner.Plan(busy.Select(t => new RebootCandidate(t, name, folder)).ToList(), scanned, S.Policy, S.Env));
         if (report.DryRun)
         {
-            S.Toasts.Show($"Dry run: {Fmt.Count(busy.Count, "item")} in use. {plan.Items.Count} could be deleted at the next restart. Nothing changed.", seconds: 10);
+            S.Toasts.Show(L.F("Dry run: {0} in use. {1} could be deleted at the next restart. Nothing changed.", Fmt.Count(busy.Count, "item"), plan.Items.Count), seconds: 10);
             return;
         }
         if (plan.Items.Count == 0)
         {
-            S.Toasts.Show($"{Fmt.Count(busy.Count, "item")} in use and not removed. Close the program and try again.", isError: true);
+            S.Toasts.Show(L.F("{0} in use and not removed. Close the program and try again.", Fmt.Count(busy.Count, "item")), isError: true);
             return;
         }
         var notes = plan.Items.Take(12).Select(i => i.Path + (i.SizeBytes > 0 ? $" ({Fmt.Bytes(i.SizeBytes)})" : "")).ToList();
-        if (plan.Items.Count > 12) notes.Add($"and {plan.Items.Count - 12} more");
-        foreach (var (path, why) in plan.Refused.Take(3)) notes.Add($"Not offered: {Path.GetFileName(path)}. {why.TrimEnd('.')}.");
-        notes.Add("Until you restart, you can cancel this in Uninstaller.");
-        notes.Add("Windows asks for administrator rights.");
+        if (plan.Items.Count > 12) notes.Add(L.F("and {0} more", plan.Items.Count - 12));
+        foreach (var (path, why) in plan.Refused.Take(3)) notes.Add(L.F("Not offered: {0}. {1}.", Path.GetFileName(path), L.T(why.TrimEnd('.'))));
+        notes.Add(L.T("Until you restart, you can cancel this in Uninstaller."));
+        notes.Add(L.T("Windows asks for administrator rights."));
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = $"Delete {Fmt.Count(plan.Items.Count, "item")} at the next restart?",
-            Message = "They are in use, so they could not go to the Recycle Bin. Windows can delete them early in the next restart. "
-                + "This is permanent: they skip the Recycle Bin and cannot be restored.",
+            Title = L.F("Delete {0} at the next restart?", Fmt.Count(plan.Items.Count, "item")),
+            Message = L.T("They are in use, so they could not go to the Recycle Bin. Windows can delete them early in the next restart. "
+                + "This is permanent: they skip the Recycle Bin and cannot be restored."),
             Notes = notes,
-            ConfirmText = "Delete at restart",
-            CancelText = "Not now",
+            ConfirmText = L.T("Delete at restart"),
+            CancelText = L.T("Not now"),
             Destructive = true,
         });
         if (!ok) return;
         IsBusy = true;
-        BusyText = "Scheduling deletion at restart…";
+        BusyText = L.T("Scheduling deletion at restart…");
         try
         {
             var entries = plan.Items.SelectMany(i => i.Entries).ToList();
@@ -292,9 +297,9 @@ public sealed partial class UninstallerViewModel
                 Errors = err == null ? [] : [new OperationError("restart", err)],
                 Title = $"Schedule deletion at restart ({name})",
             });
-            if (taken.Count == 0) S.Toasts.Error("Nothing was scheduled" + (err != null ? $": {err.TrimEnd('.')}." : "."));
-            else S.Toasts.Show($"{Fmt.Count(taken.Count, "item")} will be removed after restart." + (taken.Count < plan.Items.Count ? $" {plan.Items.Count - taken.Count} could not be scheduled." : ""),
-                "Cancel", () => _ = CancelRestartDeletesAsync(), seconds: 12);
+            if (taken.Count == 0) S.Toasts.Error(err != null ? L.F("Nothing was scheduled: {0}.", L.T(err.TrimEnd('.'))) : L.T("Nothing was scheduled."));
+            else S.Toasts.Show(L.F("{0} will be removed after restart.", Fmt.Count(taken.Count, "item")) + (taken.Count < plan.Items.Count ? " " + L.F("{0} could not be scheduled.", plan.Items.Count - taken.Count) : ""),
+                L.T("Cancel"), () => _ = CancelRestartDeletesAsync(), seconds: 12);
         }
         finally { IsBusy = false; BusyText = ""; }
         await RefreshPendingAsync();
@@ -314,15 +319,15 @@ public sealed partial class UninstallerViewModel
         if (items.Count == 0) { await RefreshPendingAsync(); return; }
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = "Cancel deletion at restart?",
-            Message = $"The {Fmt.Count(items.Count, "item")} stay on the PC. Only CleanAnalog's own entries are taken out of the restart list.",
-            Notes = [.. items.Take(10).Select(i => i.Path), "Windows asks for administrator rights."],
-            ConfirmText = "Cancel deletion",
-            CancelText = "Keep",
+            Title = L.T("Cancel deletion at restart?"),
+            Message = L.F("The {0} stay on the PC. Only CleanAnalog's own entries are taken out of the restart list.", Fmt.Count(items.Count, "item")),
+            Notes = [.. items.Take(10).Select(i => i.Path), L.T("Windows asks for administrator rights.")],
+            ConfirmText = L.T("Cancel deletion"),
+            CancelText = L.T("Keep"),
         });
         if (!ok) return;
         IsBusy = true;
-        BusyText = "Cancelling deletion at restart…";
+        BusyText = L.T("Cancelling deletion at restart…");
         try
         {
             var err = await p.RebootDeletes.CancelAsync(items.SelectMany(i => i.Entries).ToList());
@@ -336,8 +341,8 @@ public sealed partial class UninstallerViewModel
                 Errors = err == null ? [] : [new OperationError("restart", err)],
                 Title = "Cancel deletion at restart",
             });
-            if (cancelled.Count == items.Count) S.Toasts.Show($"Cancelled. {Fmt.Count(cancelled.Count, "item")} will stay.");
-            else S.Toasts.Error($"Cancelled {cancelled.Count} of {items.Count}" + (err != null ? $": {err.TrimEnd('.')}." : "."));
+            if (cancelled.Count == items.Count) S.Toasts.Show(L.F("Cancelled. {0} will stay.", Fmt.Count(cancelled.Count, "item")));
+            else S.Toasts.Error(err != null ? L.F("Cancelled {0} of {1}: {2}.", cancelled.Count, items.Count, L.T(err.TrimEnd('.'))) : L.F("Cancelled {0} of {1}.", cancelled.Count, items.Count));
         }
         finally { IsBusy = false; BusyText = ""; }
         await RefreshPendingAsync();

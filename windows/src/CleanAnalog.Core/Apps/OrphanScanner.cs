@@ -1,5 +1,6 @@
 using CleanAnalog.Core.FileSystem;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 
@@ -149,10 +150,11 @@ public sealed class OrphanScanner
             bool valuable = list.Any(c => c.Valuable);
             bool high = !valuable && (evidence || (twoDataPlaces && quiet));
             var name = list.Select(c => c.GroupName).OrderByDescending(n => n.Any(char.IsUpper)).ThenBy(n => n.Length).First();
-            string why = valuable ? list.First(c => c.Valuable).Reason : evidence ? list.First(c => c.Evidence).Reason
-                : twoDataPlaces ? (quiet ? $"Found in {list.Count} places, nothing changed for {Months(idle)}" : $"Found in {list.Count} places, but it changed recently")
-                : list[0].Reason + (quiet ? $", unchanged for {Months(idle)}" : "");
-            groups[g.Key] = new OrphanGroup(g.Key, "Probably " + name, (high ? "High confidence. " : "Low confidence. ") + why + ".", high);
+            // Reasons are English keys; the shown texts are whole translated sentences.
+            string why = valuable ? L.T(list.First(c => c.Valuable).Reason + ".") : evidence ? L.T(list.First(c => c.Evidence).Reason + ".")
+                : twoDataPlaces ? (quiet ? L.F("Found in {0} places, nothing changed for {1}.", list.Count, Months(idle)) : L.F("Found in {0} places, but it changed recently.", list.Count))
+                : quiet ? L.F("{0}, unchanged for {1}.", L.T(list[0].Reason), Months(idle)) : L.T(list[0].Reason + ".");
+            groups[g.Key] = new OrphanGroup(g.Key, L.F("Probably {0}", name), L.T(high ? "High confidence." : "Low confidence.") + " " + why, high);
             foreach (var c in list)
             {
                 var e = c.Entry;
@@ -167,11 +169,11 @@ public sealed class OrphanScanner
                     CategoryId = g.Key,
                     Risk = high ? Risk.Review : Risk.Caution,
                     SelectedByDefault = false,
-                    Reason = c.Reason + ".",
+                    Reason = L.T(c.Reason + "."),
                     LastUsed = new DateTimeOffset(newest, TimeSpan.Zero),
                     RequiresAdmin = e.Root.RequiresAdmin,
                     Tag = high ? "high" : "low",
-                    Detail = e.Root.Title + " · " + _env.Pretty(e.Path),
+                    Detail = L.T(e.Root.Title) + " · " + _env.Pretty(e.Path),
                 }.Normalized());
             }
         }
@@ -197,7 +199,7 @@ public sealed class OrphanScanner
                 ModuleId = ModuleId,
                 CategoryId = BrokenEntriesKey,
                 Risk = Risk.Review,
-                Reason = "Listed as installed, but its uninstaller is missing.",
+                Reason = L.T("Listed as installed, but its uninstaller is missing."),
                 Detail = a.RegistryKey,
                 Tag = "registry",
             }.Normalized());
@@ -233,7 +235,7 @@ public sealed class OrphanScanner
         catch { return []; }
     }
 
-    static string Months(double days) => days >= 60 ? $"{(int)(days / 30.4)} months" : $"{(int)days} days";
+    static string Months(double days) => days >= 60 ? L.Count((int)(days / 30.4), "month") : L.Count((int)days, "day");
 }
 
 /// <summary>Content that is worth more than it looks: saved games kept next to app data.</summary>

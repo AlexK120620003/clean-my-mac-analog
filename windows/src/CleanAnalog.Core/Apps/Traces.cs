@@ -1,4 +1,5 @@
 using CleanAnalog.Core.FileSystem;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Safety;
@@ -290,27 +291,25 @@ public sealed class TraceScanner(TraceSources src)
             Kind = TraceKind.Folder,
             Target = folder,
             Name = name,
-            Reason = "Its install folder",
+            Reason = L.T("Its install folder"),
             Confidence = TraceConfidence.High,
-            ProtectedReason = $"\"{name}\" is a shared folder name; other programs (games, for example) may keep files in it",
+            ProtectedReason = L.F("\u201C{0}\u201D is a shared folder name; other programs (games, for example) may keep files in it", name),
             RequiresAdmin = PathUtil.IsStrictlyInside(folder, src.Env.ProgramFiles) || PathUtil.IsStrictlyInside(folder, src.Env.ProgramFilesX86),
             Detail = src.Env.Pretty(folder),
         });
     }
 
-    static string StripConfidence(string reason)
-    {
-        foreach (var p in new[] { "High confidence: ", "Low confidence: " })
-            if (reason.StartsWith(p, StringComparison.Ordinal)) reason = reason[p.Length..];
-        return reason.Length > 0 ? char.ToUpperInvariant(reason[0]) + reason[1..] : reason;
-    }
+    static string StripConfidence(string reason) => AppLeftoverFinder.StripConfidence(reason);
+
+    /// <summary>A shown text in the UI language; null stays null (the English source is kept for checks elsewhere).</summary>
+    static string? Tr(string? english) => english == null ? null : L.T(english);
 
     string? FileProtection(ScanItem item, string? programFolder)
     {
         if (src.Policy == null) return null;
         var scope = TraceFiles.ScopeFor([item], src.Env, programFolder);
         var d = src.Policy.Check(item.Path, scope);
-        return d.Allowed ? null : d.Reason ?? "Protected location";
+        return d.Allowed ? null : Tr(d.Reason) ?? L.T("Protected location");
     }
 
     void Shortcuts(Acc acc, Func<string?, bool> into, CancellationToken ct)
@@ -319,10 +318,10 @@ public sealed class TraceScanner(TraceSources src)
         var publicDesktop = Path.Combine(Path.GetDirectoryName(env.UserProfile) ?? env.UserProfile, "Public", "Desktop");
         var places = new (string Dir, int Depth, bool Admin, string Where)[]
         {
-            (env.Desktop, 0, false, "on your desktop"),
-            (publicDesktop, 0, true, "on the desktop of all users"),
-            (FolderIndex.StartMenu(env), 2, false, "in the Start menu"),
-            (FolderIndex.CommonStartMenu(env), 2, true, "in the Start menu of all users"),
+            (env.Desktop, 0, false, "A shortcut on your desktop that opens a file in its install folder"),
+            (publicDesktop, 0, true, "A shortcut on the desktop of all users that opens a file in its install folder"),
+            (FolderIndex.StartMenu(env), 2, false, "A shortcut in the Start menu that opens a file in its install folder"),
+            (FolderIndex.CommonStartMenu(env), 2, true, "A shortcut in the Start menu of all users that opens a file in its install folder"),
         };
         foreach (var (dir, depth, admin, where) in places)
         {
@@ -352,7 +351,7 @@ public sealed class TraceScanner(TraceSources src)
                     Risk = Risk.Review,
                     SelectedByDefault = !admin,
                     RequiresAdmin = admin,
-                    Reason = "A shortcut to a file in its install folder",
+                    Reason = L.T("A shortcut to a file in its install folder"),
                     Tag = "high",
                     Detail = env.Pretty(lnk),
                 }.Normalized();
@@ -361,7 +360,7 @@ public sealed class TraceScanner(TraceSources src)
                     Kind = TraceKind.Shortcut,
                     Target = lnk,
                     Name = item.Name,
-                    Reason = "A shortcut " + where + " that opens a file in its install folder",
+                    Reason = L.T(where),
                     Confidence = TraceConfidence.High,
                     ProtectedReason = admin ? null : FileProtection(item, null),
                     RequiresAdmin = admin,
@@ -387,7 +386,8 @@ public sealed class TraceScanner(TraceSources src)
     /// <summary>"HKCU\Software\Microsoft\Windows\CurrentVersion\Run › Tray".</summary>
     public static string ValueTarget(RegKeyRef key, string name) => key.Display + " › " + (name.Length == 0 ? "(Default)" : name);
 
-    void AddKey(Acc acc, RegKeyRef key, TraceConfidence conf, string reason, bool tracked = false)
+    /// <summary>Adds a key trace. <paramref name="reason"/> is the English text (a format when <paramref name="arg"/> is set).</summary>
+    void AddKey(Acc acc, RegKeyRef key, TraceConfidence conf, string reason, bool tracked = false, string? arg = null)
     {
         if (acc.Seen(TraceKind.RegistryKey + "|" + key.Display.ToLowerInvariant())) return;
         if (src.Registry.Values(key.Hive, key.Path, key.View) == null) return;
@@ -398,9 +398,9 @@ public sealed class TraceScanner(TraceSources src)
             Kind = TraceKind.RegistryKey,
             Target = key.Display,
             Name = key.Name,
-            Reason = reason,
+            Reason = arg == null ? L.T(reason) : L.F(reason, arg),
             Confidence = conf,
-            ProtectedReason = RegistryProtection.Check(key),
+            ProtectedReason = Tr(RegistryProtection.Check(key)),
             RequiresAdmin = key.Hive == RegHive.LocalMachine,
             Detail = key.Display,
             Key = key,
@@ -549,13 +549,13 @@ public sealed class TraceScanner(TraceSources src)
                         var sp = root + "\\" + sub;
                         foreach (var verb in reg.SubKeyNames(hive, sp + @"\shell", view) ?? [])
                             if (into(Default(hive, sp + @"\shell\" + verb + @"\command", view)))
-                                AddKey(acc, RegKeyRef.Of(hive, sp + @"\shell\" + verb, view), TraceConfidence.High, $"A right-click menu command ({name}) that runs a file in its folder");
+                                AddKey(acc, RegKeyRef.Of(hive, sp + @"\shell\" + verb, view), TraceConfidence.High, "A right-click menu command ({0}) that runs a file in its folder", arg: name);
                         foreach (var kind in new[] { "ContextMenuHandlers", "DragDropHandlers" })
                             foreach (var h in reg.SubKeyNames(hive, sp + @"\shellex\" + kind, view) ?? [])
                             {
                                 var id = CommandLine.IsGuid(h) ? h : Default(hive, sp + @"\shellex\" + kind + "\\" + h, view);
                                 if (id != null && ours.Contains(id.Trim()))
-                                    AddKey(acc, RegKeyRef.Of(hive, sp + @"\shellex\" + kind + "\\" + h, view), TraceConfidence.High, $"A right-click menu handler ({name}) from its folder");
+                                    AddKey(acc, RegKeyRef.Of(hive, sp + @"\shellex\" + kind + "\\" + h, view), TraceConfidence.High, "A right-click menu handler ({0}) from its folder", arg: name);
                             }
                     }
                     continue;
@@ -584,9 +584,9 @@ public sealed class TraceScanner(TraceSources src)
                 Kind = TraceKind.Service,
                 Target = s.Name,
                 Name = string.IsNullOrWhiteSpace(s.DisplayName) ? s.Name : s.DisplayName,
-                Reason = points ? $"A service that runs {exeName} from its folder" : "A service named like the program whose program file is gone",
+                Reason = points ? L.F("A service that runs {0} from its folder", exeName) : L.T("A service named like the program whose program file is gone"),
                 Confidence = points ? TraceConfidence.High : TraceConfidence.Medium,
-                ProtectedReason = ProtectedService(s),
+                ProtectedReason = Tr(ProtectedService(s)),
                 RequiresAdmin = true,
                 Detail = s.Name + " · " + s.PathName,
                 Service = s,
@@ -618,9 +618,9 @@ public sealed class TraceScanner(TraceSources src)
                 Kind = TraceKind.ScheduledTask,
                 Target = t.Path,
                 Name = t.Path.TrimStart('\\'),
-                Reason = $"A scheduled task that runs {Path.GetFileName(PathPointer.Program(t.Command, src.Expand))} from its folder",
+                Reason = L.F("A scheduled task that runs {0} from its folder", Path.GetFileName(PathPointer.Program(t.Command, src.Expand))),
                 Confidence = TraceConfidence.High,
-                ProtectedReason = t.Path.StartsWith(@"\Microsoft\", StringComparison.OrdinalIgnoreCase) ? "A Windows task" : null,
+                ProtectedReason = t.Path.StartsWith(@"\Microsoft\", StringComparison.OrdinalIgnoreCase) ? L.T("A Windows task") : null,
                 RequiresAdmin = true,
                 Detail = t.Path + " · " + t.Command,
                 Task = t,
@@ -638,9 +638,9 @@ public sealed class TraceScanner(TraceSources src)
                 Kind = TraceKind.FirewallRule,
                 Target = r.Id,
                 Name = r.Name,
-                Reason = $"A firewall rule ({r.Direction.ToLowerInvariant()}bound, {r.Action.ToLowerInvariant()}) for {Path.GetFileName(r.Program)}",
+                Reason = L.F("A firewall rule ({0}, {1}) for {2}", L.T(r.Direction.ToLowerInvariant() + "bound"), L.T(r.Action.ToLowerInvariant()), Path.GetFileName(r.Program)),
                 Confidence = TraceConfidence.High,
-                ProtectedReason = r.IsSystem ? "A Windows rule" : null,
+                ProtectedReason = r.IsSystem ? L.T("A Windows rule") : null,
                 RequiresAdmin = true,
                 Detail = r.Program,
                 Rule = r,
@@ -665,7 +665,7 @@ public sealed class TraceScanner(TraceSources src)
             var item = new ScanItem
             {
                 Path = p, IsDirectory = dir, SizeBytes = size, ModuleId = ModuleId, CategoryId = "tracked", Risk = Risk.Review,
-                SelectedByDefault = true, RequiresAdmin = admin, Reason = "Created while it was installed", Tag = "high", Detail = env.Pretty(p),
+                SelectedByDefault = true, RequiresAdmin = admin, Reason = L.T("Created while it was installed"), Tag = "high", Detail = env.Pretty(p),
             }.Normalized();
             var programFolder = admin && dir ? p : null;
             acc.Add(new AppTrace
@@ -673,9 +673,9 @@ public sealed class TraceScanner(TraceSources src)
                 Kind = dir ? TraceKind.Folder : p.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? TraceKind.Shortcut : TraceKind.File,
                 Target = p,
                 Name = item.DisplayName,
-                Reason = "Created while it was installed (Install Tracker)",
+                Reason = L.T("Created while it was installed (Install Tracker)"),
                 Confidence = TraceConfidence.High,
-                ProtectedReason = programFolder != null && !AppFolder.IsSpecific(p, env) ? "A shared folder" : FileProtection(item, programFolder),
+                ProtectedReason = programFolder != null && !AppFolder.IsSpecific(p, env) ? L.T("A shared folder") : FileProtection(item, programFolder),
                 RequiresAdmin = admin,
                 SizeBytes = size,
                 Detail = env.Pretty(p),
@@ -699,13 +699,13 @@ public sealed class TraceScanner(TraceSources src)
             {
                 Kind = TraceKind.RegistryValue,
                 Target = ValueTarget(key, v.Name),
-                Name = v.Name.Length == 0 ? "(Default) in " + key.Name : v.Name,
-                Reason = v.Certain ? "Added to an existing key while it was installed (Install Tracker); only this value is removed"
-                    : "Written to an existing key while it was installed; Windows did not say whether it was there before",
+                Name = v.Name.Length == 0 ? L.F("(Default) in {0}", key.Name) : v.Name,
+                Reason = L.T(v.Certain ? "Added to an existing key while it was installed (Install Tracker); only this value is removed"
+                    : "Written to an existing key while it was installed; Windows did not say whether it was there before"),
                 Confidence = v.Certain ? TraceConfidence.High : TraceConfidence.Low,
-                ProtectedReason = RegistryValueProtection.Check(key, v.Name),
+                ProtectedReason = Tr(RegistryValueProtection.Check(key, v.Name)),
                 RequiresAdmin = key.Hive == RegHive.LocalMachine,
-                Detail = key.Display + " · value " + (v.Name.Length == 0 ? "(Default)" : v.Name),
+                Detail = L.F("{0} · value {1}", key.Display, v.Name.Length == 0 ? L.T("(Default)") : v.Name),
                 Key = key,
                 ValueName = v.Name,
                 Tracked = true,
@@ -715,23 +715,23 @@ public sealed class TraceScanner(TraceSources src)
             if (diff.AddedServices.Contains(s.Name, StringComparer.OrdinalIgnoreCase) && !acc.Seen(TraceKind.Service + "|" + s.Name.ToLowerInvariant()))
                 acc.Add(new AppTrace
                 {
-                    Kind = TraceKind.Service, Target = s.Name, Name = s.DisplayName, Reason = "Created while it was installed (Install Tracker)",
-                    Confidence = TraceConfidence.High, ProtectedReason = ProtectedService(s), RequiresAdmin = true, Detail = s.Name + " · " + s.PathName, Service = s, Tracked = true,
+                    Kind = TraceKind.Service, Target = s.Name, Name = s.DisplayName, Reason = L.T("Created while it was installed (Install Tracker)"),
+                    Confidence = TraceConfidence.High, ProtectedReason = Tr(ProtectedService(s)), RequiresAdmin = true, Detail = s.Name + " · " + s.PathName, Service = s, Tracked = true,
                 });
         foreach (var t in src.Tasks ?? [])
             if (diff.AddedTasks.Contains(t.Path, StringComparer.OrdinalIgnoreCase) && !acc.Seen(TraceKind.ScheduledTask + "|" + t.Path.ToLowerInvariant()))
                 acc.Add(new AppTrace
                 {
-                    Kind = TraceKind.ScheduledTask, Target = t.Path, Name = t.Path.TrimStart('\\'), Reason = "Created while it was installed (Install Tracker)",
-                    Confidence = TraceConfidence.High, ProtectedReason = t.Path.StartsWith(@"\Microsoft\", StringComparison.OrdinalIgnoreCase) ? "A Windows task" : null,
+                    Kind = TraceKind.ScheduledTask, Target = t.Path, Name = t.Path.TrimStart('\\'), Reason = L.T("Created while it was installed (Install Tracker)"),
+                    Confidence = TraceConfidence.High, ProtectedReason = t.Path.StartsWith(@"\Microsoft\", StringComparison.OrdinalIgnoreCase) ? L.T("A Windows task") : null,
                     RequiresAdmin = true, Detail = t.Path + " · " + t.Command, Task = t, Tracked = true,
                 });
         foreach (var r in src.FirewallRules ?? [])
             if (diff.AddedFirewallRules.Contains(r.Id, StringComparer.OrdinalIgnoreCase) && !acc.Seen(TraceKind.FirewallRule + "|" + r.Id.ToLowerInvariant()))
                 acc.Add(new AppTrace
                 {
-                    Kind = TraceKind.FirewallRule, Target = r.Id, Name = r.Name, Reason = "Created while it was installed (Install Tracker)",
-                    Confidence = TraceConfidence.High, ProtectedReason = r.IsSystem ? "A Windows rule" : null, RequiresAdmin = true, Detail = r.Program, Rule = r, Tracked = true,
+                    Kind = TraceKind.FirewallRule, Target = r.Id, Name = r.Name, Reason = L.T("Created while it was installed (Install Tracker)"),
+                    Confidence = TraceConfidence.High, ProtectedReason = r.IsSystem ? L.T("A Windows rule") : null, RequiresAdmin = true, Detail = r.Program, Rule = r, Tracked = true,
                 });
     }
 }

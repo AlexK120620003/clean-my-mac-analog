@@ -2,6 +2,7 @@ using System.IO;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Apps;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Removal;
 using CleanAnalog.Core.Services;
 using CleanAnalog.Core.Startup;
@@ -178,17 +179,19 @@ public static class RemovalToasts
         // Size only when it is known: "about 0 bytes" says nothing.
         var size = report.EstimatedBytes > 0 ? Fmt.Bytes(report.EstimatedBytes) : null;
         string extra = "";
-        if (report.SkippedAdmin.Count > 0) extra += $", {report.SkippedAdmin.Count} skipped (need admin rights)";
-        if (report.Failed.Count > 0) extra += $", {report.Failed.Count} could not be removed ({report.Failed[0].Message.TrimEnd('.')})";
+        if (report.SkippedAdmin.Count > 0) extra += L.F(", {0} skipped (need admin rights)", report.SkippedAdmin.Count);
+        if (report.Failed.Count > 0) extra += L.F(", {0} could not be removed ({1})", report.Failed.Count, L.T(report.Failed[0].Message.TrimEnd('.')));
+        var count = Fmt.Count(report.Removed.Count, "item");
         if (report.DryRun)
         {
-            S.Toasts.Show($"Dry run: {Fmt.Count(report.Removed.Count, "item")} would go to the Recycle Bin{(size != null ? ", about " + size : "")}{extra}. Nothing changed.",
-                "Turn off dry run", () => S.Navigation.Go("settings"));
+            S.Toasts.Show(size != null ? L.F("Dry run: {0} would go to the Recycle Bin, about {1}{2}. Nothing changed.", count, size, extra)
+                    : L.F("Dry run: {0} would go to the Recycle Bin{1}. Nothing changed.", count, extra),
+                L.T("Turn off dry run"), () => S.Navigation.Go("settings"));
             return;
         }
-        var msg = $"Moved {Fmt.Count(report.Removed.Count, "item")} to the Recycle Bin{(size != null ? ", " + size : "")}{extra}.";
+        var msg = size != null ? L.F("Moved {0} to the Recycle Bin, {1}{2}.", count, size, extra) : L.F("Moved {0} to the Recycle Bin{1}.", count, extra);
         if (report.CanUndo)
-            S.Toasts.Show(msg, "Undo", () => _ = Undo(report, afterUndo), "Reveal in Recycle Bin", () => S.RecycleBin.Reveal());
+            S.Toasts.Show(msg, L.T("Undo"), () => _ = Undo(report, afterUndo), L.T("Reveal in Recycle Bin"), () => S.RecycleBin.Reveal());
         else
             S.Toasts.Show(msg, isError: report.Removed.Count == 0 && report.Failed.Count > 0);
     }
@@ -197,7 +200,7 @@ public static class RemovalToasts
     {
         var S = AppServices.Current;
         var r = await Task.Run(() => S.Remover.Undo(report));
-        S.Toasts.Show(r.NotRestored == 0 ? $"Restored {Fmt.Count(r.Restored, "item")}." : $"Restored {r.Restored}, {r.NotRestored} could not be put back.");
+        S.Toasts.Show(r.NotRestored == 0 ? L.F("Restored {0}.", Fmt.Count(r.Restored, "item")) : L.F("Restored {0}, {1} could not be put back.", r.Restored, r.NotRestored));
         if (after != null) await after();
     }
 }

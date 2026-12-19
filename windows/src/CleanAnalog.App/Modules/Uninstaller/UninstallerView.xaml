@@ -4,6 +4,7 @@
              xmlns:c="clr-namespace:CleanAnalog.App.Controls"
              xmlns:t="clr-namespace:CleanAnalog.App.Theme"
              xmlns:local="clr-namespace:CleanAnalog.App.Modules.Uninstaller"
+             xmlns:l="clr-namespace:CleanAnalog.App.Localization"
              x:Name="Root">
     <UserControl.Resources>
         <t:VisibleConverter x:Key="Vis" />
@@ -19,40 +20,43 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <c:ModuleHeader Title="Uninstaller" Subtitle="Remove programs with their own uninstaller, then clear every trace they leave behind." Status="{Binding StatusText}">
+        <c:ModuleHeader Title="{l:T Uninstaller}" Subtitle="{l:T 'Remove programs with their own uninstaller, then clear every trace they leave behind.'}">
             <c:ModuleHeader.Actions>
                 <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource Button.Link}" Content="App Leftovers" Command="{Binding OpenLeftoversCommand}" Margin="0,0,12,0" VerticalAlignment="Center" />
-                    <Button Style="{StaticResource Button.Link}" Content="Backups" Command="{Binding OpenBackupsCommand}" Margin="0,0,12,0" VerticalAlignment="Center"
-                            ToolTip="Registry backups (.reg) made before removing traces" />
+                    <!-- Own status line (not the header's): it wraps, so longer languages leave room for the subtitle. -->
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding StatusText}" MaxWidth="240" TextWrapping="Wrap" TextTrimming="None"
+                               TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" />
+                    <Button Style="{StaticResource Button.Link}" Content="{l:T 'App Leftovers'}" Command="{Binding OpenLeftoversCommand}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                    <Button Style="{StaticResource Button.Link}" Content="{l:T Backups}" Command="{Binding OpenBackupsCommand}" Margin="0,0,12,0" VerticalAlignment="Center"
+                            ToolTip="{l:T 'Registry backups (.reg) made before removing traces'}" />
                     <Button Style="{StaticResource Button.Secondary}" Command="{Binding InstallAndTrackCommand}" Margin="0,0,8,0"
-                            ToolTip="Run a setup program and record everything it creates, for an exact uninstall later">
+                            ToolTip="{l:T 'Run a setup program and record everything it creates, for an exact uninstall later'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE896;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
-                            <TextBlock Text="Install and track…" />
+                            <TextBlock Text="{l:T 'Install and track…'}" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource Button.Secondary}" Command="{Binding ScanCommand}" Visibility="{Binding HasResults, Converter={StaticResource Vis}}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72C;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
-                            <TextBlock Text="Refresh" />
+                            <TextBlock Text="{l:T Refresh}" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
             </c:ModuleHeader.Actions>
         </c:ModuleHeader>
 
-        <c:EmptyState Grid.Row="1" x:Name="Empty" Glyph="&#xE71D;" Title="Not scanned yet"
-                      Message="Lists installed programs and Store apps with their size and when you last used them. Nothing is uninstalled until you confirm.">
+        <c:EmptyState Grid.Row="1" x:Name="Empty" Glyph="&#xE71D;" Title="{l:T 'Not scanned yet'}"
+                      Message="{l:T 'Lists installed programs and Store apps with their size and when you last used them. Nothing is uninstalled until you confirm.'}">
             <c:EmptyState.Action>
-                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="Show installed apps" Padding="22,8" />
+                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="{l:T 'Show installed apps'}" Padding="22,8" />
             </c:EmptyState.Action>
         </c:EmptyState>
 
         <StackPanel Grid.Row="1" x:Name="Scanning" VerticalAlignment="Center" HorizontalAlignment="Center" Width="420">
-            <TextBlock Style="{StaticResource Text.Headline}" Text="Reading installed programs…" HorizontalAlignment="Center" />
+            <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T 'Reading installed programs…'}" HorizontalAlignment="Center" />
             <ProgressBar Margin="0,14,0,0" IsIndeterminate="True" />
-            <Button Style="{StaticResource Button.Secondary}" Content="Cancel" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,12,0,0" />
+            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Cancel}" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,12,0,0" />
         </StackPanel>
 
         <Grid Grid.Row="1" x:Name="Results">
@@ -73,22 +77,22 @@
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource SegmentHost}">
                     <StackPanel Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Padding="12,5" Content="All" Tag="all" IsChecked="True" Checked="Kind_Checked" />
-                        <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Padding="12,5" Content="Programs" Tag="programs" Checked="Kind_Checked" />
+                        <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Padding="12,5" Content="{l:T All}" Tag="all" IsChecked="True" Checked="Kind_Checked" />
+                        <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Padding="12,5" Content="{l:T Programs}" Tag="programs" Checked="Kind_Checked" />
                         <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Padding="12,5" Content="Store" Tag="store" Checked="Kind_Checked" />
-                        <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Padding="12,5" Content="System" Tag="system" Checked="Kind_Checked" />
-                        <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Padding="12,5" Content="Broken" Tag="broken" Checked="Kind_Checked" x:Name="BrokenSegment"
-                                     ToolTip="Listed as installed, but the uninstaller is missing" />
-                        <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Padding="12,5" Content="Tracked" Tag="tracked" Checked="Kind_Checked"
-                                     ToolTip="Installed with Install and track" />
+                        <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Padding="12,5" Content="{l:T System}" Tag="system" Checked="Kind_Checked" />
+                        <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Padding="12,5" Content="{l:T Broken}" Tag="broken" Checked="Kind_Checked" x:Name="BrokenSegment"
+                                     ToolTip="{l:T 'Listed as installed, but the uninstaller is missing'}" />
+                        <RadioButton Style="{StaticResource Segment}" GroupName="Kind" Padding="12,5" Content="{l:T Tracked}" Tag="tracked" Checked="Kind_Checked"
+                                     ToolTip="{l:T 'Installed with Install and track'}" />
                     </StackPanel>
                 </Border>
                 <TextBlock Grid.Column="1" Style="{StaticResource Text.Caption}" Text="{Binding CountText}" VerticalAlignment="Center" Margin="12,0" />
                 <ComboBox Grid.Column="2" x:Name="SortBox" Margin="0,0,10,0" MinWidth="130" SelectedIndex="0" SelectionChanged="Sort_Changed">
-                    <ComboBoxItem Content="Sort by name" Tag="name" />
-                    <ComboBoxItem Content="Sort by size" Tag="size" />
-                    <ComboBoxItem Content="Least used first" Tag="used" />
-                    <ComboBoxItem Content="Newest first" Tag="installed" />
+                    <ComboBoxItem Content="{l:T 'Sort by name'}" Tag="name" />
+                    <ComboBoxItem Content="{l:T 'Sort by size'}" Tag="size" />
+                    <ComboBoxItem Content="{l:T 'Least used first'}" Tag="used" />
+                    <ComboBoxItem Content="{l:T 'Newest first'}" Tag="installed" />
                 </ComboBox>
                 <Grid Grid.Column="3">
                     <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" Padding="30,6,10,6" />
@@ -122,9 +126,10 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE762;" Foreground="{DynamicResource TextSecondary}" Margin="0,0,8,0" VerticalAlignment="Center" />
                             <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding BatchText}" VerticalAlignment="Center" />
-                            <TextBlock Style="{StaticResource Text.Caption}" Text="  ·  Their uninstallers run one after another, then one review lists what they left." VerticalAlignment="Center" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="  ·  " VerticalAlignment="Center" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T 'Their uninstallers run one after another, then one review lists what they left.'}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Button Grid.Column="1" Style="{StaticResource Button.Danger}" Content="Uninstall all…" Command="{Binding BatchUninstallCommand}" Padding="14,6" />
+                        <Button Grid.Column="1" Style="{StaticResource Button.Danger}" Content="{l:T 'Uninstall all…'}" Command="{Binding BatchUninstallCommand}" Padding="14,6" />
                     </Grid>
                 </Border>
                 <Border Style="{StaticResource Callout}" Margin="28,0,28,10" Background="{DynamicResource RiskReviewSoft}" Visibility="{Binding HasPendingRestart, Converter={StaticResource Vis}}">
@@ -137,7 +142,7 @@
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE777;" Foreground="{DynamicResource RiskReview}" Margin="0,0,8,0" VerticalAlignment="Center" />
                             <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding PendingRestartText}" TextWrapping="Wrap" TextTrimming="None" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Button Grid.Column="1" Style="{StaticResource Button.Secondary}" Content="Cancel deletion…" Command="{Binding CancelRestartDeletesCommand}" Padding="14,6" Margin="12,0,0,0" />
+                        <Button Grid.Column="1" Style="{StaticResource Button.Secondary}" Content="{l:T 'Cancel deletion…'}" Command="{Binding CancelRestartDeletesCommand}" Padding="14,6" Margin="12,0,0,0" />
                     </Grid>
                 </Border>
             </StackPanel>
@@ -182,10 +187,10 @@
                                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72E;" FontSize="11" Margin="6,0,0,0" Foreground="{DynamicResource TextTertiary}"
                                                        VerticalAlignment="Center" Visibility="{Binding IsProtected, Converter={StaticResource Vis}}" ToolTip="{Binding ProtectedReason}" />
                                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" FontSize="11" Margin="6,0,0,0" Foreground="{DynamicResource RiskReview}"
-                                                       VerticalAlignment="Center" Visibility="{Binding IsBroken, Converter={StaticResource Vis}}" ToolTip="Its uninstaller is missing" />
+                                                       VerticalAlignment="Center" Visibility="{Binding IsBroken, Converter={StaticResource Vis}}" ToolTip="{l:T 'Its uninstaller is missing'}" />
                                             <Border CornerRadius="4" Background="{DynamicResource AccentSoft}" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                    Visibility="{Binding IsTracked, Converter={StaticResource Vis}}" ToolTip="Installed with Install and track">
-                                                <TextBlock Text="Tracked" FontSize="10" Foreground="{DynamicResource AccentText}" />
+                                                    Visibility="{Binding IsTracked, Converter={StaticResource Vis}}" ToolTip="{l:T 'Installed with Install and track'}">
+                                                <TextBlock Text="{l:T Tracked}" FontSize="10" Foreground="{DynamicResource AccentText}" />
                                             </Border>
                                         </StackPanel>
                                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Publisher}" TextTrimming="CharacterEllipsis" />
@@ -256,21 +261,21 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource Text.SectionLabel}" Text="Size" />
+                                    <TextBlock Style="{StaticResource Text.SectionLabel}" Text="{l:T Size}" />
                                     <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Selected.SizeText}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
-                                    <TextBlock Style="{StaticResource Text.SectionLabel}" Text="Last used" />
+                                    <TextBlock Style="{StaticResource Text.SectionLabel}" Text="{l:T 'Last used'}" />
                                     <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Selected.LastUsedText}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Style="{StaticResource Text.SectionLabel}" Text="Installed" />
+                                    <TextBlock Style="{StaticResource Text.SectionLabel}" Text="{l:T Installed}" />
                                     <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Selected.InstalledText}" />
                                 </StackPanel>
                             </Grid>
-                            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="Location" Margin="0,14,0,2" Visibility="{Binding Selected.HasFolder, Converter={StaticResource Vis}}" />
+                            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="{l:T Location}" Margin="0,14,0,2" Visibility="{Binding Selected.HasFolder, Converter={StaticResource Vis}}" />
                             <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding Selected.Location}" TextWrapping="Wrap" Visibility="{Binding Selected.HasFolder, Converter={StaticResource Vis}}" />
-                            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="Uninstaller" Margin="0,12,0,2" Visibility="{Binding Selected.CommandText, Converter={StaticResource Vis}}" />
+                            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="{l:T 'Uninstall command'}" Margin="0,12,0,2" Visibility="{Binding Selected.CommandText, Converter={StaticResource Vis}}" />
                             <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding Selected.CommandText}" TextWrapping="Wrap" Visibility="{Binding Selected.CommandText, Converter={StaticResource Vis}}" />
 
                             <WrapPanel Margin="0,16,0,0">
@@ -278,22 +283,22 @@
                                         Visibility="{Binding Selected.CanUninstall, Converter={StaticResource Vis}}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE74D;" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="Uninstall…" />
+                                        <TextBlock Text="{l:T 'Uninstall…'}" />
                                     </StackPanel>
                                 </Button>
                                 <Button Style="{StaticResource Button.Secondary}" Command="{Binding ForceRemoveCommand}" Margin="0,0,8,8"
                                         Visibility="{Binding Selected.CanForce, Converter={StaticResource Vis}}"
-                                        ToolTip="Without running its uninstaller: scan for all its files, registry keys, services, tasks and firewall rules">
+                                        ToolTip="{l:T 'Without running its uninstaller: scan for all its files, registry keys, services, tasks and firewall rules'}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE945;" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="Force removal…" />
+                                        <TextBlock Text="{l:T 'Force removal…'}" />
                                     </StackPanel>
                                 </Button>
-                                <Button Style="{StaticResource Button.Secondary}" Content="Find its data" Command="{Binding FindDataCommand}" Margin="0,0,8,8" />
-                                <Button Style="{StaticResource Button.Secondary}" Content="Reveal folder" Command="{Binding RevealFolderCommand}" Margin="0,0,8,8"
+                                <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Find its data'}" Command="{Binding FindDataCommand}" Margin="0,0,8,8" />
+                                <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Reveal folder'}" Command="{Binding RevealFolderCommand}" Margin="0,0,8,8"
                                         Visibility="{Binding Selected.HasFolder, Converter={StaticResource Vis}}" />
-                                <Button Style="{StaticResource Button.Secondary}" Content="Open in Settings" Command="{Binding OpenAppsSettingsCommand}" Margin="0,0,8,8" />
-                                <Button Style="{StaticResource Button.Link}" Content="Copy command" Command="{Binding CopyUninstallCommandCommand}" Margin="0,0,8,8" VerticalAlignment="Center"
+                                <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Open in Settings'}" Command="{Binding OpenAppsSettingsCommand}" Margin="0,0,8,8" />
+                                <Button Style="{StaticResource Button.Link}" Content="{l:T 'Copy command'}" Command="{Binding CopyUninstallCommandCommand}" Margin="0,0,8,8" VerticalAlignment="Center"
                                         Visibility="{Binding Selected.CommandText, Converter={StaticResource Vis}}" />
                             </WrapPanel>
                             </StackPanel>
@@ -319,7 +324,7 @@
                                                    Visibility="{Binding TraceSummary, Converter={StaticResource Vis}}" />
                                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding LeftoverMessage}" TextWrapping="Wrap" TextTrimming="None" Margin="0,2,0,6" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Style="{StaticResource Button.Icon}" Command="{Binding CloseLeftoversCommand}" ToolTip="Close" VerticalAlignment="Top">
+                                    <Button Grid.Column="1" Style="{StaticResource Button.Icon}" Command="{Binding CloseLeftoversCommand}" ToolTip="{l:T Close}" VerticalAlignment="Top">
                                         <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE711;" FontSize="11" />
                                     </Button>
                                 </Grid>
@@ -330,7 +335,7 @@
                                             <Grid Background="Transparent" ToolTip="{Binding Trace.Target}" Margin="0,2">
                                                 <Grid.ContextMenu>
                                                     <ContextMenu>
-                                                        <MenuItem Header="Reveal or copy location" Command="{Binding DataContext.RevealLeftoverCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
+                                                        <MenuItem Header="{l:T 'Reveal or copy location'}" Command="{Binding DataContext.RevealLeftoverCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
                                                     </ContextMenu>
                                                 </Grid.ContextMenu>
                                                 <Grid.ColumnDefinitions>
@@ -346,9 +351,9 @@
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                                         <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7EF;" FontSize="11" Margin="6,0,0,0" Foreground="{DynamicResource TextTertiary}"
-                                                                   VerticalAlignment="Center" Visibility="{Binding RequiresAdmin, Converter={StaticResource Vis}}" ToolTip="Needs administrator rights: Windows will ask" />
+                                                                   VerticalAlignment="Center" Visibility="{Binding RequiresAdmin, Converter={StaticResource Vis}}" ToolTip="{l:T 'Needs administrator rights: Windows will ask'}" />
                                                         <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72E;" FontSize="11" Margin="6,0,0,0" Foreground="{DynamicResource TextTertiary}"
-                                                                   VerticalAlignment="Center" Visibility="{Binding IsProtected, Converter={StaticResource Vis}}" ToolTip="Protected: never removed" />
+                                                                   VerticalAlignment="Center" Visibility="{Binding IsProtected, Converter={StaticResource Vis}}" ToolTip="{l:T 'Protected: never removed'}" />
                                                     </StackPanel>
                                                     <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Reason}" TextWrapping="Wrap" TextTrimming="None" />
                                                     <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
@@ -361,9 +366,9 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                                 <WrapPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,10,0,0">
-                                    <Button Style="{StaticResource Button.Link}" Content="Select high confidence" Command="{Binding SelectHighConfidenceCommand}" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                    <Button Style="{StaticResource Button.Link}" Content="Select none" Command="{Binding SelectNoTracesCommand}" Margin="0,0,14,0" VerticalAlignment="Center" />
-                                    <Button Style="{StaticResource Button.Secondary}" Content="Keep all" Command="{Binding CloseLeftoversCommand}" Margin="0,0,8,0" />
+                                    <Button Style="{StaticResource Button.Link}" Content="{l:T 'Select high confidence'}" Command="{Binding SelectHighConfidenceCommand}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource Button.Link}" Content="{l:T 'Select none'}" Command="{Binding SelectNoTracesCommand}" Margin="0,0,14,0" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Keep all'}" Command="{Binding CloseLeftoversCommand}" Margin="0,0,8,0" />
                                     <Button Style="{StaticResource Button.Primary}" Command="{Binding RemoveLeftoversCommand}" Content="{Binding LeftoverActionText}" Padding="16,7" />
                                 </WrapPanel>
                             </Grid>

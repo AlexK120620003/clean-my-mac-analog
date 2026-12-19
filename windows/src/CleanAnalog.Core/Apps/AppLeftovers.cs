@@ -1,4 +1,5 @@
 using CleanAnalog.Core.FileSystem;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Safety;
@@ -173,7 +174,7 @@ public sealed class AppLeftoverFinder
                 CategoryId = e.Root.Id,
                 Risk = high ? Risk.Review : Risk.Caution,
                 SelectedByDefault = high && !e.Root.RequiresAdmin,
-                Reason = (high ? "High confidence: " : "Low confidence: ") + reason,
+                Reason = Confidence(high, reason),
                 LastUsed = size.NewestWriteUtc > DateTime.MinValue ? new DateTimeOffset(size.NewestWriteUtc, TimeSpan.Zero) : new DateTimeOffset(e.LastWriteUtc, TimeSpan.Zero),
                 RequiresAdmin = e.Root.RequiresAdmin,
                 Tag = high ? "high" : "low",
@@ -199,7 +200,7 @@ public sealed class AppLeftoverFinder
                 CategoryId = root.Id,
                 Risk = Risk.Review,
                 SelectedByDefault = !inProgramFiles,
-                Reason = "High confidence: its install folder, left after the uninstaller ran",
+                Reason = Confidence(true, "its install folder, left after the uninstaller ran"),
                 RequiresAdmin = inProgramFiles,
                 Tag = "high",
                 Detail = _env.Pretty(loc),
@@ -250,5 +251,16 @@ public sealed class AppLeftoverFinder
             }
         }
         return found.OrderByDescending(i => i.Tag == "high").ThenByDescending(i => i.SizeBytes).ToList();
+    }
+
+    /// <summary>"High confidence: named exactly like the program", in the UI language.</summary>
+    public static string Confidence(bool high, string reason) => L.T(high ? "High confidence: " : "Low confidence: ") + L.T(reason);
+
+    /// <summary>The reason without its confidence prefix, first letter capitalized.</summary>
+    public static string StripConfidence(string reason)
+    {
+        foreach (var p in new[] { L.T("High confidence: "), L.T("Low confidence: ") })
+            if (reason.StartsWith(p, StringComparison.Ordinal)) reason = reason[p.Length..];
+        return reason.Length > 0 ? char.ToUpper(reason[0], L.Culture) + reason[1..] : reason;
     }
 }

@@ -7,6 +7,7 @@ using CleanAnalog.Core.Apps;
 using CleanAnalog.Core.FileSystem;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Removal;
@@ -33,7 +34,7 @@ public sealed partial class AppRow : ObservableObject
     public bool IsBroken { get; }
     /// <summary>Forced removal makes sense: not a Store app, not part of Windows.</summary>
     public bool CanForce => App.Source is AppSource.Installer or AppSource.Msi && !(App.ProtectedReason?.StartsWith("Part of Windows", StringComparison.Ordinal) ?? false);
-    public string? BrokenNote => IsBroken ? "Its uninstaller is missing. Force removal can clear what it left without running it." : null;
+    public string? BrokenNote => IsBroken ? L.T("Its uninstaller is missing. Force removal can clear what it left without running it.") : null;
 
     [ObservableProperty] ImageSource? _icon;
     [ObservableProperty] long? _sizeBytes;
@@ -51,18 +52,19 @@ public sealed partial class AppRow : ObservableObject
             return ch == '\0' ? "?" : char.ToUpperInvariant(ch).ToString();
         }
     }
-    public string SourceLabel => App.SourceLabel + (App.PerUser && App.Source != AppSource.Store ? " · this user" : "");
+    public string SourceLabel => L.T(App.SourceLabel) + (App.PerUser && App.Source != AppSource.Store ? " · " + L.T("this user") : "");
     public bool IsProtected => App.IsProtected;
-    public string? ProtectedReason => App.ProtectedReason;
-    public string? Warning => App.Warning;
+    // The app keeps the English texts (they are compared); translated only for display.
+    public string? ProtectedReason => App.ProtectedReason is { } r ? L.T(r) : null;
+    public string? Warning => App.Warning is { } w ? L.T(w) : null;
     // A broken entry's uninstaller is missing: offer Force removal instead.
     public bool CanUninstall => Command != null && !IsBroken;
     public bool IsStore => App.Source == AppSource.Store;
     public bool HasFolder => App.InstallLocation != null;
     public string? Location => App.InstallLocation;
-    public string SizeText => SizeBytes is { } b ? Fmt.Bytes(b) : Measuring ? "Measuring…" : "—";
-    public string LastUsedText => LastUsed is { } d ? Fmt.Relative(d) : "Unknown";
-    public string InstalledText => InstallDate is { } d ? d.LocalDateTime.ToString("d MMM yyyy") : "Unknown";
+    public string SizeText => SizeBytes is { } b ? Fmt.Bytes(b) : Measuring ? L.T("Measuring…") : "—";
+    public string LastUsedText => LastUsed is { } d ? Fmt.Relative(d) : L.T("Unknown");
+    public string InstalledText => InstallDate is { } d ? Fmt.Date(d) : L.T("Unknown");
     public string? CommandText => Command?.Display;
     partial void OnSizeBytesChanged(long? value) => OnPropertyChanged(nameof(SizeText));
     partial void OnMeasuringChanged(bool value) => OnPropertyChanged(nameof(SizeText));
@@ -80,9 +82,10 @@ public sealed partial class TraceRow : ObservableObject
     public string? AppName { get; }
     [ObservableProperty] bool _isChecked;
     public string Name => Trace.Name;
-    public string Detail => (AppName != null ? AppName + " · " : "") + Trace.KindLabel + " · " + (Trace.Detail ?? Trace.Target);
-    public string Reason => Trace.ProtectedReason != null ? "Protected: " + Trace.ProtectedReason.TrimEnd('.') + ". It stays."
-        : Trace.ConfidenceLabel + ". " + Trace.Reason.TrimEnd('.') + ".";
+    public string Detail => (AppName != null ? AppName + " · " : "") + L.T(Trace.KindLabel) + " · " + (Trace.Detail ?? Trace.Target);
+    // Trace reasons are already in the UI language (made by the scan); the labels are English keys.
+    public string Reason => Trace.ProtectedReason != null ? L.F("Protected: {0}. It stays.", Trace.ProtectedReason.TrimEnd('.'))
+        : L.T(Trace.ConfidenceLabel) + ". " + Trace.Reason.TrimEnd('.') + ".";
     public long Size => Trace.SizeBytes;
     // A protected folder is not measured (a shared install folder can hold hundreds of GB of games).
     public bool HasSize => Trace.IsFile && !(Trace.IsProtected && Trace.SizeBytes == 0);
@@ -154,21 +157,21 @@ public sealed partial class UninstallerViewModel : ObservableObject
     public ObservableCollection<AppRow> Visible { get; } = [];
     public bool HasSelection => Selected != null;
     public bool ShowBatch => _multi.Count > 1;
-    public string BatchText => $"{Fmt.Count(_multi.Count, "program")} selected";
-    public string CountText => _all.Count == 0 ? "" : Visible.Count == _all.Count ? Fmt.Count(_all.Count, "app") : $"{Visible.Count} of {_all.Count} apps";
-    public string StatusText => _all.Count == 0 ? "" : $"{Fmt.Count(_all.Count, "app")} · {Fmt.Bytes(_all.Sum(a => a.SizeBytes ?? 0))} reported by installers" + (S.IsDemo ? " · demo data" : "");
-    public string DryRunNote => S.Settings.DryRun
+    public string BatchText => L.F("{0} selected", Fmt.Count(_multi.Count, "program"));
+    public string CountText => _all.Count == 0 ? "" : Visible.Count == _all.Count ? Fmt.Count(_all.Count, "app") : L.F("{0} of {1} apps", Visible.Count, _all.Count);
+    public string StatusText => _all.Count == 0 ? "" : L.F("{0} · {1} reported by installers", Fmt.Count(_all.Count, "app"), Fmt.Bytes(_all.Sum(a => a.SizeBytes ?? 0))) + (S.IsDemo ? " · " + L.T("demo data") : "");
+    public string DryRunNote => L.T(S.Settings.DryRun
         ? "Dry run is on: Uninstall shows the command it would run and the scan shows what it would remove. Nothing is removed."
-        : "Uninstall runs the program's own uninstaller. Files go to the Recycle Bin; registry keys are backed up to .reg files first.";
+        : "Uninstall runs the program's own uninstaller. Files go to the Recycle Bin; registry keys are backed up to .reg files first.");
     public int SelectedLeftovers => Leftovers.Count(l => l.IsChecked);
     public string LeftoverActionText
     {
         get
         {
             var n = SelectedLeftovers;
-            if (n == 0) return "Nothing selected";
+            if (n == 0) return L.T("Nothing selected");
             var bytes = Leftovers.Where(l => l.IsChecked).Sum(l => l.Size);
-            return $"Remove {Fmt.Count(n, "item")}" + (bytes > 0 ? $", {Fmt.Bytes(bytes)}" : "");
+            return bytes > 0 ? L.F("Remove {0}, {1}", Fmt.Count(n, "item"), Fmt.Bytes(bytes)) : L.F("Remove {0}", Fmt.Count(n, "item"));
         }
     }
 
@@ -227,11 +230,11 @@ public sealed partial class UninstallerViewModel : ObservableObject
 
     /// <summary>The search (or kind filter) matched nothing while there are programs: say so instead of an empty list.</summary>
     public bool ShowNoMatches => _all.Count > 0 && Visible.Count == 0;
-    public string NoMatchesTitle => !string.IsNullOrWhiteSpace(Filter) ? $"No programs match \u201C{Filter.Trim()}\u201D" : "No programs of this kind";
-    public string NoMatchesMessage => !string.IsNullOrWhiteSpace(Filter)
+    public string NoMatchesTitle => !string.IsNullOrWhiteSpace(Filter) ? L.F("No programs match \u201C{0}\u201D", Filter.Trim()) : L.T("No programs of this kind");
+    public string NoMatchesMessage => L.T(!string.IsNullOrWhiteSpace(Filter)
         ? Kind == "all" ? "Check the spelling, or search by publisher." : "Check the spelling, or show all apps."
-        : "Choose All to see every installed program.";
-    public string NoMatchesAction => !string.IsNullOrWhiteSpace(Filter) ? "Clear search" : "Show all apps";
+        : "Choose All to see every installed program.");
+    public string NoMatchesAction => L.T(!string.IsNullOrWhiteSpace(Filter) ? "Clear search" : "Show all apps");
 
     [RelayCommand]
     void ClearSearch()
@@ -294,7 +297,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         if (_all.Count == 0) State = ScreenState.Scanning;
-        ProgressText = "Reading installed programs…";
+        ProgressText = L.T("Reading installed programs…");
         try
         {
             var snap = await Task.Run(() => Read(ct), ct);
@@ -304,7 +307,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
         catch (Exception ex)
         {
             State = _all.Count == 0 ? ScreenState.NotScanned : ScreenState.Results;
-            S.Toasts.Error("Could not read installed programs: " + ex.Message);
+            S.Toasts.Error(L.F("Could not read installed programs: {0}", ex.Message));
         }
     }
 
@@ -315,7 +318,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
         var selectedId = selectId ?? Selected?.App.Id;
         _apps = snap.Apps;
         _all = snap.Rows.ToList();
-        ProblemText = snap.StoreProblem == null ? "" : "Store apps could not be listed: " + snap.StoreProblem.TrimEnd('.') + ".";
+        ProblemText = snap.StoreProblem == null ? "" : L.F("Store apps could not be listed: {0}.", snap.StoreProblem.TrimEnd('.'));
         State = ScreenState.Results;
         Selected = null;
         Refresh();
@@ -368,16 +371,16 @@ public sealed partial class UninstallerViewModel : ObservableObject
         var app = row.App;
         var dry = S.Settings.DryRun;
         var notes = new List<string> { cmd.Display };
-        if (app.Warning != null) notes.Add(app.Warning);
-        if (!app.PerUser) notes.Add("It may ask for administrator rights.");
-        if (row.IsTracked) notes.Add("Installed with Install and track: afterwards everything its setup created is listed for removal.");
-        if (dry) notes.Add("Dry run is on, so the uninstaller will not run. You see what the scan would find.");
+        if (app.Warning != null) notes.Add(L.T(app.Warning));
+        if (!app.PerUser) notes.Add(L.T("It may ask for administrator rights."));
+        if (row.IsTracked) notes.Add(L.T("Installed with Install and track: afterwards everything its setup created is listed for removal."));
+        if (dry) notes.Add(L.T("Dry run is on, so the uninstaller will not run. You see what the scan would find."));
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = $"Uninstall {app.Name}?",
-            Message = "Runs the program's own uninstaller. Follow its steps; afterwards CleanAnalog scans for files, registry keys, services, tasks and firewall rules it left behind.",
+            Title = L.F("Uninstall {0}?", app.Name),
+            Message = L.T("Runs the program's own uninstaller. Follow its steps; afterwards CleanAnalog scans for files, registry keys, services, tasks and firewall rules it left behind."),
             Notes = notes,
-            ConfirmText = dry ? "Run dry run" : "Uninstall",
+            ConfirmText = L.T(dry ? "Run dry run" : "Uninstall"),
             Destructive = !dry,
         });
         if (!ok) return;
@@ -386,20 +389,20 @@ public sealed partial class UninstallerViewModel : ObservableObject
         if (dry)
         {
             Journal(app, cmd.Display, dry: true, error: null);
-            S.Toasts.Show($"Dry run: would run {cmd.Display}. Nothing changed.", "Copy command", () => ShellActions.CopyText(cmd.Display));
+            S.Toasts.Show(L.F("Dry run: would run {0}. Nothing changed.", cmd.Display), L.T("Copy command"), () => ShellActions.CopyText(cmd.Display));
             await ScanTracesAsync([app], TraceMode.Preview);
             return;
         }
 
         IsBusy = true;
-        BusyText = $"Waiting for the uninstaller of {app.Name}…";
+        BusyText = L.F("Waiting for the uninstaller of {0}…", app.Name);
         try
         {
             var (code, error) = await AppsPlatform.Current.Uninstaller.RunAsync(cmd);
             if (error != null)
             {
                 Journal(app, cmd.Display, dry: false, error: error);
-                ForceOffer($"{app.Name} was not uninstalled. {error}", app, error.Contains("cancelled", StringComparison.OrdinalIgnoreCase));
+                ForceOffer(L.F("{0} was not uninstalled. {1}", app.Name, L.T(error)), app, error.Contains("cancelled", StringComparison.OrdinalIgnoreCase));
                 return;
             }
             var snap = await Task.Run(() => Read(CancellationToken.None));
@@ -408,11 +411,11 @@ public sealed partial class UninstallerViewModel : ObservableObject
             if (!gone)
             {
                 Journal(app, cmd.Display, dry: false, error: $"Still installed (exit code {code}).");
-                ForceOffer($"{app.Name} is still installed. The uninstaller may have been cancelled or needs a restart to finish.", app, false);
+                ForceOffer(L.F("{0} is still installed. The uninstaller may have been cancelled or needs a restart to finish.", app.Name), app, false);
                 return;
             }
             Journal(app, cmd.Display, dry: false, error: null);
-            S.Toasts.Show($"Uninstalled {app.Name}. Scanning for what it left…");
+            S.Toasts.Show(L.F("Uninstalled {0}. Scanning for what it left…", app.Name));
         }
         finally { IsBusy = false; BusyText = ""; }
         await ScanTracesAsync([app], TraceMode.After);
@@ -421,7 +424,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
     void ForceOffer(string message, InstalledApp app, bool cancelled)
     {
         if (cancelled) { S.Toasts.Error(message); return; }
-        S.Toasts.Show(message, "Force removal…", () => _ = ForceRemoveAppAsync(app, failed: true), isError: true, seconds: 14);
+        S.Toasts.Show(message, L.T("Force removal…"), () => _ = ForceRemoveAppAsync(app, failed: true), isError: true, seconds: 14);
     }
 
     [RelayCommand(CanExecute = nameof(CanForce))]
@@ -430,15 +433,15 @@ public sealed partial class UninstallerViewModel : ObservableObject
     async Task ForceRemoveAppAsync(InstalledApp app, bool failed)
     {
         var plan = ForcedUninstall.Plan(app, S.Env, FileProbe.Exists, failed);
-        if (!plan.Allowed) { S.Toasts.Error(plan.Refusal ?? "Forced removal is not available for it."); return; }
+        if (!plan.Allowed) { S.Toasts.Error(plan.Refusal ?? L.T("Forced removal is not available for it.")); return; }
         var notes = plan.Steps.Concat(plan.Warnings).ToList();
-        if (S.Settings.DryRun) notes.Add("Dry run is on: the scan runs, removal is only simulated.");
+        if (S.Settings.DryRun) notes.Add(L.T("Dry run is on: the scan runs, removal is only simulated."));
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = $"Force removal of {app.Name}?",
-            Message = ForcedUninstall.Describe(plan.Reason) + " Use this only when its own uninstaller cannot remove it.",
+            Title = L.F("Force removal of {0}?", app.Name),
+            Message = ForcedUninstall.Describe(plan.Reason) + " " + L.T("Use this only when its own uninstaller cannot remove it."),
             Notes = notes,
-            ConfirmText = "Scan for traces",
+            ConfirmText = L.T("Scan for traces"),
         });
         if (!ok) return;
         if (!await EnsureClosedAsync([app])) return;
@@ -452,18 +455,18 @@ public sealed partial class UninstallerViewModel : ObservableObject
     {
         var rows = _multi.Where(r => r.CanUninstall && !r.IsProtected).ToList();
         var skipped = _multi.Count - rows.Count;
-        if (rows.Count == 0) { S.Toasts.Error("None of the selected programs can be uninstalled here."); return; }
+        if (rows.Count == 0) { S.Toasts.Error(L.T("None of the selected programs can be uninstalled here.")); return; }
         var dry = S.Settings.DryRun;
         var notes = rows.Select(r => r.Name).Take(12).ToList();
-        if (rows.Count > 12) notes.Add($"and {rows.Count - 12} more");
-        if (skipped > 0) notes.Add($"{Fmt.Count(skipped, "program")} skipped: Store apps, parts of Windows or no uninstaller.");
-        if (dry) notes.Add("Dry run is on, so no uninstaller will run.");
+        if (rows.Count > 12) notes.Add(L.F("and {0} more", rows.Count - 12));
+        if (skipped > 0) notes.Add(L.F("{0} skipped: Store apps, parts of Windows or no uninstaller.", Fmt.Count(skipped, "program")));
+        if (dry) notes.Add(L.T("Dry run is on, so no uninstaller will run."));
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = $"Uninstall {Fmt.Count(rows.Count, "program")}?",
-            Message = "Runs each program's own uninstaller, one after another. Then one review lists everything they left behind.",
+            Title = L.F("Uninstall {0}?", Fmt.Count(rows.Count, "program")),
+            Message = L.T("Runs each program's own uninstaller, one after another. Then one review lists everything they left behind."),
             Notes = notes,
-            ConfirmText = dry ? "Run dry run" : "Uninstall all",
+            ConfirmText = L.T(dry ? "Run dry run" : "Uninstall all"),
             Destructive = !dry,
         });
         if (!ok) return;
@@ -471,7 +474,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
         if (dry)
         {
             foreach (var r in rows) Journal(r.App, r.Command!.Display, dry: true, error: null);
-            S.Toasts.Show($"Dry run: would run {Fmt.Count(rows.Count, "uninstaller")}, one after another. Nothing changed.");
+            S.Toasts.Show(L.F("Dry run: would run {0}, one after another. Nothing changed.", Fmt.Count(rows.Count, "uninstaller")));
             await ScanTracesAsync(rows.Select(r => r.App).ToList(), TraceMode.Preview);
             return;
         }
@@ -484,7 +487,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
             foreach (var r in rows)
             {
                 i++;
-                BusyText = $"Uninstalling {r.Name} ({i} of {rows.Count})…";
+                BusyText = L.F("Uninstalling {0} ({1} of {2})…", r.Name, i, rows.Count);
                 var (code, error) = await AppsPlatform.Current.Uninstaller.RunAsync(r.Command!);
                 var still = error == null && (await Task.Run(() => Read(CancellationToken.None))).Apps.Any(a => a.Id == r.App.Id);
                 if (error != null || still)
@@ -500,7 +503,8 @@ public sealed partial class UninstallerViewModel : ObservableObject
             Apply(await Task.Run(() => Read(CancellationToken.None)));
         }
         finally { IsBusy = false; BusyText = ""; }
-        S.Toasts.Show($"Uninstalled {Fmt.Count(gone.Count, "program")}" + (failed.Count > 0 ? $"; still installed: {string.Join(", ", failed)}." : "."), isError: gone.Count == 0);
+        S.Toasts.Show(failed.Count > 0 ? L.F("Uninstalled {0}; still installed: {1}.", Fmt.Count(gone.Count, "program"), string.Join(", ", failed))
+            : L.F("Uninstalled {0}.", Fmt.Count(gone.Count, "program")), isError: gone.Count == 0);
         if (gone.Count > 0) await ScanTracesAsync(gone, TraceMode.Batch);
     }
 
@@ -553,13 +557,13 @@ public sealed partial class UninstallerViewModel : ObservableObject
         var name = apps.Count == 1 ? apps[0].Name : Fmt.Count(apps.Count, "program");
         LeftoverTitle = mode switch
         {
-            TraceMode.After or TraceMode.Batch => $"{name} left this behind",
-            TraceMode.Forced => $"Traces of {name}",
-            TraceMode.Preview => $"What removing {name} would clear",
-            _ => $"{name}'s data",
+            TraceMode.After or TraceMode.Batch => L.F("{0} left this behind", name),
+            TraceMode.Forced => L.F("Traces of {0}", name),
+            TraceMode.Preview => L.F("What removing {0} would clear", name),
+            _ => L.F("{0}'s data", name),
         };
-        LeftoverMessage = mode == TraceMode.Data ? "Looking in AppData, ProgramData and the Start menu…"
-            : "Looking in its folders, the registry, services, scheduled tasks and firewall rules…";
+        LeftoverMessage = L.T(mode == TraceMode.Data ? "Looking in AppData, ProgramData and the Start menu…"
+            : "Looking in its folders, the registry, services, scheduled tasks and firewall rules…");
         try
         {
             var rows = new List<TraceRow>();
@@ -577,7 +581,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
                     rows.Add(new TraceRow(new AppTrace
                     {
                         Kind = i.IsDirectory ? TraceKind.Folder : TraceKind.Shortcut, Target = i.Path, Name = i.DisplayName,
-                        Reason = i.Reason.Replace("High confidence: ", "").Replace("Low confidence: ", ""),
+                        Reason = AppLeftoverFinder.StripConfidence(i.Reason),
                         Confidence = i.Tag == "high" ? TraceConfidence.High : TraceConfidence.Low, RequiresAdmin = i.RequiresAdmin,
                         SizeBytes = i.SizeBytes, Detail = i.Detail, Item = i,
                     }, preselect: false));
@@ -604,17 +608,17 @@ public sealed partial class UninstallerViewModel : ObservableObject
                 Leftovers.Add(row);
             }
             TraceSummary = Summary(rows.Select(r => r.Trace).ToList());
-            LeftoverMessage = rows.Count == 0
+            LeftoverMessage = L.T(rows.Count == 0
                 ? (mode == TraceMode.Data ? "Nothing found outside its install folder." : "No traces found. Nothing it left behind can be told apart from other programs.")
                 : mode switch
                 {
                     TraceMode.Data => "Its settings and caches. The program stays installed and may recreate them.",
                     TraceMode.Preview => "The program is still installed: this is what the scan finds for it. Dry run removes nothing.",
                     _ => "High-confidence items are selected. Protected items stay. Matching is a guess, so check each one.",
-                };
+                });
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { LeftoverMessage = "Could not scan: " + ex.Message; }
+        catch (Exception ex) { LeftoverMessage = L.F("Could not scan: {0}", ex.Message); }
         finally
         {
             FindingLeftovers = false;
@@ -626,7 +630,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
     {
         var parts = new List<string>();
         var files = t.Where(x => x.IsFile).ToList();
-        if (files.Count > 0) parts.Add($"{Fmt.Count(files.Count, "file or folder", "files and folders")} ({Fmt.Bytes(files.Sum(f => f.SizeBytes))})");
+        if (files.Count > 0) parts.Add(Fmt.Count(files.Count, "file or folder", "files and folders") + " (" + Fmt.Bytes(files.Sum(f => f.SizeBytes)) + ")");
         void Add(TraceKind k, string one, string many) { var n = t.Count(x => x.Kind == k); if (n > 0) parts.Add(Fmt.Count(n, one, many)); }
         Add(TraceKind.RegistryKey, "registry key", "registry keys");
         Add(TraceKind.RegistryValue, "registry value", "registry values");
@@ -634,7 +638,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
         Add(TraceKind.ScheduledTask, "scheduled task", "scheduled tasks");
         Add(TraceKind.FirewallRule, "firewall rule", "firewall rules");
         var prot = t.Count(x => x.IsProtected);
-        return string.Join(", ", parts) + (prot > 0 ? $" · {prot} protected" : "");
+        return string.Join(", ", parts) + (prot > 0 ? " · " + L.F("{0} protected", prot) : "");
     }
 
     void LeftoverSelectionChanged()
@@ -685,26 +689,26 @@ public sealed partial class UninstallerViewModel : ObservableObject
         var name = _traceApps.Count == 1 ? _traceApps[0].Name : Fmt.Count(_traceApps.Count, "program");
         var dry = S.Settings.DryRun;
         var notes = new List<string> { Summary(traces) };
-        if (_mode is TraceMode.Data or TraceMode.Preview) notes.Add($"{name} is still installed and may stop working properly or start fresh.");
-        if (traces.Any(t => t.Kind == TraceKind.RegistryKey)) notes.Add("Registry keys are saved to .reg files first. Undo puts them back.");
+        if (_mode is TraceMode.Data or TraceMode.Preview) notes.Add(L.F("{0} is still installed and may stop working properly or start fresh.", name));
+        if (traces.Any(t => t.Kind == TraceKind.RegistryKey)) notes.Add(L.T("Registry keys are saved to .reg files first. Undo puts them back."));
         var adminSkipped = traces.Count(t => t.SkippedForAdmin(S.Env));
-        if (adminSkipped > 0) notes.Add($"{Fmt.Count(adminSkipped, "file")} for all users can't be removed from here and will be skipped.");
+        if (adminSkipped > 0) notes.Add(L.F("{0} for all users can't be removed from here and will be skipped.", Fmt.Count(adminSkipped, "file")));
         var admin = traces.Count(t => t.RequiresAdmin && !t.SkippedForAdmin(S.Env));
-        if (admin > 0) notes.Add($"{Fmt.Count(admin, "item")} need administrator rights. Windows asks once per service, task, rule or Program Files folder, and once for all machine registry keys.");
-        if (traces.Any(t => t.Kind is TraceKind.Service or TraceKind.FirewallRule or TraceKind.ScheduledTask)) notes.Add("Services are stopped and deleted; tasks and firewall rules are deleted. Undo recreates them.");
-        if (dry) notes.Add("Dry run is on, so nothing will change. You get the same report.");
+        if (admin > 0) notes.Add(L.F("{0} need administrator rights. Windows asks once per service, task, rule or Program Files folder, and once for all machine registry keys.", Fmt.Count(admin, "item")));
+        if (traces.Any(t => t.Kind is TraceKind.Service or TraceKind.FirewallRule or TraceKind.ScheduledTask)) notes.Add(L.T("Services are stopped and deleted; tasks and firewall rules are deleted. Undo recreates them."));
+        if (dry) notes.Add(L.T("Dry run is on, so nothing will change. You get the same report."));
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = dry ? $"Simulate removing {Fmt.Count(traces.Count, "item")}?" : $"Remove {Fmt.Count(traces.Count, "item")} left by {name}?",
-            Message = "Files and folders go to the Recycle Bin. Everything else is backed up so Undo can put it back.",
+            Title = dry ? L.F("Simulate removing {0}?", Fmt.Count(traces.Count, "item")) : L.F("Remove {0} left by {1}?", Fmt.Count(traces.Count, "item"), name),
+            Message = L.T("Files and folders go to the Recycle Bin. Everything else is backed up so Undo can put it back."),
             Notes = notes,
-            ConfirmText = dry ? "Run dry run" : "Remove",
+            ConfirmText = L.T(dry ? "Run dry run" : "Remove"),
             Destructive = !dry,
         });
         if (!ok) return;
         TraceRemovalReport? finished = null;
         IsBusy = true;
-        BusyText = dry ? "Checking…" : "Removing traces…";
+        BusyText = L.T(dry ? "Checking…" : "Removing traces…");
         try
         {
             var remover = NewRemover();
@@ -731,19 +735,29 @@ public sealed partial class UninstallerViewModel : ObservableObject
         if (finished != null) await OfferRestartDeleteAsync(finished, traces, name);
     }
 
+    /// <summary>Outcome errors stay English (they go to the journal); the fixed ones are translated for display.</summary>
+    static string TrError(string? error)
+    {
+        var e = error?.TrimEnd('.') ?? "";
+        if (e.Length == 0) return e;
+        const string prot = "Protected: ";
+        return e.StartsWith(prot, StringComparison.Ordinal) ? L.F("Protected: {0}", L.T(e[prot.Length..])) : L.T(e);
+    }
+
     void ShowReport(TraceRemovalReport report, TraceRemover remover)
     {
         var failed = report.Outcomes.Where(o => !o.Done).ToList();
-        var extra = failed.Count == 0 ? "" : $" {failed.Count} not removed ({failed[0].Error?.TrimEnd('.')}).";
-        var bytes = report.Bytes > 0 ? $", {Fmt.Bytes(report.Bytes)}" : "";
+        var extra = failed.Count == 0 ? "" : " " + L.F("{0} not removed ({1}).", failed.Count, TrError(failed[0].Error));
+        var done = Fmt.Count(report.Done, "item");
         if (report.DryRun)
         {
-            S.Toasts.Show($"Dry run: would remove {Fmt.Count(report.Done, "item")}{bytes}.{extra} Nothing changed.", "Turn off dry run", () => S.Navigation.Go("settings"));
+            var dryMsg = report.Bytes > 0 ? L.F("Dry run: would remove {0}, {1}.", done, Fmt.Bytes(report.Bytes)) : L.F("Dry run: would remove {0}.", done);
+            S.Toasts.Show(dryMsg + extra + " " + L.T("Nothing changed."), L.T("Turn off dry run"), () => S.Navigation.Go("settings"));
             return;
         }
-        var msg = $"Removed {Fmt.Count(report.Done, "item")}{bytes}.{extra}";
+        var msg = (report.Bytes > 0 ? L.F("Removed {0}, {1}.", done, Fmt.Bytes(report.Bytes)) : L.F("Removed {0}.", done)) + extra;
         if (report.CanUndo)
-            S.Toasts.Show(msg, "Undo", () => _ = UndoAsync(report, remover), "Show backups",
+            S.Toasts.Show(msg, L.T("Undo"), () => _ = UndoAsync(report, remover), L.T("Show backups"),
                 () => { if (report.Undo?.Folder is { } f && Directory.Exists(f)) ShellActions.Reveal(f); else S.RecycleBin.Reveal(); },
                 isError: report.Done == 0, seconds: 14);
         else
@@ -769,8 +783,9 @@ public sealed partial class UninstallerViewModel : ObservableObject
             Module = "uninstaller", Mode = "action", Succeeded = restored, Failed = notRestored + errors.Count,
             Errors = errors.Select(e => new OperationError("undo", e)).ToList(), Title = "Undo trace removal",
         });
-        S.Toasts.Show(errors.Count == 0 && notRestored == 0 ? $"Put back {Fmt.Count(restored, "item")}."
-            : $"Put back {restored}; {notRestored + errors.Count} could not be restored" + (errors.Count > 0 ? $" ({errors[0]})." : "."),
+        S.Toasts.Show(errors.Count == 0 && notRestored == 0 ? L.F("Put back {0}.", Fmt.Count(restored, "item"))
+            : errors.Count > 0 ? L.F("Put back {0}; {1} could not be restored ({2}).", restored, notRestored + errors.Count, L.T(errors[0]))
+            : L.F("Put back {0}; {1} could not be restored.", restored, notRestored + errors.Count),
             isError: errors.Count + notRestored > 0);
         Apply(await Task.Run(() => Read(CancellationToken.None)));
     }
@@ -788,8 +803,8 @@ public sealed partial class UninstallerViewModel : ObservableObject
         {
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "Choose a setup program to install and track",
-                Filter = "Setup programs (*.exe;*.msi)|*.exe;*.msi",
+                Title = L.T("Choose a setup program to install and track"),
+                Filter = L.T("Setup programs") + " (*.exe;*.msi)|*.exe;*.msi",
                 CheckFileExists = true,
             };
             setup = dlg.ShowDialog() == true ? dlg.FileName : null;
@@ -798,18 +813,18 @@ public sealed partial class UninstallerViewModel : ObservableObject
         var file = Path.GetFileName(setup);
         var notes = new List<string>
         {
-            "Close other setups and updates first: what they create would be recorded too.",
-            "Only names are recorded (folders, files, shortcuts, registry keys and values, services, tasks, firewall rules), never file contents.",
-            "With administrator rights, Install Tracker watches the setup itself with Windows event tracing. Without them, CleanAnalog compares two snapshots instead.",
+            L.T("Close other setups and updates first: what they create would be recorded too."),
+            L.T("Only names are recorded (folders, files, shortcuts, registry keys and values, services, tasks, firewall rules), never file contents."),
+            L.T("With administrator rights, Install Tracker watches the setup itself with Windows event tracing. Without them, CleanAnalog compares two snapshots instead."),
         };
-        if (S.Settings.DryRun) notes.Add("Dry run only affects removals. The setup itself runs normally.");
-        if (S.IsDemo) notes.Add("Demo: installs a pretend program on the demo machine.");
+        if (S.Settings.DryRun) notes.Add(L.T("Dry run only affects removals. The setup itself runs normally."));
+        if (S.IsDemo) notes.Add(L.T("Demo: installs a pretend program on the demo machine."));
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = $"Install and track {file}?",
-            Message = "CleanAnalog records what the setup creates and remembers it. Uninstalling the program later removes exactly that.",
+            Title = L.F("Install and track {0}?", file),
+            Message = L.T("CleanAnalog records what the setup creates and remembers it. Uninstalling the program later removes exactly that."),
             Notes = notes,
-            ConfirmText = "Run setup",
+            ConfirmText = L.T("Run setup"),
         });
         if (!ok) return;
 
@@ -821,20 +836,20 @@ public sealed partial class UninstallerViewModel : ObservableObject
         try
         {
             if (await TraceInstallAsync(setup, file, cmd)) return;
-            BusyText = "Taking the first snapshot…";
+            BusyText = L.T("Taking the first snapshot…");
             var before = await Task.Run(async () => InstallTracker.Take(await TrackerSourcesAsync(), CancellationToken.None));
-            BusyText = $"{file} is running. Finish its steps…";
+            BusyText = L.F("{0} is running. Finish its steps…", file);
             var (_, error) = await p.Installer.RunAsync(cmd);
-            if (error != null) { S.Toasts.Error($"{file} did not run. {error}"); return; }
+            if (error != null) { S.Toasts.Error(L.F("{0} did not run. {1}", file, L.T(error))); return; }
             var done = await S.Dialogs.ConfirmAsync(new ConfirmRequest
             {
-                Title = "Has the setup finished?",
-                Message = "Some setups keep working after their window closes. When it is completely done, take the second snapshot.",
-                ConfirmText = "Done, take snapshot",
-                CancelText = "Stop tracking",
+                Title = L.T("Has the setup finished?"),
+                Message = L.T("Some setups keep working after their window closes. When it is completely done, take the second snapshot."),
+                ConfirmText = L.T("Done, take snapshot"),
+                CancelText = L.T("Stop tracking"),
             });
-            if (!done) { S.Toasts.Show("Tracking stopped. Nothing was saved."); return; }
-            BusyText = "Taking the second snapshot…";
+            if (!done) { S.Toasts.Show(L.T("Tracking stopped. Nothing was saved.")); return; }
+            BusyText = L.T("Taking the second snapshot…");
             var after = await Task.Run(async () => InstallTracker.Take(await TrackerSourcesAsync(), CancellationToken.None));
             var diff = InstallTracker.Diff(before, after, S.Env);
             var snap = await Task.Run(() => Read(CancellationToken.None));
@@ -842,7 +857,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
             if (news.Count == 0)
             {
                 Apply(snap);
-                S.Toasts.Show($"No new program appeared in Installed apps, so nothing was saved ({Fmt.Count(diff.Count, "change")} seen).");
+                S.Toasts.Show(L.F("No new program appeared in Installed apps, so nothing was saved ({0} seen).", Fmt.Count(diff.Count, "change")));
                 return;
             }
             foreach (var a in news)
@@ -852,9 +867,9 @@ public sealed partial class UninstallerViewModel : ObservableObject
                 Module = "uninstaller", Mode = "action", Succeeded = 1, Paths = [setup], Title = "Install and track " + string.Join(", ", news.Select(n => n.Name)),
             });
             Apply(await Task.Run(() => Read(CancellationToken.None)), news[0].Id);
-            S.Toasts.Show($"Tracked {string.Join(", ", news.Select(n => n.Name))}: {Fmt.Count(diff.Count, "item")} recorded. Uninstalling it later removes exactly these.");
+            S.Toasts.Show(L.F("Tracked {0}: {1} recorded. Uninstalling it later removes exactly these.", string.Join(", ", news.Select(n => n.Name)), Fmt.Count(diff.Count, "item")));
         }
-        catch (Exception ex) { S.Toasts.Error("Install and track failed: " + ex.Message); }
+        catch (Exception ex) { S.Toasts.Error(L.F("Install and track failed: {0}", ex.Message)); }
         finally { IsBusy = false; BusyText = ""; }
     }
 
@@ -884,7 +899,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
     {
         if (row == null) return;
         if (row.Trace.IsFile) ShellActions.Reveal(row.Trace.Target);
-        else { ShellActions.CopyText(row.Trace.Target); S.Toasts.Show("Copied " + row.Trace.Target); }
+        else { ShellActions.CopyText(row.Trace.Target); S.Toasts.Show(L.F("Copied {0}", row.Trace.Target)); }
     }
 
     [RelayCommand] void OpenLeftovers() => S.Navigation.Go("leftovers");

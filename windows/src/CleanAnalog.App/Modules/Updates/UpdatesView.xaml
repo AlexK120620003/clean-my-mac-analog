@@ -4,6 +4,7 @@
              xmlns:c="clr-namespace:CleanAnalog.App.Controls"
              xmlns:t="clr-namespace:CleanAnalog.App.Theme"
              xmlns:local="clr-namespace:CleanAnalog.App.Modules.Updates"
+             xmlns:l="clr-namespace:CleanAnalog.App.Localization"
              x:Name="Root">
     <UserControl.Resources>
         <t:VisibleConverter x:Key="Vis" />
@@ -15,29 +16,29 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <c:ModuleHeader Title="Updates" Subtitle="Newer versions of your apps from winget, Chocolatey and Scoop." Status="{Binding StatusText}">
+        <c:ModuleHeader Title="{l:T Updates}" Subtitle="{l:T 'Newer versions of your apps from winget, Chocolatey and Scoop.'}" Status="{Binding StatusText}">
             <c:ModuleHeader.Actions>
                 <Button Style="{StaticResource Button.Secondary}" Command="{Binding ScanCommand}" Visibility="{Binding HasResults, Converter={StaticResource Vis}}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72C;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
-                        <TextBlock Text="Check again" />
+                        <TextBlock Text="{l:T 'Check again'}" />
                     </StackPanel>
                 </Button>
             </c:ModuleHeader.Actions>
         </c:ModuleHeader>
 
-        <c:EmptyState Grid.Row="1" x:Name="Empty" Glyph="&#xE895;" Title="Not checked yet"
-                      Message="Asks winget, and Chocolatey or Scoop if you use them, which apps have a newer version. Nothing is installed until you click Update on an app.">
+        <c:EmptyState Grid.Row="1" x:Name="Empty" Glyph="&#xE895;" Title="{l:T 'Not checked yet'}"
+                      Message="{l:T 'Asks winget, and Chocolatey or Scoop if you use them, which apps have a newer version. Nothing is installed until you click Update on an app.'}">
             <c:EmptyState.Action>
-                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="Check for updates" Padding="22,8" />
+                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="{l:T 'Check for updates'}" Padding="22,8" />
             </c:EmptyState.Action>
         </c:EmptyState>
 
         <StackPanel Grid.Row="1" x:Name="Scanning" VerticalAlignment="Center" HorizontalAlignment="Center" Width="420">
-            <TextBlock Style="{StaticResource Text.Headline}" Text="Checking…" HorizontalAlignment="Center" />
+            <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T Checking…}" HorizontalAlignment="Center" />
             <ProgressBar Margin="0,14,0,0" IsIndeterminate="True" />
             <TextBlock Style="{StaticResource Text.Caption}" Margin="0,10,0,0" TextAlignment="Center" Text="{Binding ProgressText}" />
-            <Button Style="{StaticResource Button.Secondary}" Content="Cancel" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Cancel}" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,8,0,0" />
         </StackPanel>
 
         <Grid Grid.Row="1" x:Name="Results">
@@ -51,12 +52,12 @@
                     <Border Style="{StaticResource Card}" Padding="20" Visibility="{Binding AllUpToDate, Converter={StaticResource Vis}}" Margin="0,0,0,14">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE73E;" FontSize="22" Foreground="{DynamicResource RiskSafe}" Margin="0,0,14,0" VerticalAlignment="Center" />
-                            <TextBlock Style="{StaticResource Text.Secondary}" VerticalAlignment="Center" Text="Every app that winget and your other package managers know about is on its newest version." TextWrapping="Wrap" TextTrimming="None" />
+                            <TextBlock Style="{StaticResource Text.Secondary}" VerticalAlignment="Center" Text="{l:T 'Every app that winget and your other package managers know about is on its newest version.'}" TextWrapping="Wrap" TextTrimming="None" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Callout}" Background="{DynamicResource RiskReviewSoft}" Visibility="{Binding NothingChecked, Converter={StaticResource Vis}}" Margin="0,0,0,14">
                         <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" TextTrimming="None"
-                                   Text="winget is not available on this PC. Install App Installer from the Microsoft Store to check apps for updates here." />
+                                   Text="{l:T 'winget is not available on this PC. Install App Installer from the Microsoft Store to check apps for updates here.'}" />
                     </Border>
 
                     <Border Style="{StaticResource Card}" Padding="6" Visibility="{Binding HasRows, Converter={StaticResource Vis}}">
@@ -66,7 +67,7 @@
                                     <Border Padding="12,10" BorderBrush="{DynamicResource Separator}" BorderThickness="0,0,0,1" Background="Transparent">
                                         <Border.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Copy package id" Command="{Binding DataContext.CopyIdCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{l:T 'Copy package id'}" Command="{Binding DataContext.CopyIdCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <Grid>
@@ -74,7 +75,7 @@
                                                 <ColumnDefinition Width="34" />
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="130" />
+                                                <ColumnDefinition Width="Auto" MinWidth="130" />
                                             </Grid.ColumnDefinitions>
                                             <Border Width="26" Height="26" CornerRadius="6" Background="{DynamicResource AccentSoft}" VerticalAlignment="Top" HorizontalAlignment="Left">
                                                 <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE896;" FontSize="13" Foreground="{DynamicResource AccentText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -107,7 +108,7 @@
                         </ItemsControl>
                     </Border>
 
-                    <TextBlock Style="{StaticResource Text.SectionLabel}" Text="Sources" Margin="0,18,0,6" />
+                    <TextBlock Style="{StaticResource Text.SectionLabel}" Text="{l:T Sources}" Margin="0,18,0,6" />
                     <Border Style="{StaticResource Card}" Padding="16,10">
                         <ItemsControl ItemsSource="{Binding Sources}">
                             <ItemsControl.ItemTemplate>
@@ -129,7 +130,7 @@
                         </ItemsControl>
                     </Border>
 
-                    <TextBlock Style="{StaticResource Text.SectionLabel}" Text="Windows and Store apps" Margin="0,18,0,6" />
+                    <TextBlock Style="{StaticResource Text.SectionLabel}" Text="{l:T 'Windows and Store apps'}" Margin="0,18,0,6" />
                     <Border Style="{StaticResource Card}" Padding="16,12">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -137,10 +138,10 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" TextTrimming="None" VerticalAlignment="Center"
-                                       Text="Windows itself, drivers and most Store apps update on their own through Windows Update and the Microsoft Store." />
+                                       Text="{l:T 'Windows itself, drivers and most Store apps update on their own through Windows Update and the Microsoft Store.'}" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
-                                <Button Style="{StaticResource Button.Secondary}" Content="Open Windows Update" Command="{Binding OpenWindowsUpdateCommand}" Margin="0,0,8,0" />
-                                <Button Style="{StaticResource Button.Secondary}" Content="Store updates" Command="{Binding OpenStoreUpdatesCommand}" />
+                                <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Open Windows Update'}" Command="{Binding OpenWindowsUpdateCommand}" Margin="0,0,8,0" />
+                                <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Store updates'}" Command="{Binding OpenStoreUpdatesCommand}" />
                             </StackPanel>
                         </Grid>
                     </Border>
