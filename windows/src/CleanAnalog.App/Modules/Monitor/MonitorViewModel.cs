@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Health;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Monitoring;
 using CleanAnalog.Platform.Monitoring;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -28,7 +29,7 @@ public sealed partial class ProcessRow : ObservableObject
         Name = p.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? p.Name[..^4] : p.Name;
         CpuText = p.CpuPercent is { } c ? (c < 0.05 ? "0" : c.ToString(c < 10 ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture)) + "%" : "";
         MemoryText = p.MemoryBytes is { } m ? Fmt.Bytes(m) : "";
-        ProtectedReason = p.ProtectedReason;
+        ProtectedReason = p.ProtectedReason is { } why ? L.T(why) : null;
     }
 }
 
@@ -150,43 +151,43 @@ public sealed partial class MonitorViewModel : ObservableObject
         // CPU
         _cpu.Add(s.Cpu.Total);
         CpuValue = Fmt.Percent(s.Cpu.Total);
-        CpuDetail = $"User {Fmt.Percent(s.Cpu.User)} · System {Fmt.Percent(s.Cpu.Kernel)}";
-        CpuQueue = s.Cpu.QueueLength is { } q ? $"{q:0} waiting for a core" : "";
+        CpuDetail = L.F("User {0} · System {1}", Fmt.Percent(s.Cpu.User), Fmt.Percent(s.Cpu.Kernel));
+        CpuQueue = s.Cpu.QueueLength is { } q ? L.F("{0:0} waiting for a core", q) : "";
         CpuGraph = _cpu.Values;
         CoreLoads = s.Cpu.PerCore;
-        CoresText = s.Cpu.PerCore.Count > 0 ? $"{s.Cpu.PerCore.Count} logical cores" : "";
+        CoresText = s.Cpu.PerCore.Count > 0 ? L.F("{0} logical cores", s.Cpu.PerCore.Count) : "";
 
         // Memory
         var m = s.Memory;
         _mem.Add(m.UsedFraction);
-        MemValue = $"{Fmt.Bytes(m.Used)} of {Fmt.Bytes(m.Total)}";
-        MemPressure = m.Pressure.Label();
+        MemValue = L.F("{0} of {1}", Fmt.Bytes(m.Used), Fmt.Bytes(m.Total));
+        MemPressure = L.F("Pressure: {0}", m.Pressure.Label());
         MemBrush = m.Pressure switch { MemoryPressure.Normal => "RiskSafe", MemoryPressure.Warning => "RiskReview", _ => "RiskCaution" };
-        MemDetail = $"{Fmt.Percent(m.UsedFraction)} in use, {Fmt.Bytes(m.Available)} available";
-        MemCommit = m.CommitLimit > 0 ? $"{Fmt.Bytes(m.CommitTotal)} of {Fmt.Bytes(m.CommitLimit)}" : "—";
+        MemDetail = L.F("{0} in use, {1} available", Fmt.Percent(m.UsedFraction), Fmt.Bytes(m.Available));
+        MemCommit = m.CommitLimit > 0 ? L.F("{0} of {1}", Fmt.Bytes(m.CommitTotal), Fmt.Bytes(m.CommitLimit)) : "—";
         MemCached = m.Cached > 0 ? Fmt.Bytes(m.Cached) : "—";
         MemCompressed = m.Compressed > 0 ? Fmt.Bytes(m.Compressed) : "—";
-        MemPageFile = m.PageFileUsed is { } pu && m.PageFileTotal is { } pt && pt > 0 ? $"{Fmt.Bytes(pu)} of {Fmt.Bytes(pt)}" : "—";
+        MemPageFile = m.PageFileUsed is { } pu && m.PageFileTotal is { } pt && pt > 0 ? L.F("{0} of {1}", Fmt.Bytes(pu), Fmt.Bytes(pt)) : "—";
         MemGraph = _mem.Values;
 
         // Disk
         if (s.Disk is { } d)
         {
             _read.Add(d.ReadPerSec); _write.Add(d.WritePerSec);
-            DiskValue = $"R {Rate(d.ReadPerSec)} · W {Rate(d.WritePerSec)}";
+            DiskValue = L.F("R {0} · W {1}", Rate(d.ReadPerSec), Rate(d.WritePerSec));
             ReadGraph = _read.Values; WriteGraph = _write.Values;
         }
-        else DiskValue = "Not available";
+        else DiskValue = L.T("Not available");
 
         // Network
         if (s.Network is { } n)
         {
             _rx.Add(n.RxPerSec); _tx.Add(n.TxPerSec);
             NetValue = $"↓ {Rate(n.RxPerSec)} · ↑ {Rate(n.TxPerSec)}";
-            NetDetail = $"Received {Fmt.Bytes(n.TotalRx)}, sent {Fmt.Bytes(n.TotalTx)}" + (n.Ipv4 != null ? $" · {n.InterfaceName} {n.Ipv4}" : "");
+            NetDetail = L.F("Received {0}, sent {1}", Fmt.Bytes(n.TotalRx), Fmt.Bytes(n.TotalTx)) + (n.Ipv4 != null ? $" · {n.InterfaceName} {n.Ipv4}" : "");
             RxGraph = _rx.Values; TxGraph = _tx.Values;
         }
-        else NetValue = "Not available";
+        else NetValue = L.T("Not available");
 
         // Battery
         var b = s.Battery;
@@ -195,14 +196,14 @@ public sealed partial class MonitorViewModel : ObservableObject
         {
             BatteryValue = b.Percent is { } p ? $"{p}%" : "—";
             BatteryFraction = (b.Percent ?? 0) / 100.0;
-            BatteryStatus = b.StatusText + (b.BatterySaver ? " · Battery saver on" : "");
-            BatteryHealth = b.Health is { } h ? Fmt.Percent(Math.Min(1, h)) : "Unknown";
-            BatteryHealthNote = b.Health is < 0.8 ? "Below 80%: replacement recommended." : b.Health != null ? "Capacity compared with new." : "Windows does not report it for this battery.";
-            BatteryCycles = b.Cycles is { } c ? c.ToString() : "Not reported";
-            BatteryCapacity = b.FullCapacity is { } f && b.DesignCapacity is { } dc ? $"{f:N0} of {dc:N0} mWh" : "—";
+            BatteryStatus = b.StatusText + (b.BatterySaver ? " · " + L.T("Battery saver on") : "");
+            BatteryHealth = b.Health is { } h ? Fmt.Percent(Math.Min(1, h)) : L.T("Unknown");
+            BatteryHealthNote = b.Health is < 0.8 ? L.T("Below 80%: replacement recommended.") : b.Health != null ? L.T("Capacity compared with new.") : L.T("Windows does not report it for this battery.");
+            BatteryCycles = b.Cycles is { } c ? c.ToString() : L.T("Not reported");
+            BatteryCapacity = b.FullCapacity is { } f && b.DesignCapacity is { } dc ? L.F("{0:N0} of {1:N0} mWh", f, dc) : "—";
         }
 
-        Uptime = $"Up {UptimeText(s.Uptime)} since the last restart";
+        Uptime = L.F("Up {0} since the last restart", UptimeText(s.Uptime));
 
         // Processes
         var top = (Sort == ProcessSort.Cpu
@@ -227,8 +228,8 @@ public sealed partial class MonitorViewModel : ObservableObject
     partial void OnSortChanged(ProcessSort value) => OnPropertyChanged(nameof(SortByCpu));
     public bool SortByCpu { get => Sort == ProcessSort.Cpu; set => Sort = value ? ProcessSort.Cpu : ProcessSort.Memory; }
 
-    static string Rate(double bytesPerSec) => Fmt.Bytes((long)bytesPerSec) + "/s";
-    static string UptimeText(TimeSpan t) => t.TotalDays >= 1 ? $"{(int)t.TotalDays} d {t.Hours} h" : t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes} min" : $"{t.Minutes} min";
+    static string Rate(double bytesPerSec) => L.F("{0}/s", Fmt.Bytes((long)bytesPerSec));
+    static string UptimeText(TimeSpan t) => t.TotalDays >= 1 ? L.F("{0} d {1} h", (int)t.TotalDays, t.Hours) : t.TotalHours >= 1 ? L.F("{0} h {1} min", (int)t.TotalHours, t.Minutes) : L.F("{0} min", t.Minutes);
 
     // ---------- Quit ----------
 
@@ -236,37 +237,37 @@ public sealed partial class MonitorViewModel : ObservableObject
     async Task QuitAsync(ProcessRow? row)
     {
         if (row == null || !row.CanQuit) return;
-        string[] warn = ProtectedProcesses.NeedsWarning(row.Name) ? ["The taskbar and desktop disappear until Explorer starts again."] : [];
+        string[] warn = ProtectedProcesses.NeedsWarning(row.Name) ? [L.T("The taskbar and desktop disappear until Explorer starts again.")] : [];
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = $"Quit {row.Name}?",
-            Message = "The program is asked to close, and it may ask you about unsaved work.",
+            Title = L.F("Quit {0}?", row.Name),
+            Message = L.T("The program is asked to close, and it may ask you about unsaved work."),
             Notes = warn,
-            ConfirmText = "Quit",
+            ConfirmText = L.T("Quit"),
         });
         if (!ok) return;
         var done = Control.Quit(row.Pid);
-        S.Toasts.Show(done ? $"Asked {row.Name} to quit." + (S.IsDemo ? " Demo data: nothing was closed." : "")
-                           : $"{row.Name} has no window to close. Use Force Quit if it does not respond.");
+        S.Toasts.Show(done ? L.F("Asked {0} to quit.", row.Name) + (S.IsDemo ? " " + L.T("Demo data: nothing was closed.") : "")
+                           : L.F("{0} has no window to close. Use Force Quit if it does not respond.", row.Name));
     }
 
     [RelayCommand]
     async Task ForceQuitAsync(ProcessRow? row)
     {
         if (row == null || !row.CanQuit) return;
-        var notes = new List<string> { "Unsaved changes in this process will be lost." };
-        if (ProtectedProcesses.NeedsWarning(row.Name)) notes.Add("The taskbar and desktop disappear until Explorer starts again.");
+        var notes = new List<string> { L.T("Unsaved changes in this process will be lost.") };
+        if (ProtectedProcesses.NeedsWarning(row.Name)) notes.Add(L.T("The taskbar and desktop disappear until Explorer starts again."));
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = $"Force quit {row.Name}?",
-            Message = "The process is stopped right away.",
+            Title = L.F("Force quit {0}?", row.Name),
+            Message = L.T("The process is stopped right away."),
             Notes = notes,
-            ConfirmText = "Force Quit",
+            ConfirmText = L.T("Force Quit"),
             Destructive = true,
         });
         if (!ok) return;
         var done = Control.ForceQuit(row.Pid);
-        S.Toasts.Show(done ? $"Stopped {row.Name}." + (S.IsDemo ? " Demo data: nothing was closed." : "") : $"Could not stop {row.Name}. It may need administrator rights.",
+        S.Toasts.Show(done ? L.F("Stopped {0}.", row.Name) + (S.IsDemo ? " " + L.T("Demo data: nothing was closed.") : "") : L.F("Could not stop {0}. It may need administrator rights.", row.Name),
             isError: !done);
     }
 }

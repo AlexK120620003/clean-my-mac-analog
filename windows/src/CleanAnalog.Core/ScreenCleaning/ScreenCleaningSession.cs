@@ -1,3 +1,5 @@
+using CleanAnalog.Core.Localization;
+
 namespace CleanAnalog.Core.ScreenCleaning;
 
 /// <summary>How long a session lasts. Capped at five minutes on purpose: the timer is the exit that always works.</summary>
@@ -13,7 +15,7 @@ public static class ScreenCleaningDurations
 {
     public const ScreenCleaningDuration Default = ScreenCleaningDuration.OneMinute;
     public static IReadOnlyList<ScreenCleaningDuration> All { get; } = Enum.GetValues<ScreenCleaningDuration>();
-    public static string Title(this ScreenCleaningDuration d) => (int)d < 60 ? $"{(int)d} sec" : $"{(int)d / 60} min";
+    public static string Title(this ScreenCleaningDuration d) => (int)d < 60 ? L.F("{0} sec", (int)d) : L.F("{0} min", (int)d / 60);
 }
 
 public enum ScreenCleaningEndReason
@@ -103,10 +105,10 @@ public sealed class ScreenCleaningSession
     /// <summary>How the last session ended, for the screen afterwards.</summary>
     public static string EndText(ScreenCleaningEndReason r) => r switch
     {
-        ScreenCleaningEndReason.Timer => "The last session ended when the timer ran out.",
-        ScreenCleaningEndReason.ExitKeyHeld => "The last session ended when you held Esc.",
-        ScreenCleaningEndReason.FinishButton => "The last session ended with the Finish button.",
-        ScreenCleaningEndReason.InputLockLost => "The last session ended because Windows released the keyboard lock.",
-        _ => "The last session ended because the displays, sleep or the user session changed.",
+        ScreenCleaningEndReason.Timer => L.T("The last session ended when the timer ran out."),
+        ScreenCleaningEndReason.ExitKeyHeld => L.T("The last session ended when you held Esc."),
+        ScreenCleaningEndReason.FinishButton => L.T("The last session ended with the Finish button."),
+        ScreenCleaningEndReason.InputLockLost => L.T("The last session ended because Windows released the keyboard lock."),
+        _ => L.T("The last session ended because the displays, sleep or the user session changed."),
     };
 }

@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using CleanAnalog.Core.Apps;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Services;
 
@@ -93,7 +94,7 @@ public sealed class StartupScanner(PathEnvironment env, IRegistryReader registry
     {
         var items = new List<StartupItem>();
         var problems = new List<string>();
-        progress?.Report("Reading Run keys…");
+        progress?.Report(L.T("Reading Run keys…"));
         foreach (var (hive, view, label, slotKey) in new[]
         {
             (RegHive.CurrentUser, RegView.Default, @"HKCU\" + RunPath, StartupApproved.Run),
@@ -144,14 +145,14 @@ public sealed class StartupScanner(PathEnvironment env, IRegistryReader registry
             }
         }
 
-        progress?.Report("Reading Startup folders…");
+        progress?.Report(L.T("Reading Startup folders…"));
         foreach (var (folder, hive, all) in new[] { (UserStartupFolder(env), RegHive.CurrentUser, false), (CommonStartupFolder(env), RegHive.LocalMachine, true) })
         {
             if (!Directory.Exists(folder)) continue;
             var approved = registry.Values(hive, StartupApproved.StartupFolder, hive == RegHive.LocalMachine ? RegView.Registry64 : RegView.Default);
             IEnumerable<string> files;
             try { files = Directory.EnumerateFiles(folder).ToList(); }
-            catch (Exception) { problems.Add($"{env.Pretty(folder)} could not be read."); continue; }
+            catch (Exception) { problems.Add(L.F("{0} could not be read.", env.Pretty(folder))); continue; }
             foreach (var file in files)
             {
                 var fileName = Path.GetFileName(file);
@@ -185,12 +186,12 @@ public sealed class StartupScanner(PathEnvironment env, IRegistryReader registry
         }
 
         int hiddenTasks = 0;
-        progress?.Report("Reading scheduled tasks…");
+        progress?.Report(L.T("Reading scheduled tasks…"));
         try
         {
             var schtasks = Path.Combine(env.Windows, "System32", "schtasks.exe");
             var r = await commands.RunAsync(schtasks, ["/query", "/xml"], TimeSpan.FromMinutes(1), ct);
-            if (r.StdOut.Length == 0 && !r.Ok) problems.Add("Scheduled tasks could not be read.");
+            if (r.StdOut.Length == 0 && !r.Ok) problems.Add(L.T("Scheduled tasks could not be read."));
             foreach (var t in ScheduledTaskXml.Parse(r.StdOut))
             {
                 if (!t.AtLogon && !t.AtBoot) continue;
@@ -212,12 +213,12 @@ public sealed class StartupScanner(PathEnvironment env, IRegistryReader registry
             }
         }
         catch (OperationCanceledException) { throw; }
-        catch { problems.Add("Scheduled tasks could not be read."); }
+        catch { problems.Add(L.T("Scheduled tasks could not be read.")); }
 
         int hiddenServices = 0;
         if (services != null)
         {
-            progress?.Report("Reading services…");
+            progress?.Report(L.T("Reading services…"));
             try
             {
                 foreach (var s in services.AutoStart())
@@ -248,7 +249,7 @@ public sealed class StartupScanner(PathEnvironment env, IRegistryReader registry
                     items.Add(exe == null ? item : WithProgram(item, Environment.ExpandEnvironmentVariables(exe), cmd!.Arguments));
                 }
             }
-            catch (Exception) { problems.Add("Services could not be read."); }
+            catch (Exception) { problems.Add(L.T("Services could not be read.")); }
         }
         return new StartupScanResult(items, hiddenTasks, hiddenServices, problems);
     }

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using CleanAnalog.App.Modules.Common;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Security;
@@ -31,17 +32,17 @@ public sealed class AutorunRow(AutorunEntry e)
 {
     public AutorunEntry Entry { get; } = e;
     public string Name => Entry.Name;
-    public string Where => SourceLabel(Entry.Source) + " · " + Entry.Location;
+    public string Where => L.T(SourceLabel(Entry.Source)) + " · " + Entry.Location;
     public string? Command => Entry.Command;
     public string? Concern => Entry.Concern;
     public bool HasConcern => Entry.Concern != null;
     public string Signature => Entry.Signature switch
     {
-        null => Entry.Program == null ? "" : "Signature not checked",
-        { Signed: false } => "Not signed",
-        { Valid: false } => "Signature not valid" + (Entry.Signature.Signer is { } s ? $" ({s})" : ""),
-        { Signer: { } s } => "Signed by " + s,
-        _ => "Signed",
+        null => Entry.Program == null ? "" : L.T("Signature not checked"),
+        { Signed: false } => L.T("Not signed"),
+        { Valid: false } => L.T("Signature not valid") + (Entry.Signature.Signer is { } s ? $" ({s})" : ""),
+        { Signer: { } s } => L.F("Signed by {0}", s),
+        _ => L.T("Signed"),
     };
     public bool CanCheckOnline => Entry.Program != null && Entry.ProgramExists != false;
     public bool CanReveal => Entry.Program != null && Entry.ProgramExists != false;
@@ -79,12 +80,12 @@ public sealed partial class SecurityViewModel : ObservableObject
     public bool IsNotScanned => State == ScreenState.NotScanned;
     public bool IsScanning => State == ScreenState.Scanning;
     public bool IsResults => State == ScreenState.Results;
-    public string Disclaimer => SecurityEvaluator.Disclaimer;
+    public string Disclaimer => L.T(SecurityEvaluator.Disclaimer);
     public ObservableCollection<CheckRow> Checks { get; } = [];
     public ObservableCollection<AutorunRow> Autoruns { get; } = [];
     IReadOnlyList<AutorunEntry> _all = [];
-    public string ConcernsTab => $"To look at ({_all.Count(a => a.Concern != null)})";
-    public string AllTab => $"All ({_all.Count})";
+    public string ConcernsTab => L.F("To look at ({0})", _all.Count(a => a.Concern != null));
+    public string AllTab => L.F("All ({0})", _all.Count);
     public bool NoConcerns => IsResults && !ShowAll && _all.All(a => a.Concern == null);
 
     partial void OnStateChanged(ScreenState value) { OnPropertyChanged(nameof(IsNotScanned)); OnPropertyChanged(nameof(IsScanning)); OnPropertyChanged(nameof(IsResults)); OnPropertyChanged(nameof(NoConcerns)); }
@@ -111,7 +112,7 @@ public sealed partial class SecurityViewModel : ObservableObject
         catch (Exception ex)
         {
             State = previous == ScreenState.Results ? previous : ScreenState.NotScanned;
-            S.Toasts.Error("Security check failed: " + ex.Message);
+            S.Toasts.Error(L.F("Security check failed: {0}", ex.Message));
         }
     }
 
@@ -121,9 +122,9 @@ public sealed partial class SecurityViewModel : ObservableObject
         _all = autoruns;
         var off = checks.Count(c => c.Status == CheckStatus.Off);
         var concerns = autoruns.Count(a => a.Concern != null);
-        Summary = (off == 0 ? $"All {checks.Count(c => c.Status == CheckStatus.On)} checks that could be read are on." : $"{Fmt.Count(off, "protection")} off.") +
-                  (concerns > 0 ? $" {Fmt.Count(concerns, "startup entry", "startup entries")} worth a look." : " Nothing unusual starts by itself.");
-        StatusText = $"Checked {Fmt.Ago(DateTimeOffset.Now)}" + (S.IsDemo ? " · demo data" : "");
+        Summary = (off == 0 ? L.F("All {0} checks that could be read are on.", checks.Count(c => c.Status == CheckStatus.On)) : L.F("{0} off.", Fmt.Count(off, "protection"))) + " " +
+                  (concerns > 0 ? L.F("{0} worth a look.", Fmt.Count(concerns, "startup entry", "startup entries")) : L.T("Nothing unusual starts by itself."));
+        StatusText = L.F("Checked {0}", Fmt.Ago(DateTimeOffset.Now)) + (S.IsDemo ? " · " + L.T("demo data") : "");
         // Pick the tab on the first check only; a rescan keeps the tab the user chose.
         if (!_tabChosen) ShowAll = concerns == 0;
         _tabChosen = true;
@@ -159,10 +160,10 @@ public sealed partial class SecurityViewModel : ObservableObject
         var e = row.Entry;
         ShellActions.CopyText(string.Join(Environment.NewLine, new[]
         {
-            $"Name: {e.Name}", $"Where: {AutorunRow.SourceLabel(e.Source)} · {e.Location}", e.Command != null ? $"Command: {e.Command}" : null,
-            e.Program != null ? $"Program: {e.Program}" : null, row.Signature.Length > 0 ? $"Signature: {row.Signature}" : null, e.Concern != null ? $"Why: {e.Concern}" : null,
+            L.F("Name: {0}", e.Name), L.F("Where: {0}", row.Where), e.Command != null ? L.F("Command: {0}", e.Command) : null,
+            e.Program != null ? L.F("Program: {0}", e.Program) : null, row.Signature.Length > 0 ? L.F("Signature: {0}", row.Signature) : null, e.Concern != null ? L.F("Why: {0}", e.Concern) : null,
         }.Where(l => l != null)));
-        S.Toasts.Show("Details copied.");
+        S.Toasts.Show(L.T("Details copied."));
     }
 
     [RelayCommand]
@@ -171,10 +172,10 @@ public sealed partial class SecurityViewModel : ObservableObject
         if (row?.Entry.Program is not { } program) return;
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = "Look this file up on VirusTotal?",
-            Message = $"CleanAnalog computes the file's SHA-256 fingerprint and opens VirusTotal's page for it in your browser. Only the fingerprint is sent, never the file.",
+            Title = L.T("Look this file up on VirusTotal?"),
+            Message = L.T("CleanAnalog computes the file's SHA-256 fingerprint and opens VirusTotal's page for it in your browser. Only the fingerprint is sent, never the file."),
             Notes = [program],
-            ConfirmText = "Open VirusTotal",
+            ConfirmText = L.T("Open VirusTotal"),
         });
         if (!ok) return;
         string? hash = null;
@@ -186,9 +187,9 @@ public sealed partial class SecurityViewModel : ObservableObject
                 return Convert.ToHexString(SHA256.HashData(f)).ToLowerInvariant();
             });
         }
-        catch (Exception ex) { S.Toasts.Error("Could not read the file: " + ex.Message); return; }
+        catch (Exception ex) { S.Toasts.Error(L.F("Could not read the file: {0}", ex.Message)); return; }
         ShellActions.Open("https://www.virustotal.com/gui/file/" + hash);
-        S.Toasts.Show("Only the file's SHA-256 was sent.", "Copy SHA-256", () => ShellActions.CopyText(hash));
+        S.Toasts.Show(L.T("Only the file's SHA-256 was sent."), L.T("Copy SHA-256"), () => ShellActions.CopyText(hash));
     }
 
     [RelayCommand] void OpenStartupItems() => S.Navigation.Go("startup");
@@ -210,8 +211,8 @@ public sealed class SecuritySmartScan : ISmartScanSource
         Ui.Post(() => SecurityViewModel.Shared.Apply(checks, autoruns));
         var off = checks.Where(c => c.Status == CheckStatus.Off).Select(c => c.Title).ToList();
         var concerns = autoruns.Count(a => a.Concern != null);
-        var summary = (off.Count == 0 ? "Protection is on." : $"Off: {string.Join(", ", off)}.") +
-                      (concerns > 0 ? $" {Fmt.Count(concerns, "startup entry", "startup entries")} worth a look." : "");
+        var summary = (off.Count == 0 ? L.T("Protection is on.") : L.F("Off: {0}.", string.Join(", ", off))) +
+                      (concerns > 0 ? " " + L.F("{0} worth a look.", Fmt.Count(concerns, "startup entry", "startup entries")) : "");
         return (SmartScanFinding?)new SmartScanFinding(ModuleId, "Security", summary, 0, off.Count + concerns, [], off.Count + concerns > 0);
     }, ct);
 }

@@ -4,6 +4,7 @@ using System.IO;
 using CleanAnalog.App.Modules.Common;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Maintenance;
 using CleanAnalog.Core.Services;
 using CleanAnalog.Platform.Background;
@@ -23,14 +24,15 @@ public sealed partial class MaintenanceTaskRow : ObservableObject
 
     public MaintenanceTask Task { get; }
     public IReadOnlyList<MaintenanceStep> Steps { get; }
-    public string Title => Task.Title;
-    public string Summary => Task.Summary;
-    public string WhenToUse => "When to use: " + Task.WhenToUse;
-    public string? Note => Task.Note;
+    // The catalog is English (it is journaled); the card shows it in the UI language.
+    public string Title => L.T(Task.Title);
+    public string Summary => L.T(Task.Summary);
+    public string WhenToUse => L.F("When to use: {0}", L.T(Task.WhenToUse));
+    public string? Note => Task.Note is { } n ? L.T(n) : null;
     public bool HasNote => Task.Note != null;
     public bool RequiresAdmin => Task.RequiresAdmin;
     public string Glyph => Task.Glyph;
-    public string CommandsText => string.Join("\n", Steps.Select(s => s.Display));
+    public string CommandsText => string.Join("\n", Steps.Select(s => s.DisplayUi));
 
     [ObservableProperty] bool _recommended;
     [ObservableProperty] DateTimeOffset? _lastRun;
@@ -39,7 +41,7 @@ public sealed partial class MaintenanceTaskRow : ObservableObject
     [ObservableProperty] bool _resultIsError;
     [ObservableProperty] bool _showCommands;
 
-    public string LastRunText => LastRun is { } d ? "Last run: " + Fmt.Ago(d) : "Last run: never";
+    public string LastRunText => L.F("Last run: {0}", Fmt.Ago(LastRun));
     partial void OnLastRunChanged(DateTimeOffset? value) => OnPropertyChanged(nameof(LastRunText));
     partial void OnResultChanged(string? value) => OnPropertyChanged(nameof(HasResult));
     public bool HasResult => Result != null;
@@ -99,7 +101,7 @@ public sealed partial class MaintenanceViewModel : ObservableObject
         foreach (var t in Tasks) t.Recommended = rec.Contains(t.Task.Id);
         HasAdvice = rec.Count > 0;
         Advice = advice?.Summary ?? "";
-        StatusText = rec.Count > 0 ? $"{rec.Count} recommended" : "";
+        StatusText = rec.Count > 0 ? L.F("{0} recommended", rec.Count) : "";
         S.Badges.Set("maintenance", rec.Count > 0 ? rec.Count.ToString() : null);
     }
 
@@ -132,14 +134,14 @@ public sealed partial class MaintenanceViewModel : ObservableObject
             return;
         }
         var notes = new List<string>();
-        if (t.Note != null) notes.Add(t.Note);
-        if (t.RequiresAdmin) notes.Add("Windows asks for administrator permission for this task.");
+        if (row.Note != null) notes.Add(row.Note);
+        if (t.RequiresAdmin) notes.Add(L.T("Windows asks for administrator permission for this task."));
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = t.Title + "?",
-            Message = t.Summary + "\n\nRuns: " + string.Join("; ", row.Steps.Select(s => s.Display)),
+            Title = L.F("{0}?", row.Title),
+            Message = row.Summary + "\n\n" + L.F("Runs: {0}", string.Join("; ", row.Steps.Select(s => s.DisplayUi))),
             Notes = notes,
-            ConfirmText = "Run",
+            ConfirmText = L.T("Run"),
             Destructive = t.RemovesData,
         });
         if (!ok) return;
@@ -150,7 +152,7 @@ public sealed partial class MaintenanceViewModel : ObservableObject
     {
         row.IsRunning = true;
         AnyRunning = true;
-        row.Result = dryRun ? null : (row.RequiresAdmin ? "Running. Approve the Windows prompt if it asks." : "Running…");
+        row.Result = dryRun ? null : (row.RequiresAdmin ? L.T("Running. Approve the Windows prompt if it asks.") : L.T("Running…"));
         row.ResultIsError = false;
         try
         {
@@ -159,29 +161,29 @@ public sealed partial class MaintenanceViewModel : ObservableObject
             switch (outcome.Kind)
             {
                 case MaintenanceOutcomeKind.DryRun:
-                    row.Result = "Dry run: nothing ran. These commands would run:";
-                    S.Toasts.Show($"Dry run: {row.Title} was not run.");
+                    row.Result = L.T("Dry run: nothing ran. These commands would run:");
+                    S.Toasts.Show(L.F("Dry run: {0} was not run.", row.Title));
                     break;
                 case MaintenanceOutcomeKind.Cancelled:
-                    row.Result = "Cancelled at the Windows prompt. Nothing changed.";
+                    row.Result = L.T("Cancelled at the Windows prompt. Nothing changed.");
                     break;
                 case MaintenanceOutcomeKind.Failed:
                     row.Result = outcome.Message;
                     row.ResultIsError = true;
-                    S.Toasts.Error($"{row.Title}: {outcome.Message}");
+                    S.Toasts.Error(L.F("{0}: {1}", row.Title, outcome.Message));
                     break;
                 default:
-                    row.Result = "Done" + (S.IsDemo ? " (demo: nothing ran)." : ".");
+                    row.Result = S.IsDemo ? L.T("Done (demo: nothing ran).") : L.T("Done.");
                     row.LastRun = DateTimeOffset.Now;
                     S.SetState(LastRunPrefix + row.Task.Key, row.LastRun.Value.ToString("O", CultureInfo.InvariantCulture));
-                    S.Toasts.Show($"{row.Title}: done.");
+                    S.Toasts.Show(L.F("{0}: done.", row.Title));
                     if (row.Task.RemovesData) _ = RefreshAdviceAsync();
                     break;
             }
         }
         catch (Exception ex)
         {
-            row.Result = "Failed: " + ex.Message;
+            row.Result = L.F("Failed: {0}", ex.Message);
             row.ResultIsError = true;
         }
         finally

@@ -7,6 +7,7 @@ using CleanAnalog.App.Services;
 using CleanAnalog.Core.Browsers;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Platform.Browsers;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -18,10 +19,12 @@ public sealed class ProcessRow(BrowserProcess p)
 {
     public BrowserProcess Process { get; } = p;
     public int Pid => Process.Process.Pid;
-    public string Kind => Process.KindLabel;
-    public string Explanation => Process.KindExplanation;
+    /// <summary>English kind (journal titles).</summary>
+    public string KindEnglish => Process.KindLabel;
+    public string Kind => L.T(Process.KindLabel);
+    public string Explanation => L.T(Process.KindExplanation);
     public long Memory => Process.Process.MemoryBytes;
-    public string Cpu => Process.Process.CpuTime.TotalSeconds < 60 ? $"{Process.Process.CpuTime.TotalSeconds:0} s CPU" : $"{Process.Process.CpuTime.TotalMinutes:0} min CPU";
+    public string Cpu => Process.Process.CpuTime.TotalSeconds < 60 ? L.F("{0:0} s CPU", Process.Process.CpuTime.TotalSeconds) : L.F("{0:0} min CPU", Process.Process.CpuTime.TotalMinutes);
 }
 
 public sealed partial class BrowserRow : ObservableObject
@@ -34,10 +37,10 @@ public sealed partial class BrowserRow : ObservableObject
     public BrowserProcessGroup Group { get; }
     public IReadOnlyList<ProcessRow> Processes { get; }
     public string Name => Group.Browser.Name;
-    public string Summary => $"{Fmt.Count(Group.Processes.Count, "process", "processes")} · {Fmt.Bytes(Group.MemoryBytes)} memory · {Group.Processes.Count(p => p.Kind == BrowserProcessKind.Pages)} for pages and extensions";
-    public string QuitLabel => $"Quit {Name}";
+    public string Summary => L.F("{0} · {1} memory · {2} for pages and extensions", Fmt.Count(Group.Processes.Count, "process", "processes"), Fmt.Bytes(Group.MemoryBytes), Group.Processes.Count(p => p.Kind == BrowserProcessKind.Pages));
+    public string QuitLabel => L.F("Quit {0}", Name);
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ToggleLabel))] bool _expanded;
-    public string ToggleLabel => Expanded ? "Hide processes" : "Show processes";
+    public string ToggleLabel => Expanded ? L.T("Hide processes") : L.T("Show processes");
 }
 
 public sealed class ExtensionRow(BrowserExtension e)
@@ -45,7 +48,7 @@ public sealed class ExtensionRow(BrowserExtension e)
     public BrowserExtension Ext { get; } = e;
     public string Name => Ext.Name;
     public string Browser => Ext.BrowserName;
-    public string Meta => string.Join(" · ", new[] { Ext.Version is { } v ? "Version " + v : null, Ext.Profiles.Count > 0 ? "Profiles: " + string.Join(", ", Ext.Profiles) : null, Ext.Enabled ? null : "Turned off" }.Where(s => s != null));
+    public string Meta => string.Join(" · ", new[] { Ext.Version is { } v ? L.F("Version {0}", v) : null, Ext.Profiles.Count > 0 ? L.F("Profiles: {0}", string.Join(", ", Ext.Profiles)) : null, Ext.Enabled ? null : L.T("Turned off") }.Where(s => s != null));
     public string? Description => Ext.Description;
     public bool AllSites => Ext.AllSites;
     public bool Forced => Ext.ForcedByPolicy;
@@ -80,9 +83,10 @@ public sealed partial class BrowsersViewModel : ObservableObject
     public ObservableCollection<ExtensionRow> Extensions { get; } = [];
     IReadOnlyList<BrowserExtension> _allExtensions = [];
     public bool NoBrowsersRunning => IsResults && Browsers.Count == 0;
-    public string ExtensionsSummary => _allExtensions.Count == 0 ? "No extensions found." :
-        $"{Fmt.Count(_allExtensions.Count, "extension")}, {_allExtensions.Count(e => e.AllSites)} with access to all websites" +
-        (_allExtensions.Any(e => e.ForcedByPolicy) ? $", {_allExtensions.Count(e => e.ForcedByPolicy)} installed by a policy." : ".");
+    public string ExtensionsSummary => _allExtensions.Count == 0 ? L.T("No extensions found.") :
+        _allExtensions.Any(e => e.ForcedByPolicy)
+            ? L.F("{0}, {1} with access to all websites, {2} installed by a policy.", Fmt.Count(_allExtensions.Count, "extension"), _allExtensions.Count(e => e.AllSites), _allExtensions.Count(e => e.ForcedByPolicy))
+            : L.F("{0}, {1} with access to all websites.", Fmt.Count(_allExtensions.Count, "extension"), _allExtensions.Count(e => e.AllSites));
 
     internal (IProcessSnapshotSource Snap, IProcessTerminator Term, IExtensionPolicyReader Policy) Services() =>
         S.IsDemo ? (BrowsersDemo.Snapshot, BrowsersDemo.Terminator, BrowsersDemo.Policies)
@@ -108,7 +112,7 @@ public sealed partial class BrowsersViewModel : ObservableObject
             Browsers.ReplaceWith(groups.Select(g => new BrowserRow(g) { Expanded = expanded.Contains(g.Browser.Name) }));
             _allExtensions = exts;
             RefreshExtensions();
-            StatusText = $"Checked {Fmt.Ago(DateTimeOffset.Now)}" + (S.IsDemo ? " · demo data" : "");
+            StatusText = L.F("Checked {0}", Fmt.Ago(DateTimeOffset.Now)) + (S.IsDemo ? " · " + L.T("demo data") : "");
             State = ScreenState.Results;
             OnPropertyChanged(nameof(NoBrowsersRunning));
             OnPropertyChanged(nameof(ExtensionsSummary));
@@ -116,7 +120,7 @@ public sealed partial class BrowsersViewModel : ObservableObject
         catch (Exception ex)
         {
             State = previous == ScreenState.Results ? previous : ScreenState.NotScanned;
-            S.Toasts.Error("Could not read browsers: " + ex.Message);
+            S.Toasts.Error(L.F("Could not read browsers: {0}", ex.Message));
         }
     }
 
@@ -139,18 +143,18 @@ public sealed partial class BrowsersViewModel : ObservableObject
         var dry = S.Settings.DryRun;
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = dry ? $"Simulate quitting {row.Name}?" : $"Quit {row.Name}?",
-            Message = $"{row.Name} is asked to close its windows, like clicking X. It may offer to restore your tabs next time.",
-            Notes = dry ? ["Dry run is on, so nothing will change. You get the same report."] : [],
-            ConfirmText = dry ? "Run dry run" : $"Quit {row.Name}",
+            Title = dry ? L.F("Simulate quitting {0}?", row.Name) : L.F("Quit {0}?", row.Name),
+            Message = L.F("{0} is asked to close its windows, like clicking X. It may offer to restore your tabs next time.", row.Name),
+            Notes = dry ? [L.T("Dry run is on, so nothing will change. You get the same report.")] : [],
+            ConfirmText = dry ? L.T("Run dry run") : L.F("Quit {0}", row.Name),
         });
         if (!ok) return;
         var pids = row.Group.MainPids.ToList();
         int asked = 0;
         if (!dry) asked = await Task.Run(() => Services().Term.CloseWindows(row.Group.Processes.Select(p => p.Process.Pid)));
         S.Journal.Append(new OperationRecord { Module = "browsers", Mode = "action", DryRun = dry, Succeeded = dry ? 1 : asked, Title = $"Browsers · Quit {row.Name}" });
-        if (dry) { S.Toasts.Show($"Dry run: {row.Name} would be asked to quit. Nothing changed.", "Turn off dry run", () => S.Navigation.Go("settings")); return; }
-        S.Toasts.Show(asked > 0 ? $"Asked {row.Name} to quit." : $"{row.Name} has no open window to close. Quit it from its menu.", isError: asked == 0);
+        if (dry) { S.Toasts.Show(L.F("Dry run: {0} would be asked to quit. Nothing changed.", row.Name), L.T("Turn off dry run"), () => S.Navigation.Go("settings")); return; }
+        S.Toasts.Show(asked > 0 ? L.F("Asked {0} to quit.", row.Name) : L.F("{0} has no open window to close. Quit it from its menu.", row.Name), isError: asked == 0);
         await Task.Delay(1500);
         await ReadAsync(quiet: true);
     }
@@ -162,10 +166,10 @@ public sealed partial class BrowsersViewModel : ObservableObject
         var dry = S.Settings.DryRun;
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = dry ? "Simulate ending this process?" : $"End this {row.Kind.ToLowerInvariant()} process?",
+            Title = dry ? L.T("Simulate ending this process?") : L.F("End this {0} process?", L.IsRussian ? row.Kind : row.KindEnglish.ToLowerInvariant()),
             Message = row.Explanation,
-            Notes = dry ? ["Dry run is on, so nothing will change. You get the same report."] : [],
-            ConfirmText = dry ? "Run dry run" : "End process",
+            Notes = dry ? [L.T("Dry run is on, so nothing will change. You get the same report.")] : [],
+            ConfirmText = dry ? L.T("Run dry run") : L.T("End process"),
             Destructive = !dry,
         });
         if (!ok) return;
@@ -174,10 +178,10 @@ public sealed partial class BrowsersViewModel : ObservableObject
         S.Journal.Append(new OperationRecord
         {
             Module = "browsers", Mode = "action", DryRun = dry, Succeeded = error == null ? 1 : 0, Failed = error == null ? 0 : 1,
-            Title = $"Browsers · End process {row.Pid} ({row.Kind})", Errors = error == null ? [] : [new OperationError(row.Pid.ToString(), error)],
+            Title = $"Browsers · End process {row.Pid} ({row.KindEnglish})", Errors = error == null ? [] : [new OperationError(row.Pid.ToString(), error)],
         });
-        if (dry) { S.Toasts.Show($"Dry run: process {row.Pid} would be ended. Nothing changed.", "Turn off dry run", () => S.Navigation.Go("settings")); return; }
-        S.Toasts.Show(error == null ? $"Ended process {row.Pid}." : $"Could not end process {row.Pid}: {error}", isError: error != null);
+        if (dry) { S.Toasts.Show(L.F("Dry run: process {0} would be ended. Nothing changed.", row.Pid), L.T("Turn off dry run"), () => S.Navigation.Go("settings")); return; }
+        S.Toasts.Show(error == null ? L.F("Ended process {0}.", row.Pid) : L.F("Could not end process {0}: {1}", row.Pid, error), isError: error != null);
         await ReadAsync(quiet: true);
     }
 
@@ -186,9 +190,9 @@ public sealed partial class BrowsersViewModel : ObservableObject
     {
         if (row?.Ext.ExtensionsPage is not { } page) return;
         var b = BrowserCatalog.ById(row.Ext.BrowserId);
-        if (b == null || S.IsDemo) { S.Toasts.Show($"Open {page} in {row.Browser} to remove or turn off {row.Name}."); return; }
+        if (b == null || S.IsDemo) { S.Toasts.Show(L.F("Open {0} in {1} to remove or turn off {2}.", page, row.Browser, row.Name)); return; }
         try { Process.Start(new ProcessStartInfo(b.Process, page) { UseShellExecute = true }); }
-        catch { S.Toasts.Show($"Open {page} in {row.Browser} to remove or turn off {row.Name}."); }
+        catch { S.Toasts.Show(L.F("Open {0} in {1} to remove or turn off {2}.", page, row.Browser, row.Name)); }
     }
 
     [RelayCommand] void RevealExtension(ExtensionRow? row) { if (row?.Ext.Path is { } p) ShellActions.Reveal(p); }

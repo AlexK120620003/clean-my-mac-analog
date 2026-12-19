@@ -1,6 +1,7 @@
 <UserControl x:Class="CleanAnalog.App.Modules.Startup.StartupView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:CleanAnalog.App.Localization"
              xmlns:c="clr-namespace:CleanAnalog.App.Controls"
              xmlns:t="clr-namespace:CleanAnalog.App.Theme"
              xmlns:local="clr-namespace:CleanAnalog.App.Modules.Startup"
@@ -15,32 +16,32 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <c:ModuleHeader Title="Startup Items" Subtitle="Apps, tasks and services that start by themselves when you sign in." Status="{Binding StatusText}">
+        <c:ModuleHeader Title="{l:T 'Startup Items'}" Subtitle="{l:T 'Apps, tasks and services that start by themselves when you sign in.'}" Status="{Binding StatusText}">
             <c:ModuleHeader.Actions>
                 <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource Button.Link}" Content="Startup apps in Settings" Command="{Binding OpenStartupSettingsCommand}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                    <Button Style="{StaticResource Button.Link}" Content="{l:T 'Startup apps in Settings'}" Command="{Binding OpenStartupSettingsCommand}" Margin="0,0,12,0" VerticalAlignment="Center" />
                     <Button Style="{StaticResource Button.Secondary}" Command="{Binding ScanCommand}" Visibility="{Binding HasResults, Converter={StaticResource Vis}}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72C;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
-                            <TextBlock Text="Rescan" />
+                            <TextBlock Text="{l:T 'Rescan'}" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
             </c:ModuleHeader.Actions>
         </c:ModuleHeader>
 
-        <c:EmptyState Grid.Row="1" x:Name="Empty" Glyph="&#xE7E8;" Title="Not scanned yet"
-                      Message="Lists Run keys, Startup folders, sign-in tasks and services from other vendors. Nothing changes until you flip a switch.">
+        <c:EmptyState Grid.Row="1" x:Name="Empty" Glyph="&#xE7E8;" Title="{l:T 'Not scanned yet'}"
+                      Message="{l:T 'Lists Run keys, Startup folders, sign-in tasks and services from other vendors. Nothing changes until you flip a switch.'}">
             <c:EmptyState.Action>
-                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="Scan" Padding="22,8" />
+                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="{l:T 'Scan'}" Padding="22,8" />
             </c:EmptyState.Action>
         </c:EmptyState>
 
         <StackPanel Grid.Row="1" x:Name="Scanning" VerticalAlignment="Center" HorizontalAlignment="Center" Width="420">
-            <TextBlock Style="{StaticResource Text.Headline}" Text="Scanning…" HorizontalAlignment="Center" />
+            <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T 'Scanning…'}" HorizontalAlignment="Center" />
             <ProgressBar Margin="0,14,0,0" IsIndeterminate="True" />
             <TextBlock Style="{StaticResource Text.Caption}" Margin="0,10,0,0" TextAlignment="Center" Text="{Binding ProgressText}" />
-            <Button Style="{StaticResource Button.Secondary}" Content="Cancel" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+            <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Cancel'}" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,8,0,0" />
         </StackPanel>
 
         <Grid Grid.Row="1" x:Name="Results">
@@ -56,10 +57,10 @@
                                VerticalAlignment="Center" IsHitTestVisible="False" FontSize="12" />
                 </Grid>
                 <Border Style="{StaticResource Callout}" Margin="0,10,0,0" Background="{DynamicResource RiskReviewSoft}" Visibility="{Binding ProblemText, Converter={StaticResource Vis}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" Foreground="{DynamicResource RiskReview}" Margin="0,0,8,0" />
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" Foreground="{DynamicResource RiskReview}" Margin="0,0,8,0" />
                         <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding ProblemText}" TextWrapping="Wrap" TextTrimming="None" />
-                    </StackPanel>
+                    </DockPanel>
                 </Border>
             </StackPanel>
 
@@ -85,9 +86,9 @@
                                                 <Border Padding="12,10" BorderBrush="{DynamicResource Separator}" BorderThickness="0,0,0,1" Background="Transparent">
                                                     <Border.ContextMenu>
                                                         <ContextMenu>
-                                                            <MenuItem Header="Reveal in Explorer" Command="{Binding DataContext.RevealCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Copy command" Command="{Binding DataContext.CopyCommandCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
-                                                            <MenuItem Header="Move shortcut to Recycle Bin" Command="{Binding DataContext.BinCommand, Source={x:Reference Root}}" CommandParameter="{Binding}"
+                                                            <MenuItem Header="{l:T 'Reveal in Explorer'}" Command="{Binding DataContext.RevealCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{l:T 'Copy command'}" Command="{Binding DataContext.CopyCommandCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
+                                                            <MenuItem Header="{l:T 'Move shortcut to Recycle Bin'}" Command="{Binding DataContext.BinCommand, Source={x:Reference Root}}" CommandParameter="{Binding}"
                                                                       Visibility="{Binding CanBin, Converter={StaticResource Vis}}" />
                                                         </ContextMenu>
                                                     </Border.ContextMenu>
@@ -104,10 +105,10 @@
                                                             <StackPanel Orientation="Horizontal">
                                                                 <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Name}" />
                                                                 <Border CornerRadius="8" Padding="6,1" Margin="8,0,0,0" Background="{DynamicResource AccentSoft}" Visibility="{Binding IsNew, Converter={StaticResource Vis}}">
-                                                                    <TextBlock Style="{StaticResource Text.Caption}" Text="New" FontSize="11" Foreground="{DynamicResource AccentText}" />
+                                                                    <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T 'New'}" FontSize="11" Foreground="{DynamicResource AccentText}" />
                                                                 </Border>
                                                                 <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72E;" FontSize="11" Margin="8,0,0,0" Foreground="{DynamicResource TextTertiary}"
-                                                                           VerticalAlignment="Center" Visibility="{Binding NeedsAdmin, Converter={StaticResource Vis}}" ToolTip="Needs administrator rights" />
+                                                                           VerticalAlignment="Center" Visibility="{Binding NeedsAdmin, Converter={StaticResource Vis}}" ToolTip="{l:T 'Needs administrator rights'}" />
                                                             </StackPanel>
                                                             <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                                                                 <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Publisher}" Visibility="{Binding Publisher, Converter={StaticResource Vis}}" />
@@ -118,11 +119,11 @@
                                                             </StackPanel>
                                                             <StackPanel Orientation="Horizontal" Margin="0,3,0,0" Visibility="{Binding Missing, Converter={StaticResource Vis}}">
                                                                 <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" FontSize="12" Foreground="{DynamicResource RiskCaution}" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                                <TextBlock Style="{StaticResource Text.Caption}" Foreground="{DynamicResource RiskCaution}" Text="Points to a missing program" />
+                                                                <TextBlock Style="{StaticResource Text.Caption}" Foreground="{DynamicResource RiskCaution}" Text="{l:T 'Points to a missing program'}" />
                                                             </StackPanel>
                                                             <StackPanel Orientation="Horizontal" Margin="0,3,0,0" Visibility="{Binding Suspicious, Converter={StaticResource Vis}}">
                                                                 <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xEA18;" FontSize="12" Foreground="{DynamicResource RiskReview}" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                                <TextBlock Style="{StaticResource Text.Caption}" Foreground="{DynamicResource RiskReview}" Text="Not signed by its publisher. Check that you know it." />
+                                                                <TextBlock Style="{StaticResource Text.Caption}" Foreground="{DynamicResource RiskReview}" Text="{l:T 'Not signed by its publisher. Check that you know it.'}" />
                                                             </StackPanel>
                                                             <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding Command}" ToolTip="{Binding Command}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
                                                         </StackPanel>
@@ -138,7 +139,7 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </Border>
-                                <TextBlock Style="{StaticResource Text.Caption}" Text="Nothing here." Margin="4,0,0,0" Visibility="{Binding HasRows, Converter={StaticResource Vis}, ConverterParameter=invert}" />
+                                <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T 'Nothing here.'}" Margin="4,0,0,0" Visibility="{Binding HasRows, Converter={StaticResource Vis}, ConverterParameter=invert}" />
                                 <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding FooterText}" Margin="4,6,0,0" Visibility="{Binding FooterText, Converter={StaticResource Vis}}" />
                             </StackPanel>
                         </DataTemplate>
@@ -157,8 +158,8 @@
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding DryRunNote}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <Button Style="{StaticResource Button.Secondary}" Content="Open Task Scheduler" Command="{Binding OpenTaskSchedulerCommand}" Margin="0,0,10,0" />
-                        <Button Style="{StaticResource Button.Secondary}" Content="Open Services" Command="{Binding OpenServicesCommand}" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Open Task Scheduler'}" Command="{Binding OpenTaskSchedulerCommand}" Margin="0,0,10,0" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Open Services'}" Command="{Binding OpenServicesCommand}" />
                     </StackPanel>
                 </Grid>
             </Border>

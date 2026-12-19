@@ -1,6 +1,7 @@
 using CleanAnalog.Core.Browsers;
 using CleanAnalog.Core.FileSystem;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Safety;
@@ -74,6 +75,9 @@ public sealed record PrivacyPlan(
     IReadOnlyDictionary<string, string> RegistryKeys,
     IReadOnlySet<string> RunningBrowsers)
 {
+    /// <summary>Row id to its English name, for journal titles (row names are in the UI language).</summary>
+    public IReadOnlyDictionary<string, string> EnglishNames { get; init; } = new Dictionary<string, string>();
+
     public const string ClipboardTag = "clipboard";
     public const string DbTag = "db-edit";
     public const string RegistryTag = "registry";
@@ -89,6 +93,7 @@ public sealed class PrivacyScanner
     readonly IBrowserDbReader _db;
     readonly IRecentRegistry? _registry;
     readonly IClipboardHistory? _clipboard;
+    readonly Dictionary<string, string> _english = [];
 
     public PrivacyScanner(PathEnvironment env, SafetyPolicy policy, IProcessNames processes, DirectorySizer sizer, IBrowserDbReader db,
         IRecentRegistry? registry = null, IClipboardHistory? clipboard = null)
@@ -109,6 +114,7 @@ public sealed class PrivacyScanner
     public PrivacyPlan Scan(IProgress<ScanProgress>? progress = null, CancellationToken ct = default)
     {
         var started = DateTimeOffset.Now;
+        _english.Clear();
         var rows = new List<ScanItem>();
         var parts = new Dictionary<string, IReadOnlyList<ScanItem>>();
         var edits = new Dictionary<string, DbEdit>();
@@ -134,9 +140,9 @@ public sealed class PrivacyScanner
 
         // Recent items: Explorer's Recent folder and jump lists.
         var recent = Path.Combine(_env.RoamingAppData, "Microsoft", "Windows", "Recent");
-        AddFolderRow(rows, parts, "recent", "Recent files", recent, "*.lnk", "Shortcuts to files you opened, shown in Quick access and Start.", Risk.Review);
-        AddFolderRow(rows, parts, "recent", "Jump lists", Path.Combine(recent, "AutomaticDestinations"), "*", "Recent and pinned files apps show when you right-click them on the taskbar. Pinned entries go too.", Risk.Review);
-        AddFolderRow(rows, parts, "recent", "Custom jump lists", Path.Combine(recent, "CustomDestinations"), "*", "Tasks and recent items apps add to their taskbar menus.", Risk.Review);
+        AddFolderRow(rows, parts, "recent", "Recent files", recent, "*.lnk", L.T("Shortcuts to files you opened, shown in Quick access and Start."), Risk.Review);
+        AddFolderRow(rows, parts, "recent", "Jump lists", Path.Combine(recent, "AutomaticDestinations"), "*", L.T("Recent and pinned files apps show when you right-click them on the taskbar. Pinned entries go too."), Risk.Review);
+        AddFolderRow(rows, parts, "recent", "Custom jump lists", Path.Combine(recent, "CustomDestinations"), "*", L.T("Tasks and recent items apps add to their taskbar menus."), Risk.Review);
 
         if (_registry != null)
         {
@@ -149,16 +155,17 @@ public sealed class PrivacyScanner
                 {
                     Id = ScanItem.MakeId(ModuleId, "reg:" + key),
                     Path = "HKCU\\" + key,
-                    Name = title,
+                    Name = L.T(title),
                     ModuleId = ModuleId,
                     CategoryId = "recent",
                     Risk = Risk.Review,
-                    Reason = reason + " A backup is saved first.",
-                    Detail = Fmt.Count(n.Value, "entry", "entries") + " · registry",
+                    Reason = L.T(reason) + " " + L.T("A backup is saved first."),
+                    Detail = Fmt.Count(n.Value, "entry", "entries") + " · " + L.T("registry"),
                     Tag = PrivacyPlan.RegistryTag,
                 }.Normalized();
                 rows.Add(row);
                 regKeys[row.Id] = key;
+                _english[row.Id] = title;
             }
         }
 
@@ -169,22 +176,27 @@ public sealed class PrivacyScanner
             // An empty history has nothing to clear (it stays listed only while its size is unknown).
             if (count > 0 || (count == null && _clipboard.IsHistoryEnabled))
             {
-                rows.Add(new ScanItem
+                var clip = new ScanItem
                 {
                     Id = ScanItem.MakeId(ModuleId, "clipboard"),
                     Path = "Clipboard",
-                    Name = "Clipboard history",
+                    Name = L.T("Clipboard history"),
                     ModuleId = ModuleId,
                     CategoryId = "clipboard",
                     Risk = Risk.Review,
-                    Reason = "Text and pictures you copied (Win+V). Pinned items stay.",
-                    Detail = count is { } c ? Fmt.Count(c, "item") : "History is on",
+                    Reason = L.T("Text and pictures you copied (Win+V). Pinned items stay."),
+                    Detail = count is { } c ? Fmt.Count(c, "item") : L.T("History is on"),
                     Tag = PrivacyPlan.ClipboardTag,
-                }.Normalized());
+                }.Normalized();
+                rows.Add(clip);
+                _english[clip.Id] = "Clipboard history";
             }
         }
 
-        return new PrivacyPlan(new ScanResult(rows, started, DateTimeOffset.Now, []), parts, edits, regKeys, runningBrowsers);
+        return new PrivacyPlan(new ScanResult(rows, started, DateTimeOffset.Now, []), parts, edits, regKeys, runningBrowsers)
+        {
+            EnglishNames = new Dictionary<string, string>(_english),
+        };
     }
 
     IEnumerable<ScanItem> Chromium(BrowserInfo b, string? profile, string dir, bool running, Dictionary<string, IReadOnlyList<ScanItem>> parts, Dictionary<string, DbEdit> edits)
@@ -192,20 +204,20 @@ public sealed class PrivacyScanner
         string P(string rel) => Path.Combine(dir, rel);
         var cacheRoot = BrowserCatalog.CacheProfileDir(b, _env, dir) ?? dir;
         var cacheDirs = new[] { Path.Combine(cacheRoot, "Cache"), P("Code Cache"), P("GPUCache") }.Distinct(StringComparer.OrdinalIgnoreCase);
-        if (Row(b, profile, BrowserDataKind.Cache, cacheDirs, null, "Web pages and images saved to load sites faster. You stay signed in.", running, parts) is { } c) yield return c;
+        if (Row(b, profile, BrowserDataKind.Cache, cacheDirs, null, L.T("Web pages and images saved to load sites faster. You stay signed in."), running, parts) is { } c) yield return c;
 
         var history = P("History");
         long? pages = File.Exists(history) ? SafeCount(history, "SELECT COUNT(*) FROM urls") : null;
         long? downloads = File.Exists(history) ? SafeCount(history, "SELECT COUNT(*) FROM downloads") : null;
         var detail = string.Join(", ", new[] { pages is { } p ? Fmt.Count((int)Math.Min(int.MaxValue, p), "page") : null, downloads is { } d ? Fmt.Count((int)Math.Min(int.MaxValue, d), "download") : null }.Where(s => s != null));
         if (Row(b, profile, BrowserDataKind.History, [history, P("History-journal"), P("Visited Links"), P("Top Sites"), P("Top Sites-journal")],
-                detail, $"Sites you visited and the downloads list. {b.Name} starts a fresh history.", running, parts) is { } h) yield return h;
+                detail, L.F("Sites you visited and the downloads list. {0} starts a fresh history.", b.Name), running, parts) is { } h) yield return h;
 
         var cookieFiles = new[] { P("Network\\Cookies"), P("Network\\Cookies-journal"), P("Cookies"), P("Cookies-journal") };
         var cookieDb = cookieFiles.FirstOrDefault(f => File.Exists(f) && !f.EndsWith("-journal"));
         long? cookies = cookieDb != null ? SafeCount(cookieDb, "SELECT COUNT(*) FROM cookies") : null;
         if (Row(b, profile, BrowserDataKind.Cookies, cookieFiles, cookies is { } ck ? Fmt.Count((int)ck, "cookie") : null,
-                $"Clearing cookies signs you out of every website in {b.Name}.", running, parts) is { } k) yield return k;
+                L.F("Clearing cookies signs you out of every website in {0}.", b.Name), running, parts) is { } k) yield return k;
 
         var webData = P("Web Data");
         if (File.Exists(webData))
@@ -214,7 +226,7 @@ public sealed class PrivacyScanner
             if (n is > 0)
             {
                 var row = DbRow(b, profile, BrowserDataKind.Autofill, webData, Fmt.Count((int)n, "entry", "entries"),
-                    "Words you typed into forms. Saved cards, addresses and passwords stay.", running);
+                    L.T("Words you typed into forms. Saved cards, addresses and passwords stay."), running);
                 edits[row.Id] = new DbEdit(webData, ["DELETE FROM autofill", "DELETE FROM autofill_sync_metadata"], b.Name);
                 yield return row;
             }
@@ -226,7 +238,7 @@ public sealed class PrivacyScanner
         string P(string rel) => Path.Combine(dir, rel);
         var cacheDir = BrowserCatalog.CacheProfileDir(b, _env, dir);
         if (cacheDir != null && Row(b, profile, BrowserDataKind.Cache, [Path.Combine(cacheDir, "cache2")], null,
-                "Web pages and images saved to load sites faster. You stay signed in.", running, parts) is { } c) yield return c;
+                L.T("Web pages and images saved to load sites faster. You stay signed in."), running, parts) is { } c) yield return c;
 
         var places = P("places.sqlite");
         if (File.Exists(places))
@@ -235,7 +247,7 @@ public sealed class PrivacyScanner
             if (n is > 0)
             {
                 var row = DbRow(b, profile, BrowserDataKind.History, places, Fmt.Count((int)n, "page"),
-                    "Sites you visited and the downloads list. Bookmarks share this file and stay.", running);
+                    L.T("Sites you visited and the downloads list. Bookmarks share this file and stay."), running);
                 edits[row.Id] = new DbEdit(places,
                 [
                     "DELETE FROM moz_historyvisits",
@@ -251,12 +263,12 @@ public sealed class PrivacyScanner
         var cookieDb = P("cookies.sqlite");
         long? cookies = File.Exists(cookieDb) ? SafeCount(cookieDb, "SELECT COUNT(*) FROM moz_cookies") : null;
         if (Row(b, profile, BrowserDataKind.Cookies, [cookieDb, P("cookies.sqlite-wal"), P("cookies.sqlite-shm")], cookies is { } ck ? Fmt.Count((int)ck, "cookie") : null,
-                $"Clearing cookies signs you out of every website in {b.Name}.", running, parts) is { } k) yield return k;
+                L.F("Clearing cookies signs you out of every website in {0}.", b.Name), running, parts) is { } k) yield return k;
 
         var forms = P("formhistory.sqlite");
         long? fn = File.Exists(forms) ? SafeCount(forms, "SELECT COUNT(*) FROM moz_formhistory") : null;
         if (Row(b, profile, BrowserDataKind.Autofill, [forms, P("formhistory.sqlite-wal"), P("formhistory.sqlite-shm")], fn is { } f ? Fmt.Count((int)f, "entry", "entries") : null,
-                "Words you typed into forms. Saved logins stay.", running, parts) is { } a) yield return a;
+                L.T("Words you typed into forms. Saved logins stay."), running, parts) is { } a) yield return a;
     }
 
     long? SafeCount(string db, string sql)
@@ -264,7 +276,14 @@ public sealed class PrivacyScanner
         try { return _db.Count(db, sql); } catch { return null; }
     }
 
-    string RowName(BrowserInfo b, string? profile, BrowserDataKind k) => profile == null ? PrivacyKinds.Label(k) : $"{PrivacyKinds.Label(k)} · {profile}";
+    static string RowNameEnglish(string? profile, BrowserDataKind k) => profile == null ? PrivacyKinds.Label(k) : $"{PrivacyKinds.Label(k)} · {profile}";
+
+    /// <summary>The row name in the UI language; the English one is kept for the journal.</summary>
+    string RowName(string id, string? profile, BrowserDataKind k)
+    {
+        _english[id] = RowNameEnglish(profile, k);
+        return profile == null ? L.T(PrivacyKinds.Label(k)) : $"{L.T(PrivacyKinds.Label(k))} · {profile}";
+    }
 
     ScanItem? Row(BrowserInfo b, string? profile, BrowserDataKind kind, IEnumerable<string> paths, string? count, string reason, bool running,
         Dictionary<string, IReadOnlyList<ScanItem>> parts)
@@ -286,11 +305,12 @@ public sealed class PrivacyScanner
         }
         if (ps.Count == 0) return null;
         var risk = PrivacyKinds.RiskOf(kind);
+        var id = ScanItem.MakeId(ModuleId, $"{b.Id}|{profile}|{kind}");
         var row = new ScanItem
         {
-            Id = ScanItem.MakeId(ModuleId, $"{b.Id}|{profile}|{kind}"),
+            Id = id,
             Path = ps[0].Path,
-            Name = RowName(b, profile, kind),
+            Name = RowName(id, profile, kind),
             SizeBytes = ps.Sum(p => p.SizeBytes),
             IsDirectory = kind == BrowserDataKind.Cache,
             ModuleId = ModuleId,
@@ -299,7 +319,7 @@ public sealed class PrivacyScanner
             SelectedByDefault = risk == Risk.Safe && !running,
             Reason = reason,
             LastUsed = ps.Max(p => p.LastUsed),
-            Detail = string.Join(" · ", new[] { count, running ? "Must be closed" : null, kind == BrowserDataKind.Cache ? null : "Files go to the Recycle Bin" }.Where(s => !string.IsNullOrEmpty(s))),
+            Detail = string.Join(" · ", new[] { count, running ? L.T("Must be closed") : null, kind == BrowserDataKind.Cache ? null : L.T("Files go to the Recycle Bin") }.Where(s => !string.IsNullOrEmpty(s))),
             Tag = running ? "running:" + b.Name : kind.ToString(),
         }.Normalized();
         parts[row.Id] = ps;
@@ -310,13 +330,13 @@ public sealed class PrivacyScanner
     {
         Id = ScanItem.MakeId(ModuleId, $"{b.Id}|{profile}|{kind}"),
         Path = db,
-        Name = RowName(b, profile, kind),
+        Name = RowName(ScanItem.MakeId(ModuleId, $"{b.Id}|{profile}|{kind}"), profile, kind),
         SizeBytes = 0,
         ModuleId = ModuleId,
         CategoryId = "browser:" + b.Id,
         Risk = PrivacyKinds.RiskOf(kind),
         Reason = reason,
-        Detail = string.Join(" · ", new[] { count, running ? "Must be closed" : null, "Removed from the browser's database, cannot be undone" }.Where(s => s != null)),
+        Detail = string.Join(" · ", new[] { count, running ? L.T("Must be closed") : null, L.T("Removed from the browser's database, cannot be undone") }.Where(s => s != null)),
         Tag = running ? "running:" + b.Name : PrivacyPlan.DbTag,
     }.Normalized();
 
@@ -337,7 +357,7 @@ public sealed class PrivacyScanner
         {
             Id = ScanItem.MakeId(ModuleId, "folder:" + folder),
             Path = folder,
-            Name = title,
+            Name = L.T(title),
             SizeBytes = ps.Sum(p => p.SizeBytes),
             IsDirectory = true,
             ModuleId = ModuleId,
@@ -345,9 +365,10 @@ public sealed class PrivacyScanner
             Risk = risk,
             Reason = reason,
             LastUsed = ps.Max(p => p.LastUsed),
-            Detail = Fmt.Count(ps.Count, "item") + " · files go to the Recycle Bin",
+            Detail = Fmt.Count(ps.Count, "item") + " · " + L.T("files go to the Recycle Bin"),
         }.Normalized();
         rows.Add(row);
+        _english[row.Id] = title;
         parts[row.Id] = ps;
     }
 

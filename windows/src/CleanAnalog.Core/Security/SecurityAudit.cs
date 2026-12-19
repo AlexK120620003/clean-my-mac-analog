@@ -1,3 +1,5 @@
+using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Paths;
 
 namespace CleanAnalog.Core.Security;
@@ -45,7 +47,7 @@ public enum CheckStatus { On, Off, Unknown }
 
 public sealed record SecurityCheck(string Id, string Title, CheckStatus Status, string Summary, string Explanation, string FixLabel, string FixUri)
 {
-    public string StatusLabel => Status switch { CheckStatus.On => "On", CheckStatus.Off => "Off", _ => "Unknown" };
+    public string StatusLabel => L.T(Status switch { CheckStatus.On => "On", CheckStatus.Off => "Off", _ => "Unknown" });
 }
 
 /// <summary>Turns <see cref="SecurityFacts"/> into the protection checks on the Security screen. Pure logic.</summary>
@@ -59,6 +61,10 @@ public static class SecurityEvaluator
         return [Antivirus(f), Firewall(f), Uac(f), BitLocker(f), SmartScreen(f), Updates(f, n), SecureBoot(f), MemoryIntegrity(f)];
     }
 
+    /// <summary>A check in the UI language. Summaries are translated where they are made (some have values).</summary>
+    static SecurityCheck C(string id, string title, CheckStatus status, string summary, string why, string fix, string uri) =>
+        new(id, L.T(title), status, summary, L.T(why), L.T(fix), uri);
+
     static SecurityCheck Antivirus(SecurityFacts f)
     {
         const string title = "Virus protection";
@@ -66,17 +72,17 @@ public static class SecurityEvaluator
         const string uri = "windowsdefender://threat";
         var other = f.OtherAntivirus.Where(a => a.Enabled && !a.Name.Contains("Defender", StringComparison.OrdinalIgnoreCase)).Select(a => a.Name).ToList();
         if (other.Count > 0)
-            return new("antivirus", title, CheckStatus.On, $"{string.Join(", ", other)} is protecting this PC.", why, "Open Windows Security", uri);
+            return C("antivirus", title, CheckStatus.On, L.F("{0} is protecting this PC.", string.Join(", ", other)), why, "Open Windows Security", uri);
         if (f.DefenderRealTime == true && f.DefenderAntivirusEnabled != false)
         {
             if (f.DefenderSignatureAgeDays is > 7)
-                return new("antivirus", title, CheckStatus.Off, $"Microsoft Defender is on, but its definitions are {f.DefenderSignatureAgeDays} days old.", why, "Check for updates", uri);
-            var age = f.DefenderSignatureAgeDays is { } d ? (d == 0 ? " Definitions are from today." : $" Definitions are {d} day{(d == 1 ? "" : "s")} old.") : "";
-            return new("antivirus", title, CheckStatus.On, "Microsoft Defender real-time protection is on." + age, why, "Open Windows Security", uri);
+                return C("antivirus", title, CheckStatus.Off, L.F("Microsoft Defender is on, but its definitions are {0} old.", Fmt.Count(f.DefenderSignatureAgeDays.Value, "day")), why, "Check for updates", uri);
+            var age = f.DefenderSignatureAgeDays is { } d ? " " + (d == 0 ? L.T("Definitions are from today.") : L.F("Definitions are {0} old.", Fmt.Count(d, "day"))) : "";
+            return C("antivirus", title, CheckStatus.On, L.T("Microsoft Defender real-time protection is on.") + age, why, "Open Windows Security", uri);
         }
         if (f.DefenderRealTime == false || f.DefenderAntivirusEnabled == false || f.DefenderServiceEnabled == false)
-            return new("antivirus", title, CheckStatus.Off, "Microsoft Defender real-time protection is off, and no other antivirus is registered.", why, "Turn it on", uri);
-        return new("antivirus", title, CheckStatus.Unknown, "Windows did not report the antivirus status.", why, "Open Windows Security", uri);
+            return C("antivirus", title, CheckStatus.Off, L.T("Microsoft Defender real-time protection is off, and no other antivirus is registered."), why, "Turn it on", uri);
+        return C("antivirus", title, CheckStatus.Unknown, L.T("Windows did not report the antivirus status."), why, "Open Windows Security", uri);
     }
 
     static SecurityCheck Firewall(SecurityFacts f)
@@ -84,13 +90,13 @@ public static class SecurityEvaluator
         const string why = "The firewall blocks incoming connections nobody asked for, for example on public Wi-Fi.";
         const string uri = "windowsdefender://network";
         if (f.Firewall.Count == 0 || f.Firewall.Values.All(v => v == null))
-            return new("firewall", "Firewall", CheckStatus.Unknown, "Windows did not report the firewall state.", why, "Open firewall settings", uri);
+            return C("firewall", "Firewall", CheckStatus.Unknown, L.T("Windows did not report the firewall state."), why, "Open firewall settings", uri);
         var off = f.Firewall.Where(kv => kv.Value == false).Select(kv => kv.Key).ToList();
         if (off.Count > 0)
-            return new("firewall", "Firewall", CheckStatus.Off, $"Off for {string.Join(" and ", off.Select(o => o.ToLowerInvariant()))} networks.", why, "Turn it on", uri);
+            return C("firewall", "Firewall", CheckStatus.Off, L.F("Off for {0} networks.", string.Join($" {L.T("and")} ", off.Select(o => L.T(o.ToLowerInvariant())))), why, "Turn it on", uri);
         if (f.Firewall.Values.Any(v => v == null))
-            return new("firewall", "Firewall", CheckStatus.Unknown, "On for some networks; the rest could not be read.", why, "Open firewall settings", uri);
-        return new("firewall", "Firewall", CheckStatus.On, "On for domain, private and public networks.", why, "Open firewall settings", uri);
+            return C("firewall", "Firewall", CheckStatus.Unknown, L.T("On for some networks; the rest could not be read."), why, "Open firewall settings", uri);
+        return C("firewall", "Firewall", CheckStatus.On, L.T("On for domain, private and public networks."), why, "Open firewall settings", uri);
     }
 
     static SecurityCheck Uac(SecurityFacts f)
@@ -98,14 +104,14 @@ public static class SecurityEvaluator
         const string title = "User Account Control";
         const string why = "UAC asks before a program gets administrator rights, so nothing changes the system silently.";
         if (f.UacEnableLua == 0)
-            return new("uac", title, CheckStatus.Off, "UAC is turned off: every program runs with full rights without asking.", why, "Change UAC settings", "useraccountcontrolsettings");
+            return C("uac", title, CheckStatus.Off, L.T("UAC is turned off: every program runs with full rights without asking."), why, "Change UAC settings", "useraccountcontrolsettings");
         if (f.UacEnableLua == null)
-            return new("uac", title, CheckStatus.Unknown, "The UAC setting could not be read.", why, "Change UAC settings", "useraccountcontrolsettings");
+            return C("uac", title, CheckStatus.Unknown, L.T("The UAC setting could not be read."), why, "Change UAC settings", "useraccountcontrolsettings");
         if (f.UacConsentPromptBehaviorAdmin == 0)
-            return new("uac", title, CheckStatus.Off, "Set to never notify: programs get administrator rights without asking.", why, "Change UAC settings", "useraccountcontrolsettings");
+            return C("uac", title, CheckStatus.Off, L.T("Set to never notify: programs get administrator rights without asking."), why, "Change UAC settings", "useraccountcontrolsettings");
         if (f.UacPromptOnSecureDesktop == 0)
-            return new("uac", title, CheckStatus.On, "On, but the prompt does not dim the desktop, so other programs could click it.", why, "Change UAC settings", "useraccountcontrolsettings");
-        return new("uac", title, CheckStatus.On, "On: Windows asks before programs make changes.", why, "Change UAC settings", "useraccountcontrolsettings");
+            return C("uac", title, CheckStatus.On, L.T("On, but the prompt does not dim the desktop, so other programs could click it."), why, "Change UAC settings", "useraccountcontrolsettings");
+        return C("uac", title, CheckStatus.On, L.T("On: Windows asks before programs make changes."), why, "Change UAC settings", "useraccountcontrolsettings");
     }
 
     static SecurityCheck BitLocker(SecurityFacts f)
@@ -114,19 +120,19 @@ public static class SecurityEvaluator
         const string why = "BitLocker or device encryption keeps your files unreadable if the PC or its drive is stolen.";
         const string uri = "ms-settings:deviceencryption";
         if (f.BitLockerProtection == 1)
-            return new("bitlocker", title, CheckStatus.On, "The system drive is encrypted with BitLocker.", why, "Open encryption settings", uri);
+            return C("bitlocker", title, CheckStatus.On, L.T("The system drive is encrypted with BitLocker."), why, "Open encryption settings", uri);
         if (f.BitLockerProtection == 0)
-            return new("bitlocker", title, CheckStatus.Off, "The system drive is not encrypted.", why, "Turn on encryption", uri);
+            return C("bitlocker", title, CheckStatus.Off, L.T("The system drive is not encrypted."), why, "Turn on encryption", uri);
         var shell = f.BitLockerShellState;
         if (shell != null)
         {
-            if (shell is "On") return new("bitlocker", title, CheckStatus.On, "The system drive is encrypted with BitLocker.", why, "Open encryption settings", uri);
-            if (shell is "Off") return new("bitlocker", title, CheckStatus.Off, "The system drive is not encrypted.", why, "Turn on encryption", uri);
-            if (shell is "Encrypting") return new("bitlocker", title, CheckStatus.On, "Encryption of the system drive is in progress.", why, "Open encryption settings", uri);
-            if (shell is "Suspended") return new("bitlocker", title, CheckStatus.Off, "BitLocker is suspended on the system drive: data is readable until it resumes.", why, "Resume protection", uri);
-            return new("bitlocker", title, CheckStatus.Unknown, $"Windows reported \"{shell}\".", why, "Open encryption settings", uri);
+            if (shell is "On") return C("bitlocker", title, CheckStatus.On, L.T("The system drive is encrypted with BitLocker."), why, "Open encryption settings", uri);
+            if (shell is "Off") return C("bitlocker", title, CheckStatus.Off, L.T("The system drive is not encrypted."), why, "Turn on encryption", uri);
+            if (shell is "Encrypting") return C("bitlocker", title, CheckStatus.On, L.T("Encryption of the system drive is in progress."), why, "Open encryption settings", uri);
+            if (shell is "Suspended") return C("bitlocker", title, CheckStatus.Off, L.T("BitLocker is suspended on the system drive: data is readable until it resumes."), why, "Resume protection", uri);
+            return C("bitlocker", title, CheckStatus.Unknown, L.F("Windows reported \"{0}\".", shell), why, "Open encryption settings", uri);
         }
-        return new("bitlocker", title, CheckStatus.Unknown, "Windows did not say whether the system drive is encrypted. Reading it needs administrator rights on some PCs.", why, "Open encryption settings", uri);
+        return C("bitlocker", title, CheckStatus.Unknown, L.T("Windows did not say whether the system drive is encrypted. Reading it needs administrator rights on some PCs."), why, "Open encryption settings", uri);
     }
 
     static SecurityCheck SmartScreen(SecurityFacts f)
@@ -134,16 +140,16 @@ public static class SecurityEvaluator
         const string title = "SmartScreen";
         const string why = "SmartScreen warns before you run an unknown program downloaded from the internet.";
         const string uri = "windowsdefender://appbrowser";
-        if (f.SmartScreenPolicy == 0) return new("smartscreen", title, CheckStatus.Off, "Turned off by a policy on this PC.", why, "Open app and browser control", uri);
-        if (f.SmartScreenPolicy == 1) return new("smartscreen", title, CheckStatus.On, "Turned on by a policy on this PC.", why, "Open app and browser control", uri);
+        if (f.SmartScreenPolicy == 0) return C("smartscreen", title, CheckStatus.Off, L.T("Turned off by a policy on this PC."), why, "Open app and browser control", uri);
+        if (f.SmartScreenPolicy == 1) return C("smartscreen", title, CheckStatus.On, L.T("Turned on by a policy on this PC."), why, "Open app and browser control", uri);
         return f.SmartScreenExplorer switch
         {
-            "Off" => new("smartscreen", title, CheckStatus.Off, "Checking apps and files is off.", why, "Turn it on", uri),
-            "Warn" or "Prompt" => new("smartscreen", title, CheckStatus.On, "Warns before running unknown apps and files.", why, "Open app and browser control", uri),
-            "RequireAdmin" or "Block" => new("smartscreen", title, CheckStatus.On, "Blocks unknown apps unless an administrator allows them.", why, "Open app and browser control", uri),
+            "Off" => C("smartscreen", title, CheckStatus.Off, L.T("Checking apps and files is off."), why, "Turn it on", uri),
+            "Warn" or "Prompt" => C("smartscreen", title, CheckStatus.On, L.T("Warns before running unknown apps and files."), why, "Open app and browser control", uri),
+            "RequireAdmin" or "Block" => C("smartscreen", title, CheckStatus.On, L.T("Blocks unknown apps unless an administrator allows them."), why, "Open app and browser control", uri),
             // Missing value: Windows uses its default (Warn) on current versions.
-            null => new("smartscreen", title, CheckStatus.On, "Uses the Windows default: warns before running unknown apps.", why, "Open app and browser control", uri),
-            var other => new("smartscreen", title, CheckStatus.Unknown, $"Windows reported \"{other}\".", why, "Open app and browser control", uri),
+            null => C("smartscreen", title, CheckStatus.On, L.T("Uses the Windows default: warns before running unknown apps."), why, "Open app and browser control", uri),
+            var other => C("smartscreen", title, CheckStatus.Unknown, L.F("Windows reported \"{0}\".", other), why, "Open app and browser control", uri),
         };
     }
 
@@ -153,12 +159,13 @@ public static class SecurityEvaluator
         const string why = "Updates fix security holes that attackers already know about. More than a month without one means the PC is missing fixes.";
         const string uri = "ms-settings:windowsupdate";
         if (f.LastUpdateInstalled is not { } last)
-            return new("updates", title, CheckStatus.Unknown, "Windows did not say when it last installed an update.", why, "Open Windows Update", uri);
+            return C("updates", title, CheckStatus.Unknown, L.T("Windows did not say when it last installed an update."), why, "Open Windows Update", uri);
         var days = (int)Math.Max(0, (now - last).TotalDays);
-        var when = days == 0 ? "today" : days == 1 ? "yesterday" : $"{days} days ago";
+        var when = days == 0 ? L.T("The last update was installed today.") : days == 1 ? L.T("The last update was installed yesterday.")
+            : L.F("The last update was installed {0} ago.", Fmt.Count(days, "day"));
         if (days > 45)
-            return new("updates", title, CheckStatus.Off, $"The last update was installed {when}.", why, "Check for updates", uri);
-        return new("updates", title, CheckStatus.On, $"The last update was installed {when}.", why, "Open Windows Update", uri);
+            return C("updates", title, CheckStatus.Off, when, why, "Check for updates", uri);
+        return C("updates", title, CheckStatus.On, when, why, "Open Windows Update", uri);
     }
 
     static SecurityCheck SecureBoot(SecurityFacts f)
@@ -168,9 +175,9 @@ public static class SecurityEvaluator
         const string uri = "ms-settings:recovery";
         return f.SecureBoot switch
         {
-            1 => new("secureboot", title, CheckStatus.On, "On: only trusted code starts before Windows.", why, "How to change it", uri),
-            0 => new("secureboot", title, CheckStatus.Off, "Off. It is turned on in the PC's firmware (UEFI) settings.", why, "Open recovery options", uri),
-            _ => new("secureboot", title, CheckStatus.Unknown, "Not reported. The PC may start in legacy BIOS mode.", why, "Open recovery options", uri),
+            1 => C("secureboot", title, CheckStatus.On, L.T("On: only trusted code starts before Windows."), why, "How to change it", uri),
+            0 => C("secureboot", title, CheckStatus.Off, L.T("Off. It is turned on in the PC's firmware (UEFI) settings."), why, "Open recovery options", uri),
+            _ => C("secureboot", title, CheckStatus.Unknown, L.T("Not reported. The PC may start in legacy BIOS mode."), why, "Open recovery options", uri),
         };
     }
 
@@ -181,9 +188,9 @@ public static class SecurityEvaluator
         const string uri = "windowsdefender://coreisolation";
         return f.MemoryIntegrity switch
         {
-            1 => new("hvci", title, CheckStatus.On, "On.", why, "Open Core isolation", uri),
-            0 => new("hvci", title, CheckStatus.Off, "Off. Some older drivers block it; Windows Security shows which.", why, "Open Core isolation", uri),
-            _ => new("hvci", title, CheckStatus.Off, "Not turned on.", why, "Open Core isolation", uri),
+            1 => C("hvci", title, CheckStatus.On, L.T("On."), why, "Open Core isolation", uri),
+            0 => C("hvci", title, CheckStatus.Off, L.T("Off. Some older drivers block it; Windows Security shows which."), why, "Open Core isolation", uri),
+            _ => C("hvci", title, CheckStatus.Off, L.T("Not turned on."), why, "Open Core isolation", uri),
         };
     }
 }
@@ -270,34 +277,34 @@ public static class PersistenceAudit
         switch (e.Source)
         {
             case AutorunSource.Winlogon:
-                return IsDefaultWinlogon(e.Name, e.Command) ? null : $"Winlogon {e.Name} is not the Windows default. Malware uses it to start with every sign-in.";
+                return IsDefaultWinlogon(e.Name, e.Command) ? null : L.F("Winlogon {0} is not the Windows default. Malware uses it to start with every sign-in.", e.Name);
             case AutorunSource.ImageFileExecutionOptions:
-                return "A debugger is set for this program: starting it runs the debugger instead. Malware uses this to hijack programs.";
+                return L.T("A debugger is set for this program: starting it runs the debugger instead. Malware uses this to hijack programs.");
             case AutorunSource.AppInitDlls:
-                return string.IsNullOrWhiteSpace(e.Command) ? null : "AppInit_DLLs loads these libraries into every program. Rarely used by legitimate software today.";
+                return string.IsNullOrWhiteSpace(e.Command) ? null : L.T("AppInit_DLLs loads these libraries into every program. Rarely used by legitimate software today.");
             case AutorunSource.BrowserPolicy:
-                return "Installed by a policy, so it cannot be removed from the browser. Fine on a work PC; on a home PC, check where it came from.";
+                return L.T("Installed by a policy, so it cannot be removed from the browser. Fine on a work PC; on a home PC, check where it came from.");
         }
-        if (e.ProgramExists == false) return "The program it starts is missing.";
+        if (e.ProgramExists == false) return L.T("The program it starts is missing.");
         var program = e.Program ?? "";
         var exe = Path.GetFileName(program).ToLowerInvariant();
         var cmd = (e.Command ?? "").ToLowerInvariant();
         if (ScriptHosts.Contains(exe))
         {
             if (exe is "powershell.exe" or "pwsh.exe" && (cmd.Contains(" -enc") || cmd.Contains("-encodedcommand") || cmd.Contains("-w hidden") || cmd.Contains("-windowstyle hidden")))
-                return "Starts a hidden or encoded PowerShell command. Look at what it runs.";
+                return L.T("Starts a hidden or encoded PowerShell command. Look at what it runs.");
             if (exe is "mshta.exe" || cmd.Contains("http://") || cmd.Contains("https://"))
-                return "Starts a script from the web or through a script host. Look at what it runs.";
+                return L.T("Starts a script from the web or through a script host. Look at what it runs.");
             if (exe is "wscript.exe" or "cscript.exe" or "regsvr32.exe" or "bitsadmin.exe" or "certutil.exe")
-                return $"Starts a script through {exe}. Look at what it runs.";
+                return L.F("Starts a script through {0}. Look at what it runs.", exe);
         }
         if (program.Length > 0 && Path.IsPathFullyQualified(program))
         {
             var odd = OddPlace(program, env);
             if (odd != null) return odd;
         }
-        if (e.Signature is { Signed: false } && !InSystem(program, env)) return "The program has no digital signature.";
-        if (e.Signature is { Signed: true, Valid: false }) return "The program's signature is not valid.";
+        if (e.Signature is { Signed: false } && !InSystem(program, env)) return L.T("The program has no digital signature.");
+        if (e.Signature is { Signed: true, Valid: false }) return L.T("The program's signature is not valid.");
         return null;
     }
 
@@ -305,14 +312,14 @@ public static class PersistenceAudit
     public static string? OddPlace(string program, PathEnvironment env)
     {
         var dir = Path.GetDirectoryName(program) ?? "";
-        if (PathUtil.IsSameOrInside(program, env.Temp)) return "Starts from the temp folder, where installers and malware unpack.";
-        if (PathUtil.IsSameOrInside(program, env.Downloads)) return "Starts from the Downloads folder.";
-        if (program.Contains("\\$Recycle.Bin\\", StringComparison.OrdinalIgnoreCase)) return "Starts from the Recycle Bin.";
+        if (PathUtil.IsSameOrInside(program, env.Temp)) return L.T("Starts from the temp folder, where installers and malware unpack.");
+        if (PathUtil.IsSameOrInside(program, env.Downloads)) return L.T("Starts from the Downloads folder.");
+        if (program.Contains("\\$Recycle.Bin\\", StringComparison.OrdinalIgnoreCase)) return L.T("Starts from the Recycle Bin.");
         var publicDir = Path.Combine(Path.GetDirectoryName(env.UserProfile) ?? "", "Public");
-        if (PathUtil.IsSameOrInside(program, publicDir)) return "Starts from the Public folder, which every user can write to.";
+        if (PathUtil.IsSameOrInside(program, publicDir)) return L.T("Starts from the Public folder, which every user can write to.");
         if (PathUtil.PathEquals(dir, env.RoamingAppData) || PathUtil.PathEquals(dir, env.LocalAppData) || PathUtil.PathEquals(dir, env.ProgramData))
-            return "Sits loose in AppData or ProgramData instead of in its own folder.";
-        if (PathUtil.PathEquals(dir, env.UserProfile)) return "Sits loose in your user folder.";
+            return L.T("Sits loose in AppData or ProgramData instead of in its own folder.");
+        if (PathUtil.PathEquals(dir, env.UserProfile)) return L.T("Sits loose in your user folder.");
         return null;
     }
 

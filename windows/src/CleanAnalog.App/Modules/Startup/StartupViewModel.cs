@@ -6,6 +6,7 @@ using CleanAnalog.App.Services;
 using CleanAnalog.Core.Apps;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Removal;
 using CleanAnalog.Core.Safety;
@@ -55,39 +56,39 @@ public sealed partial class StartupRow : ObservableObject
     public string Command => Item.Command ?? Item.FilePath ?? "";
     public string Where => Item.Kind switch
     {
-        StartupKind.ScheduledTask => "Task Scheduler" + (Item.TaskPath is { } p ? " · " + p : ""),
-        StartupKind.Service => "Service · " + Item.ServiceName,
-        _ => (Item.AllUsers ? "All users" : "This user") + " · " + Item.Location,
+        StartupKind.ScheduledTask => L.T("Task Scheduler") + (Item.TaskPath is { } p ? " · " + p : ""),
+        StartupKind.Service => L.T("Service") + " · " + Item.ServiceName,
+        _ => (Item.AllUsers ? L.T("All users") : L.T("This user")) + " · " + Item.Location,
     };
     public string? Publisher => Item.Signature.Status switch
     {
         SignatureStatus.Microsoft => "Microsoft",
-        SignatureStatus.Signed => Item.Signature.Publisher ?? "Signed",
-        SignatureStatus.Unsigned => "Not signed",
-        SignatureStatus.Invalid => "Signature not valid",
+        SignatureStatus.Signed => Item.Signature.Publisher ?? L.T("Signed"),
+        SignatureStatus.Unsigned => L.T("Not signed"),
+        SignatureStatus.Invalid => L.T("Signature not valid"),
         _ => null,
     };
     public bool Suspicious => Item.Signature.Suspicious;
     public bool Missing => Item.ProgramMissing;
-    public string? When => Item.When;
+    public string? When => Item.When is { } w ? L.T(w) : null;
     public string? Description => Item.Description;
     public bool CanToggle => Item.Kind is StartupKind.RunKey or StartupKind.StartupFolder or StartupKind.Service;
     public bool NeedsAdmin => Item.NeedsAdmin;
     public bool CanBin => Item.Kind == StartupKind.StartupFolder && !Item.AllUsers && Item.FilePath != null;
     public string StateText => Item.Kind switch
     {
-        StartupKind.RunOnce => "Runs once at the next sign-in",
-        StartupKind.ScheduledTask => IsOn ? "On" : "Off",
-        _ when !IsOn && Item.DisabledAt is { } d => "Off since " + d.LocalDateTime.ToString("d MMM yyyy"),
-        _ => IsOn ? "On" : "Off",
+        StartupKind.RunOnce => L.T("Runs once at the next sign-in"),
+        StartupKind.ScheduledTask => IsOn ? L.T("On") : L.T("Off"),
+        _ when !IsOn && Item.DisabledAt is { } d => L.F("Off since {0}", Fmt.Date(d)),
+        _ => IsOn ? L.T("On") : L.T("Off"),
     };
     public string ToggleTip => Item.Kind switch
     {
-        StartupKind.RunOnce => "Runs once and removes itself. It cannot be switched off here.",
-        StartupKind.ScheduledTask => "Change tasks in Task Scheduler.",
-        StartupKind.Service => "Needs administrator rights. Off means it starts only when something needs it.",
-        _ when Item.AllUsers => "Starts for all users. Needs administrator rights, so Settings > Startup apps handles it.",
-        _ => "Turn off to stop it starting at sign-in. You can turn it back on any time.",
+        StartupKind.RunOnce => L.T("Runs once and removes itself. It cannot be switched off here."),
+        StartupKind.ScheduledTask => L.T("Change tasks in Task Scheduler."),
+        StartupKind.Service => L.T("Needs administrator rights. Off means it starts only when something needs it."),
+        _ when Item.AllUsers => L.T("Starts for all users. Needs administrator rights, so Settings > Startup apps handles it."),
+        _ => L.T("Turn off to stop it starting at sign-in. You can turn it back on any time."),
     };
 }
 
@@ -117,6 +118,8 @@ public sealed partial class StartupViewModel : ObservableObject
     {
         S.EnvironmentChanged += () => Ui.Post(() => { Sections.Clear(); State = ScreenState.NotScanned; _last = null; OnPropertyChanged(nameof(StatusText)); });
         S.SettingsChanged += () => OnPropertyChanged(nameof(DryRunNote));
+        // Section titles are made when the list is built: rebuild them in the new language.
+        L.Changed += () => Ui.Post(Build);
     }
 
     [ObservableProperty] ScreenState _state = ScreenState.NotScanned;
@@ -128,8 +131,8 @@ public sealed partial class StartupViewModel : ObservableObject
 
     public ObservableCollection<StartupSection> Sections { get; } = [];
     public string StatusText => _last == null ? "" :
-        $"{Fmt.Count(SignInOn, "app")} start at sign-in" + (Missing > 0 ? $" · {Missing} point to a missing program" : "") + (S.IsDemo ? " · demo data" : "");
-    public string DryRunNote => S.Settings.DryRun ? "Dry run is on: switches show what would change, nothing is changed." : "Changes apply now. Each one can be undone.";
+        L.F("{0} start at sign-in", Fmt.Count(SignInOn, "app")) + (Missing > 0 ? " · " + L.F("{0} point to a missing program", Missing) : "") + (S.IsDemo ? " · " + L.T("demo data") : "");
+    public string DryRunNote => S.Settings.DryRun ? L.T("Dry run is on: switches show what would change, nothing is changed.") : L.T("Changes apply now. Each one can be undone.");
     int SignInOn => _last?.Items.Count(i => i.Kind is StartupKind.RunKey or StartupKind.StartupFolder && i.Enabled) ?? 0;
     int Missing => _last?.Items.Count(i => i.ProgramMissing) ?? 0;
 
@@ -156,7 +159,7 @@ public sealed partial class StartupViewModel : ObservableObject
                 // Same id as the scanner gives services, so the row is not taken for a new item.
                 Id = StartupItem.MakeId(StartupKind.Service, "services", name), Name = display, Kind = StartupKind.Service, AllUsers = true,
                 Location = "Services", ServiceName = name, Enabled = false, StartMode = "Manual",
-                Description = "Switched to manual start by CleanAnalog. Turn it back on to start it with Windows again.",
+                Description = L.T("Switched to manual start by CleanAnalog. Turn it back on to start it with Windows again."),
             });
         }
         return extra.Count == 0 ? r : r with { Items = r.Items.Concat(extra).ToList() };
@@ -169,7 +172,7 @@ public sealed partial class StartupViewModel : ObservableObject
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         State = ScreenState.Scanning;
-        ProgressText = "Reading startup entries…";
+        ProgressText = L.T("Reading startup entries…");
         try
         {
             var progress = new Progress<string>(t => ProgressText = t);
@@ -180,7 +183,7 @@ public sealed partial class StartupViewModel : ObservableObject
         catch (Exception ex)
         {
             State = _last == null ? ScreenState.NotScanned : ScreenState.Results;
-            S.Toasts.Error("Could not read startup items: " + ex.Message);
+            S.Toasts.Error(L.F("Could not read startup items: {0}", ex.Message));
         }
     }
 
@@ -205,7 +208,7 @@ public sealed partial class StartupViewModel : ObservableObject
         Build();
         State = ScreenState.Results;
         var fresh = r.Items.Count(i => !_seen.Contains(i.Id));
-        S.Badges.Set("startup", fresh > 0 ? $"{fresh} new" : null);
+        S.Badges.Set("startup", fresh > 0 ? L.F("{0} new", fresh) : null);
         OnPropertyChanged(nameof(StatusText));
     }
 
@@ -228,22 +231,22 @@ public sealed partial class StartupViewModel : ObservableObject
 
         var signIn = new StartupSection
         {
-            Title = "Apps at sign-in",
-            Description = "Run keys and Startup folders. Turning one off works like Task Manager: the entry stays, Windows just skips it.",
+            Title = L.T("Apps at sign-in"),
+            Description = L.T("Run keys and Startup folders. Turning one off works like Task Manager: the entry stays, Windows just skips it."),
         };
         foreach (var i in Ordered(_last.Items.Where(i => i.Kind is StartupKind.RunKey or StartupKind.RunOnce or StartupKind.StartupFolder))) signIn.Rows.Add(Row(i));
         var tasks = new StartupSection
         {
-            Title = "Scheduled tasks",
-            Description = "Tasks that run when you sign in or when Windows starts. Shown here, changed in Task Scheduler.",
-            FooterText = _last.HiddenWindowsTasks > 0 ? $"{Fmt.Count(_last.HiddenWindowsTasks, "Windows task")} not shown." : null,
+            Title = L.T("Scheduled tasks"),
+            Description = L.T("Tasks that run when you sign in or when Windows starts. Shown here, changed in Task Scheduler."),
+            FooterText = _last.HiddenWindowsTasks > 0 ? L.F("{0} not shown.", Fmt.Count(_last.HiddenWindowsTasks, "Windows task")) : null,
         };
         foreach (var i in Ordered(_last.Items.Where(i => i.Kind == StartupKind.ScheduledTask))) tasks.Rows.Add(Row(i));
         var services = new StartupSection
         {
-            Title = "Services",
-            Description = "Services from other vendors that start with Windows. Off sets them to start manually, when something needs them.",
-            FooterText = _last.HiddenWindowsServices > 0 ? $"{Fmt.Count(_last.HiddenWindowsServices, "Windows service")} not shown." : null,
+            Title = L.T("Services"),
+            Description = L.T("Services from other vendors that start with Windows. Off sets them to start manually, when something needs them."),
+            FooterText = _last.HiddenWindowsServices > 0 ? L.F("{0} not shown.", Fmt.Count(_last.HiddenWindowsServices, "Windows service")) : null,
         };
         foreach (var i in Ordered(_last.Items.Where(i => i.Kind == StartupKind.Service))) services.Rows.Add(Row(i));
         Sections.ReplaceWith([signIn, tasks, services]);
@@ -259,18 +262,18 @@ public sealed partial class StartupViewModel : ObservableObject
         if (item.AllUsers)
         {
             row.SetQuietly(!on);
-            S.Toasts.Show($"{item.Name} starts for all users. Switching it needs administrator rights, so use Startup apps in Settings.",
-                "Open Settings", () => ShellActions.OpenSettings("ms-settings:startupapps"));
+            S.Toasts.Show(L.F("{0} starts for all users. Switching it needs administrator rights, so use Startup apps in Settings.", item.Name),
+                L.T("Open Settings"), () => ShellActions.OpenSettings("ms-settings:startupapps"));
             return;
         }
         var change = StartupToggle.Plan(item, on);
         if (change == null) { row.SetQuietly(!on); return; }
-        var verb = on ? "turn on" : "turn off";
         if (S.Settings.DryRun)
         {
             row.SetQuietly(!on);
             Journal(item, on, dry: true, error: null);
-            S.Toasts.Show($"Dry run: would {verb} {item.Name} at sign-in. Nothing changed.", "Turn off dry run", () => S.Navigation.Go("settings"));
+            S.Toasts.Show(on ? L.F("Dry run: would turn on {0} at sign-in. Nothing changed.", item.Name) : L.F("Dry run: would turn off {0} at sign-in. Nothing changed.", item.Name),
+                L.T("Turn off dry run"), () => S.Navigation.Go("settings"));
             return;
         }
         var stateKey = "startup.prev." + item.Id;
@@ -283,14 +286,14 @@ public sealed partial class StartupViewModel : ObservableObject
             row.SetQuietly(on, updated);
             Replace(item, updated);
             Journal(item, on, dry: false, error: null);
-            S.Toasts.Show(on ? $"{item.Name} starts at every sign-in again." : $"{item.Name} no longer starts at sign-in. It is not removed.",
-                "Undo", () => _ = UndoAsync(row, change, item));
+            S.Toasts.Show(on ? L.F("{0} starts at every sign-in again.", item.Name) : L.F("{0} no longer starts at sign-in. It is not removed.", item.Name),
+                L.T("Undo"), () => _ = UndoAsync(row, change, item));
         }
         catch (Exception ex)
         {
             row.SetQuietly(!on);
             Journal(item, on, dry: false, error: ex.Message);
-            S.Toasts.Error($"Could not {verb} {item.Name}: {ex.Message}");
+            S.Toasts.Error(on ? L.F("Could not turn on {0}: {1}", item.Name, ex.Message) : L.F("Could not turn off {0}: {1}", item.Name, ex.Message));
         }
     }
 
@@ -304,9 +307,9 @@ public sealed partial class StartupViewModel : ObservableObject
             // A Rescan may have built new rows since the toast appeared: update the one on screen.
             Replace(before, before);
             (LiveRow(before.Id) ?? row).SetQuietly(before.Enabled, before);
-            S.Toasts.Show($"Put {before.Name} back as it was.");
+            S.Toasts.Show(L.F("Put {0} back as it was.", before.Name));
         }
-        catch (Exception ex) { S.Toasts.Error("Could not undo: " + ex.Message); }
+        catch (Exception ex) { S.Toasts.Error(L.F("Could not undo: {0}", ex.Message)); }
     }
 
     async Task ToggleServiceAsync(StartupRow row, bool on)
@@ -320,19 +323,19 @@ public sealed partial class StartupViewModel : ObservableObject
         var dry = S.Settings.DryRun;
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = on ? $"Start {item.Name} with Windows again?" : $"Stop {item.Name} starting with Windows?",
-            Message = on ? "It goes back to starting automatically." : "It is set to start manually: programs that need it can still start it.",
+            Title = on ? L.F("Start {0} with Windows again?", item.Name) : L.F("Stop {0} starting with Windows?", item.Name),
+            Message = on ? L.T("It goes back to starting automatically.") : L.T("It is set to start manually: programs that need it can still start it."),
             Notes = dry
-                ? ["Needs administrator rights. Windows asks for permission.", $"Runs: sc config {name} start= {target}", "Dry run is on, so nothing will change."]
-                : ["Needs administrator rights. Windows asks for permission.", $"Runs: sc config {name} start= {target}"],
-            ConfirmText = dry ? "Run dry run" : on ? "Turn on" : "Turn off",
+                ? [L.T("Needs administrator rights. Windows asks for permission."), L.F("Runs: {0}", $"sc config {name} start= {target}"), L.T("Dry run is on, so nothing will change.")]
+                : [L.T("Needs administrator rights. Windows asks for permission."), L.F("Runs: {0}", $"sc config {name} start= {target}")],
+            ConfirmText = dry ? L.T("Run dry run") : on ? L.T("Turn on") : L.T("Turn off"),
         });
         if (!ok) return;
         var cmd = PrivilegedCommand.SetServiceStartType(name, target);
         if (dry)
         {
             Journal(item, on, dry: true, error: null);
-            S.Toasts.Show($"Dry run: would run {cmd.Display}. Nothing changed.", "Turn off dry run", () => S.Navigation.Go("settings"));
+            S.Toasts.Show(L.F("Dry run: would run {0}. Nothing changed.", cmd.Display), L.T("Turn off dry run"), () => S.Navigation.Go("settings"));
             return;
         }
         row.IsBusy = true;
@@ -343,7 +346,7 @@ public sealed partial class StartupViewModel : ObservableObject
             {
                 var why = r.ExitCode == 1223 ? "The administrator prompt was cancelled." : (r.StdErr + " " + r.StdOut).Trim();
                 Journal(item, on, dry: false, error: why);
-                S.Toasts.Error($"{item.Name} was not changed. {why}");
+                S.Toasts.Error(L.F("{0} was not changed. {1}", item.Name, r.ExitCode == 1223 ? L.T(why) : why));
                 return;
             }
             S.SetState("startup.svc." + name, on ? null : (item.DelayedStart ? "auto-delayed" : "auto") + "|" + item.Name);
@@ -351,8 +354,8 @@ public sealed partial class StartupViewModel : ObservableObject
             row.SetQuietly(on, updated);
             Replace(item, updated);
             Journal(item, on, dry: false, error: null);
-            S.Toasts.Show(on ? $"{item.Name} starts with Windows again." : $"{item.Name} now starts only when needed.",
-                "Undo", () =>
+            S.Toasts.Show(on ? L.F("{0} starts with Windows again.", item.Name) : L.F("{0} now starts only when needed.", item.Name),
+                L.T("Undo"), () =>
                 {
                     var live = LiveRow(item.Id) ?? row;
                     live.SetQuietly(!on);
@@ -389,7 +392,7 @@ public sealed partial class StartupViewModel : ObservableObject
         if (row == null) return;
         var path = row.Item.FilePath ?? row.Item.Executable;
         if (path != null && FileProbe.Exists(path) == true) ShellActions.Reveal(path);
-        else S.Toasts.Show("The program is not there any more.");
+        else S.Toasts.Show(L.T("The program is not there any more."));
     }
 
     [RelayCommand] void CopyCommand(StartupRow? row) { if (row != null) ShellActions.CopyText(row.Command); }
@@ -405,10 +408,10 @@ public sealed partial class StartupViewModel : ObservableObject
         var dry = S.Settings.DryRun;
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = $"Move \"{Path.GetFileName(path)}\" to the Recycle Bin?",
-            Message = row.Missing ? "It points to a program that is not there any more." : "It stops starting at sign-in. You can put it back from the Recycle Bin.",
-            Notes = dry ? ["Dry run is on, so nothing will change."] : [],
-            ConfirmText = dry ? "Run dry run" : "Move to Recycle Bin",
+            Title = L.F("Move \"{0}\" to the Recycle Bin?", Path.GetFileName(path)),
+            Message = row.Missing ? L.T("It points to a program that is not there any more.") : L.T("It stops starting at sign-in. You can put it back from the Recycle Bin."),
+            Notes = dry ? [L.T("Dry run is on, so nothing will change.")] : [],
+            ConfirmText = dry ? L.T("Run dry run") : L.T("Move to Recycle Bin"),
         });
         if (!ok) return;
         long size = 0;
@@ -439,7 +442,9 @@ public sealed class StartupSmartScan : ISmartScanSource
         Ui.Post(() => StartupViewModel.Shared.Load(r));
         var on = r.Items.Count(i => i.Kind is StartupKind.RunKey or StartupKind.StartupFolder && i.Enabled);
         var missing = r.Items.Count(i => i.ProgramMissing && i.Enabled);
-        var summary = $"{Fmt.Count(on, "app")} start at sign-in" + (missing > 0 ? $", {missing} point to a missing program." : ".");
+        var summary = missing > 0
+            ? L.F("{0} start at sign-in, {1} point to a missing program.", Fmt.Count(on, "app"), missing)
+            : L.F("{0} start at sign-in.", Fmt.Count(on, "app"));
         return new SmartScanFinding(ModuleId, "Startup Items", summary, 0, on, [], NeedsAttention: missing > 0);
     }
 }
