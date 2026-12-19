@@ -1,0 +1,80 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Tide palette, light theme. Generated from Packages/CleanUI Tokens.swift. Use DynamicResource. -->
+    <Color x:Key="C.SkyTop">#DCEFF5</Color>
+    <SolidColorBrush x:Key="SkyTop" Color="{StaticResource C.SkyTop}" />
+    <Color x:Key="C.SkyBottom">#F4F8F6</Color>
+    <SolidColorBrush x:Key="SkyBottom" Color="{StaticResource C.SkyBottom}" />
+    <Color x:Key="C.WaveBack">#D3EFEC</Color>
+    <SolidColorBrush x:Key="WaveBack" Color="{StaticResource C.WaveBack}" />
+    <Color x:Key="C.WaveFront">#B4E4DF</Color>
+    <SolidColorBrush x:Key="WaveFront" Color="{StaticResource C.WaveFront}" />
+    <Color x:Key="C.Sun">#FFB547</Color>
+    <SolidColorBrush x:Key="Sun" Color="{StaticResource C.Sun}" />
+    <Color x:Key="C.BgPrimary">#F4F8F6</Color>
+    <SolidColorBrush x:Key="BgPrimary" Color="{StaticResource C.BgPrimary}" />
+    <Color x:Key="C.BgSidebar">#E6F2F2</Color>
+    <SolidColorBrush x:Key="BgSidebar" Color="{StaticResource C.BgSidebar}" />
+    <Color x:Key="C.SurfaceCard">#FFFFFF</Color>
+    <SolidColorBrush x:Key="SurfaceCard" Color="{StaticResource C.SurfaceCard}" />
+    <Color x:Key="C.SurfaceRaised">#EDF3F4</Color>
+    <SolidColorBrush x:Key="SurfaceRaised" Color="{StaticResource C.SurfaceRaised}" />
+    <Color x:Key="C.CardEdge">#0D0B2A3A</Color>
+    <SolidColorBrush x:Key="CardEdge" Color="{StaticResource C.CardEdge}" />
+    <Color x:Key="C.CardShadow">#0F0B2A3A</Color>
+    <SolidColorBrush x:Key="CardShadow" Color="{StaticResource C.CardShadow}" />
+    <Color x:Key="C.FillTrack">#0F0B2A3A</Color>
+    <SolidColorBrush x:Key="FillTrack" Color="{StaticResource C.FillTrack}" />
+    <Color x:Key="C.Separator">#140B2A3A</Color>
+    <SolidColorBrush x:Key="Separator" Color="{StaticResource C.Separator}" />
+    <Color x:Key="C.SeparatorStrong">#290B2A3A</Color>
+    <SolidColorBrush x:Key="SeparatorStrong" Color="{StaticResource C.SeparatorStrong}" />
+    <Color x:Key="C.Scrim">#380B2A3A</Color>
+    <SolidColorBrush x:Key="Scrim" Color="{StaticResource C.Scrim}" />
+    <Color x:Key="C.TextPrimary">#0B2A3A</Color>
+    <SolidColorBrush x:Key="TextPrimary" Color="{StaticResource C.TextPrimary}" />
+    <Color x:Key="C.TextSecondary">#4A6472</Color>
+    <SolidColorBrush x:Key="TextSecondary" Color="{StaticResource C.TextSecondary}" />
+    <Color x:Key="C.TextTertiary">#5F7785</Color>
+    <SolidColorBrush x:Key="TextTertiary" Color="{StaticResource C.TextTertiary}" />
+    <Color x:Key="C.Accent">#12A39A</Color>
+    <SolidColorBrush x:Key="Accent" Color="{StaticResource C.Accent}" />
+    <Color x:Key="C.AccentText">#0C7E77</Color>
+    <SolidColorBrush x:Key="AccentText" Color="{StaticResource C.AccentText}" />
+    <Color x:Key="C.AccentFill">#0C7E77</Color>
+    <SolidColorBrush x:Key="AccentFill" Color="{StaticResource C.AccentFill}" />
+    <Color x:Key="C.AccentSoft">#1F12A39A</Color>
+    <SolidColorBrush x:Key="AccentSoft" Color="{StaticResource C.AccentSoft}" />
+    <Color x:Key="C.AccentTint">#3812A39A</Color>
+    <SolidColorBrush x:Key="AccentTint" Color="{StaticResource C.AccentTint}" />
+    <Color x:Key="C.AccentPressed">#0A6862</Color>
+    <SolidColorBrush x:Key="AccentPressed" Color="{StaticResource C.AccentPressed}" />
+    <Color x:Key="C.OnAccent">#FFFFFF</Color>
+    <SolidColorBrush x:Key="OnAccent" Color="{StaticResource C.OnAccent}" />
+    <Color x:Key="C.RiskSafe">#14805C</Color>
+    <SolidColorBrush x:Key="RiskSafe" Color="{StaticResource C.RiskSafe}" />
+    <Color x:Key="C.RiskSafeSoft">#1C14805C</Color>
+    <SolidColorBrush x:Key="RiskSafeSoft" Color="{StaticResource C.RiskSafeSoft}" />
+    <Color x:Key="C.RiskReview">#8A5A00</Color>
+    <SolidColorBrush x:Key="RiskReview" Color="{StaticResource C.RiskReview}" />
+    <Color x:Key="C.RiskReviewSoft">#29F2A516</Color>
+    <SolidColorBrush x:Key="RiskReviewSoft" Color="{StaticResource C.RiskReviewSoft}" />
+    <Color x:Key="C.RiskCaution">#C0392F</Color>
+    <SolidColorBrush x:Key="RiskCaution" Color="{StaticResource C.RiskCaution}" />
+    <Color x:Key="C.RiskCautionSoft">#1CD9483D</Color>
+    <SolidColorBrush x:Key="RiskCautionSoft" Color="{StaticResource C.RiskCautionSoft}" />
+    <Color x:Key="C.Viz1">#12A39A</Color>
+    <SolidColorBrush x:Key="Viz1" Color="{StaticResource C.Viz1}" />
+    <Color x:Key="C.Viz2">#1D8FC4</Color>
+    <SolidColorBrush x:Key="Viz2" Color="{StaticResource C.Viz2}" />
+    <Color x:Key="C.Viz3">#4B5BD6</Color>
+    <SolidColorBrush x:Key="Viz3" Color="{StaticResource C.Viz3}" />
+    <Color x:Key="C.Viz4">#E8833A</Color>
+    <SolidColorBrush x:Key="Viz4" Color="{StaticResource C.Viz4}" />
+    <Color x:Key="C.Muted">#9AAEB8</Color>
+    <SolidColorBrush x:Key="Muted" Color="{StaticResource C.Muted}" />
+    <Color x:Key="C.HoverFill">#0A0B2A3A</Color>
+    <SolidColorBrush x:Key="HoverFill" Color="{StaticResource C.HoverFill}" />
+    <Color x:Key="C.SelectedFill">#2412A39A</Color>
+    <SolidColorBrush x:Key="SelectedFill" Color="{StaticResource C.SelectedFill}" />
+</ResourceDictionary>

@@ -1,0 +1,133 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using CleanAnalog.App.Services;
+using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Settings;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CleanAnalog.App.Shell;
+
+public sealed partial class NavItem : ObservableObject
+{
+    public NavItem(ModuleDescriptor d) { Descriptor = d; }
+    public ModuleDescriptor Descriptor { get; }
+    public string Id => Descriptor.Id;
+    public string Title => Descriptor.Title;
+    public string Glyph => Descriptor.Glyph;
+    [ObservableProperty] string? _badge;
+    [ObservableProperty] bool _isSelected;
+}
+
+public sealed partial class NavSectionItem : ObservableObject
+{
+    public NavSectionItem(NavSection s, IEnumerable<NavItem> items) { Section = s; Items = new(items); }
+    public NavSection Section { get; }
+    public string Title => Section.Title;
+    public string ShortTitle => Section.ShortTitle;
+    public string Glyph => Section.Glyph;
+    public bool ShowHeading => Section.ShowHeading && Section.Title.Length > 0;
+    public string Heading => Section.Title.ToUpperInvariant();
+    public ObservableCollection<NavItem> Items { get; }
+    [ObservableProperty] string? _badge;
+    [ObservableProperty] bool _isSelected;
+}
+
+/// <summary>Navigation state for all three styles (Sidebar, Tabs, Dock).</summary>
+public sealed partial class ShellViewModel : ObservableObject
+{
+    readonly Dictionary<string, FrameworkElement> _views = [];
+    AppServices S => AppServices.Current;
+
+    public ShellViewModel()
+    {
+        var items = ModuleRegistry.All.ToDictionary(m => m.Id, m => new NavItem(m));
+        Sections = new(ModuleRegistry.Sections.Select(s => new NavSectionItem(s, s.ModuleIds.Select(id => items[id]))));
+        AllItems = items.Values.ToList();
+        S.Navigation.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(NavigationService.CurrentId)) Navigate(S.Navigation.CurrentId); };
+        S.Badges.Changed += RefreshBadges;
+        S.SettingsChanged += () => { NavStyle = S.Settings.Navigation; };
+        S.EnvironmentChanged += () => { _views.Clear(); Navigate(CurrentId, force: true); RefreshDisk(); };
+        _navStyle = S.Settings.Navigation;
+        Navigate("overview");
+        RefreshDisk();
+    }
+
+    public ObservableCollection<NavSectionItem> Sections { get; }
+    public IReadOnlyList<NavItem> AllItems { get; }
+    /// <summary>Sections shown as tabs / dock tiles (no "bottom" and no "tools").</summary>
+    public IEnumerable<NavSectionItem> MainSections => Sections.Where(s => s.Section.Id is not ("bottom" or "tools"));
+
+    [ObservableProperty] string _currentId = "overview";
+    [ObservableProperty] FrameworkElement? _currentView;
+    [ObservableProperty] NavSectionItem? _currentSection;
+    [ObservableProperty] NavigationStyle _navStyle;
+    [ObservableProperty] bool _sidebarCollapsed;
+    [ObservableProperty] string _diskName = "";
+    [ObservableProperty] string _diskFree = "";
+    [ObservableProperty] double _diskUsedFraction;
+
+    public bool IsSidebar => NavStyle == NavigationStyle.Sidebar;
+    public bool IsTabs => NavStyle == NavigationStyle.Tabs;
+    public bool IsDock => NavStyle == NavigationStyle.Dock;
+    partial void OnNavStyleChanged(NavigationStyle value)
+    {
+        OnPropertyChanged(nameof(IsSidebar)); OnPropertyChanged(nameof(IsTabs)); OnPropertyChanged(nameof(IsDock));
+    }
+
+    [RelayCommand]
+    public void Go(string id) => S.Navigation.Go(id);
+
+    [RelayCommand]
+    void GoSection(NavSectionItem section)
+    {
+        // Keep the current module if it is already in that section, otherwise open its first module.
+        if (section.Items.Any(i => i.Id == CurrentId)) return;
+        S.Navigation.Go(section.Items[0].Id);
+    }
+
+    [RelayCommand]
+    void ToggleSidebar() => SidebarCollapsed = !SidebarCollapsed;
+
+    void Navigate(string id, bool force = false)
+    {
+        if (!force && id == CurrentId && CurrentView != null) return;
+        var d = ModuleRegistry.All.FirstOrDefault(m => m.Id == id) ?? ModuleRegistry.All[0];
+        if (!_views.TryGetValue(d.Id, out var view))
+        {
+            try { view = d.CreateView(); }
+            catch (Exception ex)
+            {
+                view = new System.Windows.Controls.TextBlock { Text = $"Could not open {d.Title}: {ex.Message}", Margin = new Thickness(28) };
+            }
+            _views[d.Id] = view;
+        }
+        CurrentId = d.Id;
+        CurrentView = view;
+        foreach (var i in AllItems) i.IsSelected = i.Id == d.Id;
+        foreach (var s in Sections) s.IsSelected = s.Items.Any(i => i.Id == d.Id);
+        CurrentSection = Sections.First(s => s.IsSelected);
+        if (S.Navigation.CurrentId != d.Id) S.Navigation.Go(d.Id);
+    }
+
+    void RefreshBadges()
+    {
+        foreach (var i in AllItems) i.Badge = S.Badges.Get(i.Id);
+        foreach (var s in Sections)
+            s.Badge = s.Items.Where(i => i.Id != "email").Select(i => i.Badge).FirstOrDefault(b => !string.IsNullOrEmpty(b));
+    }
+
+    public void RefreshDisk()
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\";
+            var d = new DriveInfo(root);
+            DiskName = string.IsNullOrWhiteSpace(d.VolumeLabel) ? $"Local Disk ({root.TrimEnd('\\')})" : $"{d.VolumeLabel} ({root.TrimEnd('\\')})";
+            DiskFree = $"{Fmt.Bytes(d.AvailableFreeSpace)} free";
+            DiskUsedFraction = 1 - (double)d.TotalFreeSpace / d.TotalSize;
+        }
+        catch { }
+    }
+}

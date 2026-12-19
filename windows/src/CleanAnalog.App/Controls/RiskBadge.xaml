@@ -1,0 +1,23 @@
+<UserControl x:Class="CleanAnalog.App.Controls.RiskBadge"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="clr-namespace:CleanAnalog.App.Theme"
+             x:Name="Root">
+    <!-- Risk pill: icon + word + color, never color alone. -->
+    <UserControl.Resources>
+        <t:RiskBrushConverter x:Key="RiskBrush" />
+        <t:RiskGlyphConverter x:Key="RiskGlyph" />
+        <t:RiskLabelConverter x:Key="RiskLabel" />
+    </UserControl.Resources>
+    <Border CornerRadius="11" Padding="8,3" HorizontalAlignment="Left"
+            Background="{Binding Risk, ElementName=Root, Converter={StaticResource RiskBrush}, ConverterParameter=soft}">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Center" Margin="0,0,4,0"
+                       Text="{Binding Risk, ElementName=Root, Converter={StaticResource RiskGlyph}}"
+                       Foreground="{Binding Risk, ElementName=Root, Converter={StaticResource RiskBrush}}" />
+            <TextBlock FontFamily="{StaticResource UiFont}" FontSize="11.5" FontWeight="SemiBold"
+                       Text="{Binding Risk, ElementName=Root, Converter={StaticResource RiskLabel}}"
+                       Foreground="{Binding Risk, ElementName=Root, Converter={StaticResource RiskBrush}}" />
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -1,0 +1,295 @@
+<Window x:Class="CleanAnalog.App.Shell.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sh="clr-namespace:CleanAnalog.App.Shell"
+        xmlns:t="clr-namespace:CleanAnalog.App.Theme"
+        xmlns:sv="clr-namespace:CleanAnalog.App.Services"
+        Title="CleanAnalog" Width="1200" Height="780" MinWidth="960" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgPrimary}"
+        FontFamily="{StaticResource UiFont}" TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True">
+    <Window.Resources>
+        <t:VisibleConverter x:Key="Vis" />
+        <t:FractionWidthConverter x:Key="FracW" />
+
+        <!-- Sidebar row -->
+        <DataTemplate x:Key="SidebarItem" DataType="{x:Type sh:NavItem}">
+            <RadioButton Style="{StaticResource NavButton}" GroupName="SidebarNav" Padding="10,7" Margin="0,1"
+                         IsChecked="{Binding IsSelected, Mode=OneWay}"
+                         Command="{Binding DataContext.GoCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Id}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="26" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="15" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource Text.Base}" Text="{Binding Title}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource Text.Caption}" Text="{Binding Badge}" VerticalAlignment="Center" FontSize="11.5" />
+                </Grid>
+            </RadioButton>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Sidebar ===== -->
+        <Border x:Name="Sidebar" Width="228" Background="{DynamicResource BgSidebar}" BorderBrush="{DynamicResource Separator}" BorderThickness="0,0,1,0">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsSidebar}" Value="True" />
+                                <Condition Binding="{Binding SidebarCollapsed}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid Margin="16,12,10,8">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="/Assets/AppIcon.png" Width="22" Height="22" Margin="0,0,8,0" />
+                        <TextBlock Style="{StaticResource Text.Headline}" Text="CleanAnalog" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Button Style="{StaticResource Button.Icon}" HorizontalAlignment="Right" Content="&#xE700;" Command="{Binding ToggleSidebarCommand}" ToolTip="Hide sidebar" />
+                </Grid>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="8,0">
+                    <ItemsControl ItemsSource="{Binding Sections}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type sh:NavSectionItem}">
+                                <StackPanel Margin="0,4,0,6">
+                                    <TextBlock Style="{StaticResource Text.SectionLabel}" Text="{Binding Heading}" Margin="8,6,0,4"
+                                               Visibility="{Binding ShowHeading, Converter={StaticResource Vis}}" />
+                                    <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource SidebarItem}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <!-- Disk footer -->
+                <Border Grid.Row="2" Margin="10" Padding="12,10" CornerRadius="12" Background="{DynamicResource SurfaceCard}" Cursor="Hand"
+                        MouseLeftButtonUp="DiskFooter_Click">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Style="{StaticResource Text.BodyMedium}" FontSize="12.5" Text="{Binding DiskName}" />
+                            <TextBlock Style="{StaticResource Text.Caption}" HorizontalAlignment="Right" Text="{Binding DiskFree}" />
+                        </Grid>
+                        <Grid x:Name="DiskTrack" Height="5" Margin="0,8,0,0">
+                            <Border Background="{DynamicResource FillTrack}" CornerRadius="3" />
+                            <Border Background="{DynamicResource Accent}" CornerRadius="3" HorizontalAlignment="Left">
+                                <Border.Width>
+                                    <MultiBinding Converter="{StaticResource FracW}">
+                                        <Binding Path="DiskUsedFraction" />
+                                        <Binding Path="ActualWidth" ElementName="DiskTrack" />
+                                    </MultiBinding>
+                                </Border.Width>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ===== Main column ===== -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Collapsed-sidebar toggle -->
+            <Button Style="{StaticResource Button.Icon}" HorizontalAlignment="Left" Margin="10,8,0,0" Content="&#xE700;" Command="{Binding ToggleSidebarCommand}" ToolTip="Show sidebar">
+                <Button.Visibility>
+                    <MultiBinding Converter="{x:Static sh:ShellConverters.SidebarToggleVisible}">
+                        <Binding Path="IsSidebar" />
+                        <Binding Path="SidebarCollapsed" />
+                    </MultiBinding>
+                </Button.Visibility>
+            </Button>
+
+            <!-- Tabs: sections on top, module switcher below -->
+            <StackPanel Grid.Row="1" Visibility="{Binding IsTabs, Converter={StaticResource Vis}}" Margin="20,10,20,0">
+                <Grid>
+                    <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Center">
+                        <ItemsControl ItemsSource="{Binding MainSections}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type sh:NavSectionItem}">
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="Tabs" Padding="14,6" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                 Command="{Binding DataContext.GoSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="{Binding Glyph}" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="13" />
+                                            <TextBlock Text="{Binding ShortTitle}" />
+                                            <TextBlock Text="{Binding Badge}" Margin="6,0,0,0" Opacity="0.7" FontWeight="Normal" />
+                                        </StackPanel>
+                                    </RadioButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource Button.Icon}" Content="&#xE7F4;" ToolTip="Screen Cleaning" Command="{Binding GoCommand}" CommandParameter="screenCleaning" />
+                        <Button Style="{StaticResource Button.Icon}" Content="&#xE81C;" ToolTip="History" Command="{Binding GoCommand}" CommandParameter="history" />
+                        <Button Style="{StaticResource Button.Icon}" Content="&#xE713;" ToolTip="Settings" Command="{Binding GoCommand}" CommandParameter="settings" />
+                    </StackPanel>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding CurrentSection.Items}" HorizontalAlignment="Center" Margin="0,8,0,0">
+                    <ItemsControl.Visibility>
+                        <Binding Path="CurrentSection.Items.Count" Converter="{x:Static sh:ShellConverters.MoreThanOne}" />
+                    </ItemsControl.Visibility>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type sh:NavItem}">
+                            <RadioButton Style="{StaticResource NavButton}" GroupName="SubTabs" Padding="12,5" Margin="2,0" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                         Command="{Binding DataContext.GoCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Id}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Title}" FontSize="12.5" />
+                                    <TextBlock Text="{Binding Badge}" Margin="6,0,0,0" Foreground="{DynamicResource TextTertiary}" FontSize="11.5" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- Current screen -->
+            <ContentControl x:Name="Host" Grid.Row="2" Content="{Binding CurrentView}" Focusable="False" />
+
+            <!-- Dock -->
+            <Border Grid.Row="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,14" Padding="8,6"
+                    CornerRadius="20" Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource SeparatorStrong}" BorderThickness="1"
+                    Visibility="{Binding IsDock, Converter={StaticResource Vis}}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="24" ShadowDepth="4" Direction="270" Opacity="0.18" />
+                </Border.Effect>
+                <StackPanel Orientation="Horizontal">
+                    <ItemsControl ItemsSource="{Binding MainSections}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type sh:NavSectionItem}">
+                                <RadioButton Style="{StaticResource NavButton}" GroupName="Dock" Padding="12,6" Margin="2,0" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                             Command="{Binding DataContext.GoSectionCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                    <StackPanel Width="52">
+                                        <TextBlock FontFamily="{StaticResource IconFont}" Text="{Binding Glyph}" FontSize="19" HorizontalAlignment="Center" Foreground="{DynamicResource AccentText}" />
+                                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding ShortTitle}" HorizontalAlignment="Center" Margin="0,3,0,0" FontSize="11" />
+                                    </StackPanel>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Rectangle Width="1" Fill="{DynamicResource Separator}" Margin="6,6" />
+                    <Button Style="{StaticResource Button.Icon}" Content="&#xE81C;" ToolTip="History" Command="{Binding GoCommand}" CommandParameter="history" Width="38" Height="38" />
+                    <Button Style="{StaticResource Button.Icon}" Content="&#xE713;" ToolTip="Settings" Command="{Binding GoCommand}" CommandParameter="settings" Width="38" Height="38" />
+                </StackPanel>
+            </Border>
+
+            <!-- Dock: module switcher for the current section, top -->
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding CurrentSection.Items}" HorizontalAlignment="Center" Margin="0,8,0,0">
+                <ItemsControl.Visibility>
+                    <MultiBinding Converter="{x:Static sh:ShellConverters.DockSwitcherVisible}">
+                        <Binding Path="IsDock" />
+                        <Binding Path="CurrentSection.Items.Count" />
+                    </MultiBinding>
+                </ItemsControl.Visibility>
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type sh:NavItem}">
+                        <RadioButton Style="{StaticResource NavButton}" GroupName="DockSub" Padding="12,5" Margin="2,0" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                     Command="{Binding DataContext.GoCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Id}">
+                            <TextBlock Text="{Binding Title}" FontSize="12.5" />
+                        </RadioButton>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+
+        <!-- ===== Toast ===== -->
+        <Border Grid.ColumnSpan="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,90" MaxWidth="760"
+                DataContext="{Binding Toasts, Source={x:Static sv:AppServices.Current}}"
+                Visibility="{Binding Current, Converter={StaticResource Vis}}"
+                CornerRadius="14" Padding="16,10" Background="{DynamicResource TextPrimary}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="20" ShadowDepth="3" Direction="270" Opacity="0.25" />
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Current.Message}" Foreground="{DynamicResource BgPrimary}" FontSize="13" VerticalAlignment="Center"
+                           TextWrapping="Wrap" MaxWidth="460" />
+                <Button Style="{StaticResource Button.Link}" Margin="16,0,0,0" Content="{Binding Current.ActionLabel}" Command="{Binding Current.ActionCommand}"
+                        Foreground="{DynamicResource Accent}" Visibility="{Binding Current.ActionLabel, Converter={StaticResource Vis}}" />
+                <Button Style="{StaticResource Button.Link}" Margin="14,0,0,0" Content="{Binding Current.SecondaryLabel}" Command="{Binding Current.SecondaryCommand}"
+                        Foreground="{DynamicResource Accent}" Visibility="{Binding Current.SecondaryLabel, Converter={StaticResource Vis}}" />
+                <Button Style="{StaticResource Button.Link}" Margin="14,0,0,0" Content="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="11"
+                        Command="{Binding Current.CloseCommand}" Foreground="{DynamicResource BgPrimary}" Opacity="0.7" />
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Dialog ===== -->
+        <Grid Grid.ColumnSpan="2" DataContext="{Binding Dialogs, Source={x:Static sv:AppServices.Current}}"
+              Visibility="{Binding Current, Converter={StaticResource Vis}}">
+            <Rectangle Fill="{DynamicResource Scrim}" />
+            <Border Width="460" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="22" Padding="26,22"
+                    Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource CardEdge}" BorderThickness="1">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="40" ShadowDepth="8" Direction="270" Opacity="0.3" />
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Headline}" FontSize="17" Text="{Binding Current.Request.Title}" TextWrapping="Wrap" TextTrimming="None" />
+                    <TextBlock Style="{StaticResource Text.Secondary}" FontSize="13" Margin="0,8,0,0" Text="{Binding Current.Request.Message}" TextWrapping="Wrap" TextTrimming="None"
+                               Visibility="{Binding Current.Request.Message, Converter={StaticResource Vis}}" />
+                    <ItemsControl ItemsSource="{Binding Current.Request.Notes}" Margin="0,10,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Callout}" Margin="0,3" Padding="10,7">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE946;" Foreground="{DynamicResource TextSecondary}" Margin="0,1,8,0" VerticalAlignment="Top" FontSize="12" />
+                                        <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding}" TextWrapping="Wrap" TextTrimming="None" MaxWidth="360" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <CheckBox Margin="0,12,0,0" Content="{Binding Current.Request.CheckboxText}" IsChecked="{Binding Current.CheckboxValue}"
+                              Visibility="{Binding Current.Request.CheckboxText, Converter={StaticResource Vis}}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                        <Button Style="{StaticResource Button.Secondary}" Content="{Binding Current.Request.CancelText}" Command="{Binding Current.CancelCommand}" Margin="0,0,10,0" IsCancel="True" />
+                        <Button Command="{Binding Current.ConfirmCommand}" Content="{Binding Current.Request.ConfirmText}" IsDefault="True">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource Button.Primary}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Current.Request.Destructive}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource RiskCaution}" />
+                                            <Setter Property="Foreground" Value="White" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

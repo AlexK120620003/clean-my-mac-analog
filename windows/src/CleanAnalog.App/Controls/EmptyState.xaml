@@ -1,0 +1,16 @@
+<UserControl x:Class="CleanAnalog.App.Controls.EmptyState"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <!-- "Not scanned yet" / "Nothing found" state: icon, title, explanation, one action. -->
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440">
+        <Border Width="64" Height="64" CornerRadius="20" Background="{DynamicResource AccentSoft}" HorizontalAlignment="Center">
+            <TextBlock FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="{DynamicResource AccentText}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Text="{Binding Glyph, ElementName=Root}" />
+        </Border>
+        <TextBlock Style="{StaticResource Text.Headline}" Margin="0,16,0,0" HorizontalAlignment="Center" FontSize="17" Text="{Binding Title, ElementName=Root}" />
+        <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,0" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None"
+                   HorizontalAlignment="Center" Text="{Binding Message, ElementName=Root}" />
+        <ContentPresenter Margin="0,18,0,0" HorizontalAlignment="Center" Content="{Binding Action, ElementName=Root}" />
+    </StackPanel>
+</UserControl>

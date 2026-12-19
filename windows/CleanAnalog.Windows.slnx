@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CleanAnalog.App/CleanAnalog.App.csproj" />
+    <Project Path="src/CleanAnalog.Core/CleanAnalog.Core.csproj" />
+    <Project Path="src/CleanAnalog.Platform/CleanAnalog.Platform.csproj" />
+    <Project Path="src/cleanctl/cleanctl.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CleanAnalog.Core.Tests/CleanAnalog.Core.Tests.csproj" />
+  </Folder>
+</Solution>

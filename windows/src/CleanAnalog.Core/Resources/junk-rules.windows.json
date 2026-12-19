@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "groups": [
+    { "name": "Temporary Files", "description": "Files apps left in temp folders. Only ones untouched for 3 days.", "symbol": "hourglass" },
+    { "name": "App Caches", "description": "Caches of desktop apps. The app rebuilds them when needed.", "symbol": "archive" },
+    { "name": "Browser Caches", "description": "Web caches of browsers that are not running. Pages load from the web again.", "symbol": "globe" },
+    { "name": "Logs & Crash Reports", "description": "Diagnostic logs and crash dumps. Only useful when reporting a bug.", "symbol": "doc" },
+    { "name": "Thumbnails & Shaders", "description": "Explorer thumbnails and graphics shader caches. Windows and the GPU driver rebuild them.", "symbol": "image" },
+    { "name": "Developer Caches", "description": "Package manager and build caches. Tools download or rebuild them.", "symbol": "code" },
+    { "name": "iOS Backups", "description": "iPhone and iPad backups made by iTunes or Apple Devices.", "symbol": "phone" },
+    { "name": "Windows Update", "description": "Downloaded update files Windows no longer needs. Needs administrator rights.", "symbol": "update" },
+    { "name": "System Temp & Logs", "description": "System-wide temp files, logs and memory dumps. Needs administrator rights.", "symbol": "shield" },
+    { "name": "Old Windows", "description": "The previous Windows installation kept after an upgrade.", "symbol": "windows" },
+    { "name": "Recycle Bin", "description": "Items already in the Recycle Bin. Emptying is permanent.", "symbol": "trash" }
+  ],
+  "rules": [
+    {
+      "id": "user-temp", "title": "Temporary Files", "group": "Temporary Files", "symbol": "hourglass",
+      "paths": ["%TEMP%\\*"],
+      "exclude": ["CleanAnalog*", "*.lock", "~*"],
+      "minAgeDays": 3, "risk": "review", "mode": "trash",
+      "reason": "Temporary file not touched for at least 3 days. Newer ones may still be in use, so they are left alone."
+    },
+    {
+      "id": "electron-caches", "title": "App caches", "group": "App Caches", "symbol": "archive",
+      "paths": [
+        "%APPDATA%\\*\\Cache", "%APPDATA%\\*\\Code Cache", "%APPDATA%\\*\\GPUCache",
+        "%APPDATA%\\*\\DawnCache", "%APPDATA%\\*\\DawnGraphiteCache", "%APPDATA%\\*\\DawnWebGPUCache", "%APPDATA%\\*\\ShaderCache",
+        "%LOCALAPPDATA%\\*\\Cache", "%LOCALAPPDATA%\\*\\Code Cache", "%LOCALAPPDATA%\\*\\GPUCache"
+      ],
+      "exclude": ["CleanAnalog*", "Microsoft", "Google", "BraveSoftware", "Mozilla", "Vivaldi", "Opera Software", "Packages",
+                  "Claude", "Cursor", "Windsurf", "ChatGPT", "OpenAI", "LM Studio", "nomic.ai", "NVIDIA", "AMD", "pip", "Yarn", "npm-cache", "NuGet", "node-gyp"],
+      "skipIfCaptureRunning": true, "kind": "dir", "label": "{0}",
+      "risk": "safe", "mode": "delete",
+      "reason": "App cache. The app rebuilds it when needed."
+    },
+    {
+      "id": "store-app-cache", "title": "Store app caches", "group": "App Caches", "symbol": "archive",
+      "paths": ["%LOCALAPPDATA%\\Packages\\*\\LocalCache", "%LOCALAPPDATA%\\Packages\\*\\AC\\INetCache"],
+      "exclude": ["*Python*", "Microsoft.Windows.*", "*Claude*", "*OpenAI*", "*ChatGPT*"], "kind": "dir", "label": "{0}",
+      "risk": "review", "mode": "trash",
+      "reason": "Cache of a Microsoft Store app. Some apps keep downloads here, so look before removing."
+    },
+    {
+      "id": "inet-cache", "title": "Internet cache", "group": "App Caches", "symbol": "globe",
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\Windows\\INetCache\\*"],
+      "exclude": ["Content.Outlook", "Low", "Virtualized"],
+      "risk": "safe", "mode": "trash",
+      "reason": "Web cache used by Windows components and older apps. Rebuilt when needed."
+    },
+    {
+      "id": "chrome-cache", "title": "Chrome", "group": "Browser Caches", "symbol": "globe",
+      "paths": ["%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Cache", "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Code Cache", "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GPUCache"],
+      "skipIfRunning": ["chrome.exe"], "kind": "dir", "label": "Chrome · {0} · {name}",
+      "risk": "safe", "mode": "trash",
+      "reason": "Browser cache. Pages load from the web again; you stay signed in."
+    },
+    {
+      "id": "edge-cache", "title": "Edge", "group": "Browser Caches", "symbol": "globe",
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Cache", "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Code Cache", "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\GPUCache"],
+      "skipIfRunning": ["msedge.exe"], "kind": "dir", "label": "Edge · {0} · {name}",
+      "risk": "safe", "mode": "trash",
+      "reason": "Browser cache. Pages load from the web again; you stay signed in."
+    },
+    {
+      "id": "brave-cache", "title": "Brave", "group": "Browser Caches", "symbol": "globe",
+      "paths": ["%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Cache", "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Code Cache"],
+      "skipIfRunning": ["brave.exe"], "kind": "dir", "label": "Brave · {0} · {name}",
+      "risk": "safe", "mode": "trash",
+      "reason": "Browser cache. Pages load from the web again; you stay signed in."
+    },
+    {
+      "id": "vivaldi-cache", "title": "Vivaldi", "group": "Browser Caches", "symbol": "globe",
+      "paths": ["%LOCALAPPDATA%\\Vivaldi\\User Data\\*\\Cache", "%LOCALAPPDATA%\\Vivaldi\\User Data\\*\\Code Cache"],
+      "skipIfRunning": ["vivaldi.exe"], "kind": "dir", "label": "Vivaldi · {0} · {name}",
+      "risk": "safe", "mode": "trash",
+      "reason": "Browser cache. Pages load from the web again; you stay signed in."
+    },
+    {
+      "id": "opera-cache", "title": "Opera", "group": "Browser Caches", "symbol": "globe",
+      "paths": ["%LOCALAPPDATA%\\Opera Software\\*\\Cache"],
+      "skipIfRunning": ["opera.exe"], "kind": "dir", "label": "{0} · Cache",
+      "risk": "safe", "mode": "trash",
+      "reason": "Browser cache. Pages load from the web again; you stay signed in."
+    },
+    {
+      "id": "firefox-cache", "title": "Firefox", "group": "Browser Caches", "symbol": "globe",
+      "paths": ["%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2"],
+      "skipIfRunning": ["firefox.exe"], "kind": "dir", "label": "Firefox · {0}",
+      "risk": "safe", "mode": "trash",
+      "reason": "Browser cache. Pages load from the web again; you stay signed in."
+    },
+    {
+      "id": "crash-dumps", "title": "Crash dumps", "group": "Logs & Crash Reports", "symbol": "doc",
+      "paths": ["%LOCALAPPDATA%\\CrashDumps\\*"],
+      "risk": "safe", "mode": "trash",
+      "reason": "Memory dump written when an app crashed. Only useful when reporting a bug."
+    },
+    {
+      "id": "user-wer", "title": "Error reports", "group": "Logs & Crash Reports", "symbol": "doc",
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportArchive\\*", "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportQueue\\*"],
+      "risk": "safe", "mode": "trash",
+      "reason": "Windows Error Reporting files already sent or never needed."
+    },
+    {
+      "id": "app-logs", "title": "App logs", "group": "Logs & Crash Reports", "symbol": "doc",
+      "paths": ["%LOCALAPPDATA%\\*\\logs", "%APPDATA%\\*\\logs", "%LOCALAPPDATA%\\*\\*\\logs"],
+      "exclude": ["CleanAnalog*", "Microsoft", "Packages", "Temp"],
+      "minAgeDays": 1, "kind": "dir", "label": "{0} logs",
+      "risk": "safe", "mode": "trash",
+      "reason": "Diagnostic log. Only useful when reporting a bug."
+    },
+    {
+      "id": "thumbcache", "title": "Thumbnail cache", "group": "Thumbnails & Shaders", "symbol": "image",
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer\\thumbcache_*.db"],
+      "kind": "file", "risk": "safe", "mode": "delete",
+      "reason": "Picture previews for Explorer. Rebuilt as you browse. Files Explorer keeps open are skipped."
+    },
+    {
+      "id": "d3d-shader-cache", "title": "DirectX shader cache", "group": "Thumbnails & Shaders", "symbol": "image",
+      "paths": ["%LOCALAPPDATA%\\D3DSCache\\*"],
+      "risk": "safe", "mode": "delete",
+      "reason": "Compiled shaders. Games and apps compile them again; the first start may be slower."
+    },
+    {
+      "id": "gpu-shader-cache", "title": "GPU driver shader cache", "group": "Thumbnails & Shaders", "symbol": "image",
+      "paths": ["%LOCALAPPDATA%\\NVIDIA\\DXCache\\*", "%LOCALAPPDATA%\\NVIDIA\\GLCache\\*", "%LOCALAPPDATA%\\AMD\\DxCache\\*", "%LOCALAPPDATA%\\AMD\\DxcCache\\*", "%LOCALAPPDATA%\\AMD\\GLCache\\*"],
+      "risk": "safe", "mode": "delete",
+      "reason": "Shaders compiled by the graphics driver. Rebuilt the next time a game runs."
+    },
+    {
+      "id": "npm-cache", "title": "npm", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%LOCALAPPDATA%\\npm-cache\\_cacache"], "risk": "safe", "mode": "delete",
+      "reason": "npm download cache. Packages download again when needed."
+    },
+    {
+      "id": "yarn-cache", "title": "Yarn", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%LOCALAPPDATA%\\Yarn\\Cache\\*", "%USERPROFILE%\\.yarn\\berry\\cache"], "risk": "safe", "mode": "delete",
+      "reason": "Yarn download cache. Packages download again when needed."
+    },
+    {
+      "id": "pnpm-store", "title": "pnpm store", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%LOCALAPPDATA%\\pnpm\\store"], "risk": "review", "mode": "trash",
+      "reason": "Shared pnpm package store. Projects download their packages again."
+    },
+    {
+      "id": "bun-cache", "title": "Bun", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%USERPROFILE%\\.bun\\install\\cache"], "risk": "safe", "mode": "delete",
+      "reason": "Bun download cache. Packages download again when needed."
+    },
+    {
+      "id": "node-gyp", "title": "node-gyp headers", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%LOCALAPPDATA%\\node-gyp\\Cache\\*"], "risk": "safe", "mode": "delete",
+      "reason": "Node.js headers for native modules. Downloaded again on the next build."
+    },
+    {
+      "id": "playwright", "title": "Playwright browsers", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%LOCALAPPDATA%\\ms-playwright\\*"], "risk": "review", "mode": "trash",
+      "reason": "Browsers downloaded for Playwright tests. `playwright install` fetches them again."
+    },
+    {
+      "id": "pip-cache", "title": "pip", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%LOCALAPPDATA%\\pip\\Cache\\*"], "risk": "safe", "mode": "delete",
+      "reason": "pip download cache. Packages download again when needed."
+    },
+    {
+      "id": "nuget-http", "title": "NuGet HTTP cache", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%LOCALAPPDATA%\\NuGet\\v3-cache", "%LOCALAPPDATA%\\NuGet\\plugins-cache"], "risk": "safe", "mode": "delete",
+      "reason": "NuGet download cache. Restored on the next restore."
+    },
+    {
+      "id": "nuget-packages", "title": "NuGet packages", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%USERPROFILE%\\.nuget\\packages\\*"], "skipIfRunning": ["devenv.exe", "dotnet.exe"], "risk": "review", "mode": "delete",
+      "label": "NuGet · {0}",
+      "reason": "Global NuGet package folder. The next restore downloads what projects need."
+    },
+    {
+      "id": "gradle-caches", "title": "Gradle", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%USERPROFILE%\\.gradle\\caches"], "skipIfRunning": ["java.exe", "studio64.exe"], "risk": "review", "mode": "delete",
+      "reason": "Gradle caches. The next build downloads dependencies again, which can take a while."
+    },
+    {
+      "id": "maven-repo", "title": "Maven", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%USERPROFILE%\\.m2\\repository"], "risk": "review", "mode": "trash",
+      "reason": "Local Maven repository. Builds download dependencies again."
+    },
+    {
+      "id": "cargo-cache", "title": "Cargo registry cache", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%USERPROFILE%\\.cargo\\registry\\cache"], "risk": "safe", "mode": "delete",
+      "reason": "Downloaded crate archives. Cargo fetches them again."
+    },
+    {
+      "id": "go-build", "title": "Go build cache", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%LOCALAPPDATA%\\go-build\\*"], "risk": "safe", "mode": "delete",
+      "reason": "Go build cache. Rebuilt on the next build."
+    },
+    {
+      "id": "vs-component-cache", "title": "Visual Studio component cache", "group": "Developer Caches", "symbol": "code",
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\VisualStudio\\*\\ComponentModelCache"], "skipIfRunning": ["devenv.exe"],
+      "label": "Visual Studio {0}", "risk": "safe", "mode": "delete",
+      "reason": "MEF component cache. Visual Studio rebuilds it at the next start."
+    },
+    {
+      "id": "ios-backups", "title": "iOS backups", "group": "iOS Backups", "symbol": "phone",
+      "paths": ["%APPDATA%\\Apple Computer\\MobileSync\\Backup\\*", "%USERPROFILE%\\Apple\\MobileSync\\Backup\\*"],
+      "special": "ios-backup", "risk": "review", "mode": "trash",
+      "reason": "Device backup. Remove it only if the device is backed up elsewhere (iCloud or a newer backup)."
+    },
+    {
+      "id": "ipsw", "title": "Device firmware", "group": "iOS Backups", "symbol": "phone",
+      "paths": ["%APPDATA%\\Apple Computer\\iTunes\\iPhone Software Updates\\*", "%APPDATA%\\Apple Computer\\iTunes\\iPad Software Updates\\*"],
+      "risk": "safe", "mode": "trash",
+      "reason": "Firmware file kept after an update. Downloaded again if ever needed."
+    },
+    {
+      "id": "wu-download", "title": "Update downloads", "group": "Windows Update", "symbol": "update",
+      "paths": ["%WINDIR%\\SoftwareDistribution\\Download\\*"], "requiresAdmin": true, "risk": "review", "mode": "delete",
+      "reason": "Update packages already installed. Windows downloads again anything it still needs."
+    },
+    {
+      "id": "delivery-optimization", "title": "Delivery Optimization cache", "group": "Windows Update", "symbol": "update",
+      "paths": ["%WINDIR%\\ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache\\*"],
+      "requiresAdmin": true, "risk": "safe", "mode": "delete",
+      "reason": "Update pieces shared with other PCs. Windows refills it as needed."
+    },
+    {
+      "id": "windows-temp", "title": "Windows temp", "group": "System Temp & Logs", "symbol": "shield",
+      "paths": ["%WINDIR%\\Temp\\*"], "minAgeDays": 3, "requiresAdmin": true, "risk": "review", "mode": "trash",
+      "reason": "System temporary file not touched for 3 days."
+    },
+    {
+      "id": "system-wer", "title": "System error reports", "group": "System Temp & Logs", "symbol": "shield",
+      "paths": ["%PROGRAMDATA%\\Microsoft\\Windows\\WER\\ReportArchive\\*", "%PROGRAMDATA%\\Microsoft\\Windows\\WER\\ReportQueue\\*"],
+      "requiresAdmin": true, "risk": "safe", "mode": "delete",
+      "reason": "Windows Error Reporting files already sent or never needed."
+    },
+    {
+      "id": "minidumps", "title": "Memory dumps", "group": "System Temp & Logs", "symbol": "shield",
+      "paths": ["%WINDIR%\\Minidump\\*", "%WINDIR%\\MEMORY.DMP"], "requiresAdmin": true, "risk": "review", "mode": "delete",
+      "reason": "Written after a blue screen. Useful only to diagnose that crash."
+    },
+    {
+      "id": "cbs-logs", "title": "Servicing logs", "group": "System Temp & Logs", "symbol": "shield",
+      "paths": ["%WINDIR%\\Logs\\CBS\\*.log", "%WINDIR%\\Logs\\CBS\\*.cab"], "minAgeDays": 30, "requiresAdmin": true, "risk": "review", "mode": "delete",
+      "reason": "Old component servicing logs."
+    },
+    {
+      "id": "windows-old", "title": "Previous Windows installation", "group": "Old Windows", "symbol": "windows",
+      "paths": ["%SYSTEMDRIVE%\\Windows.old"], "requiresAdmin": true, "risk": "caution", "mode": "delete",
+      "reason": "Lets you go back to the previous Windows version. Without it, rolling back is no longer possible."
+    },
+    {
+      "id": "recycle-bin", "title": "Recycle Bin", "group": "Recycle Bin", "symbol": "trash",
+      "special": "recycle-bin", "risk": "review", "mode": "delete",
+      "reason": "Already deleted. Emptying is permanent."
+    }
+  ]
+}
