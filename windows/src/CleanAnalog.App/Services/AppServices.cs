@@ -33,8 +33,9 @@ public sealed class AppServices
     public SafeRemover Remover { get; private set; } = null!;
     public IRecycleBin RecycleBin { get; private set; } = null!;
     public IRecycleBinEmptier BinEmptier { get; }
-    public IAllocatedSize Alloc { get; }
-    public DirectorySizer Sizer { get; }
+    /// <summary>Size on disk. Demo files are sparse, so demo mode counts their logical size instead.</summary>
+    public IAllocatedSize Alloc { get; private set; } = null!;
+    public DirectorySizer Sizer { get; private set; } = null!;
     public IProcessNames Processes { get; }
     public ICommandRunner Commands { get; }
     public IElevatedRunner Elevated { get; }
@@ -67,8 +68,6 @@ public sealed class AppServices
         if (demoSession) Settings.DemoData = true;
         var bin = new WindowsRecycleBin();
         BinEmptier = bin;
-        Alloc = new WindowsAllocatedSize();
-        Sizer = new DirectorySizer(Alloc);
         Processes = new WindowsProcessNames();
         Commands = new CommandRunner();
         Elevated = new ElevatedRunner();
@@ -79,6 +78,8 @@ public sealed class AppServices
 
     void BuildEnvironment(PathEnvironment real, WindowsRecycleBin realBin)
     {
+        Alloc = Settings.DemoData ? new RoundedAllocatedSize() : new WindowsAllocatedSize();
+        Sizer = new DirectorySizer(Alloc);
         if (Settings.DemoData)
         {
             var root = Path.Combine(DataDir, "Demo");

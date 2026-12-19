@@ -17,7 +17,7 @@ public interface IDemoSeed
 /// <summary>Builds the fake machine for Settings > Advanced > Demo data. Nothing real is scanned or touched.</summary>
 public static class DemoSeeder
 {
-    const int Version = 1;
+    const int Version = 2;
 
     public static void EnsureSeeded(PathEnvironment env)
     {
@@ -42,15 +42,8 @@ public static class DemoSeeder
     public static string WriteFile(string path, long bytes, int ageDays = 0)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write))
-        {
-            // Write real bytes so the size on disk matches (capped to keep the sandbox small on disk).
-            var chunk = new byte[64 * 1024];
-            Random.Shared.NextBytes(chunk);
-            long left = Math.Min(bytes, 8L * 1024 * 1024);
-            while (left > 0) { var n = (int)Math.Min(chunk.Length, left); fs.Write(chunk, 0, n); left -= n; }
-            if (bytes > fs.Length) fs.SetLength(bytes);
-        }
+        // Sparse: a little real content, the rest takes no disk space (demo mode counts logical sizes).
+        Modules.SpaceMap.DiskKit.WriteSparse(path, bytes);
         if (ageDays > 0)
         {
             var t = DateTime.Now.AddDays(-ageDays);

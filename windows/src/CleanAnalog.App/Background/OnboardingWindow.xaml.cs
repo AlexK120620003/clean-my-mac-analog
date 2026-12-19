@@ -87,6 +87,8 @@ public sealed class OnboardingStartupHook : IStartupHook
 
     public void OnStartup(StartupEventArgs e)
     {
+        // Settings > "Show onboarding again".
+        Modules.Settings.SettingsHooks.ShowOnboardingRequested += Onboarding.Show;
         var args = e.Args;
         bool quiet = args.Contains("--background") || args.Contains("--scheduled-cleanup") || args.Contains("--open");
         if (!args.Contains("--onboarding") && (quiet || AppServices.Current.Settings.OnboardingDone)) return;

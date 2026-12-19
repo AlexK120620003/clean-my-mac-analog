@@ -1,4 +1,4 @@
-using CleanAnalog.Core.Monitoring;
+﻿using CleanAnalog.Core.Monitoring;
 using CleanAnalog.Core.ScreenCleaning;
 
 namespace CleanAnalog.Core.Tests;
@@ -118,7 +118,7 @@ public class MonitorMathTests
     [Fact]
     public void HistoryKeepsTheLastValues()
     {
-        var h = new History(3);
+        var h = new CleanAnalog.Core.Monitoring.History(3);
         foreach (var v in new double[] { 1, 2, 3, 4, 5 }) h.Add(v);
         Assert.Equal([3.0, 4, 5], h.Values);
         Assert.Equal(5, h.Max);
