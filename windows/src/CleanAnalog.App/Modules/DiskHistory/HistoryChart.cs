@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using CleanAnalog.Core.DiskHistory;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 
 namespace CleanAnalog.App.Modules.DiskHistory;
 
@@ -71,7 +72,7 @@ public sealed class HistoryChart : FrameworkElement
             int idx = (int)(d - first).TotalDays;
             if (idx % step != 0) continue;
             var x = X(new DateTimeOffset(d));
-            Text(dc, d.ToString("MMM d", CultureInfo.CurrentCulture), new Point(x, plot.Bottom + 6), 11, center: true);
+            Text(dc, DiskHistoryViewModel.When(d, "MMM d", "d MMM"), new Point(x, plot.Bottom + 6), 11, center: true);
         }
     }
 
@@ -129,7 +130,7 @@ public sealed class HistoryChart : FrameworkElement
                 dc.DrawLine(b.X <= estX + 0.5 ? dashed : solid, a, b);
             }
             if (t.EstimatedUntil is { } e2 && estX > plot.Left + 40)
-                Text(dc, "Estimated", new Point(Math.Min(estX, plot.Right) - 6, plot.Top), 11, right: true);
+                Text(dc, L.T("Estimated"), new Point(Math.Min(estX, plot.Right) - 6, plot.Top), 11, right: true);
         }
 
         // Event dots at the time of the biggest step.
@@ -201,7 +202,8 @@ public sealed class HistoryChart : FrameworkElement
         base.OnMouseMove(e);
         var ev = DotAt(e.GetPosition(this));
         Cursor = ev != null ? Cursors.Hand : null;
-        ToolTip = ev == null ? null : $"{ev.Title}\n{ev.Day:MMM d} · {(ev.FreeChange < 0 ? "−" : "+")}{Fmt.Bytes(Math.Abs(ev.FreeChange))} free space" + (ev.Estimated ? " (estimated)" : "");
+        ToolTip = ev == null ? null : L.F(ev.Estimated ? "{0}\n{1} · {2} free space (estimated)" : "{0}\n{1} · {2} free space", ev.Title,
+            DiskHistoryViewModel.When(ev.Day, "MMM d", "d MMM"), (ev.FreeChange < 0 ? "−" : "+") + Fmt.Bytes(Math.Abs(ev.FreeChange)));
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)

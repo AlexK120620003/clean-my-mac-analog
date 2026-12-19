@@ -4,6 +4,7 @@
              xmlns:c="clr-namespace:CleanAnalog.App.Controls"
              xmlns:t="clr-namespace:CleanAnalog.App.Theme"
              xmlns:h="clr-namespace:CleanAnalog.App.Modules.DiskHistory"
+             xmlns:l="clr-namespace:CleanAnalog.App.Localization"
              x:Name="Root">
     <!-- Disk History (spec 13): free space over time and which folders took it. -->
     <UserControl.Resources>
@@ -26,13 +27,13 @@
                         <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding PathText}" Visibility="{Binding PathText, Converter={StaticResource Vis}}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Visibility="{Binding IsUnexplained, Converter={StaticResource Vis}}">
-                            <Run Text="Usually Windows itself: restore points, pagefile.sys, hiberfil.sys, the update cache." />
-                            <Hyperlink Command="{Binding DataContext.OpenMaintenanceCommand, ElementName=Root}">Maintenance</Hyperlink>
+                            <Run Text="{l:T 'Usually Windows itself: restore points, pagefile.sys, hiberfil.sys, the update cache.'}" />
+                            <Hyperlink Command="{Binding DataContext.OpenMaintenanceCommand, ElementName=Root}"><Run Text="{l:T Maintenance}" /></Hyperlink>
                         </TextBlock>
                     </StackPanel>
                     <TextBlock Grid.Column="2" x:Name="Amount" Style="{StaticResource Text.BodyMedium}" Text="{Binding BytesText}" VerticalAlignment="Center" Margin="10,0,6,0"
                                Foreground="{DynamicResource RiskSafe}" />
-                    <Button Grid.Column="3" Style="{StaticResource Button.Icon}" ToolTip="Reveal in Explorer" VerticalAlignment="Center"
+                    <Button Grid.Column="3" Style="{StaticResource Button.Icon}" ToolTip="{l:T 'Reveal in Explorer'}" VerticalAlignment="Center"
                             Command="{Binding DataContext.RevealCommand, ElementName=Root}" CommandParameter="{Binding}"
                             Visibility="{Binding CanReveal, Converter={StaticResource Vis}}">
                         <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE838;" FontSize="12" />
@@ -54,12 +55,12 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <c:ModuleHeader Title="Disk History" Subtitle="How free space changed, and which folders took it." Status="{Binding StatusText}">
+        <c:ModuleHeader Title="{l:T 'Disk History'}" Subtitle="{l:T 'How free space changed, and which folders took it.'}" Status="{Binding StatusText}">
             <c:ModuleHeader.Actions>
                 <StackPanel Orientation="Horizontal">
-                    <ComboBox Width="80" ItemsSource="{Binding DriveOptions}" SelectedIndex="{Binding DriveIndex}" Margin="0,0,8,0" ToolTip="Which drive"
+                    <ComboBox Width="80" ItemsSource="{Binding DriveOptions}" SelectedIndex="{Binding DriveIndex}" Margin="0,0,8,0" ToolTip="{l:T 'Which drive'}"
                               Visibility="{Binding ShowDriveSwitcher, Converter={StaticResource Vis}}" />
-                    <ComboBox Width="120" ItemsSource="{Binding StyleOptions}" SelectedIndex="{Binding StyleIndex}" Margin="0,0,8,0" ToolTip="How to show the history" />
+                    <ComboBox Width="120" ItemsSource="{Binding StyleOptions}" SelectedIndex="{Binding StyleIndex}" Margin="0,0,8,0" ToolTip="{l:T 'How to show the history'}" />
                     <Border Style="{StaticResource SegmentHost}" Margin="0,0,8,0">
                         <ListBox ItemsSource="{Binding PeriodOptions}" SelectedIndex="{Binding PeriodIndex}" BorderThickness="0" Background="Transparent">
                             <ListBox.ItemsPanel>
@@ -80,21 +81,21 @@
                             </ListBox.ItemContainerStyle>
                         </ListBox>
                     </Border>
-                    <Button Style="{StaticResource Button.Secondary}" Command="{Binding CheckFoldersCommand}" ToolTip="Measure the folders of the system drive and the user folder now, so the next change can be explained">
+                    <Button Style="{StaticResource Button.Secondary}" Command="{Binding CheckFoldersCommand}" ToolTip="{l:T 'Measure the folders of the system drive and the user folder now, so the next change can be explained'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72C;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
-                            <TextBlock Text="Check folders now" />
+                            <TextBlock Text="{l:T 'Check folders now'}" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
             </c:ModuleHeader.Actions>
         </c:ModuleHeader>
 
-        <c:EmptyState Grid.Row="1" Glyph="&#xE81C;" Title="No history yet"
-                      Message="CleanAnalog notes free space about once an hour and checks folder sizes about once a day, at low priority. Come back tomorrow, or check folders now."
+        <c:EmptyState Grid.Row="1" Glyph="&#xE81C;" Title="{l:T 'No history yet'}"
+                      Message="{l:T 'CleanAnalog notes free space about once an hour and checks folder sizes about once a day, at low priority. Come back tomorrow, or check folders now.'}"
                       Visibility="{Binding IsEmpty, Converter={StaticResource Vis}}">
             <c:EmptyState.Action>
-                <Button Style="{StaticResource Button.Primary}" Command="{Binding CheckFoldersCommand}" Content="Check folders now" Padding="22,8" />
+                <Button Style="{StaticResource Button.Primary}" Command="{Binding CheckFoldersCommand}" Content="{l:T 'Check folders now'}" Padding="22,8" />
             </c:EmptyState.Action>
         </c:EmptyState>
 
@@ -141,7 +142,7 @@
                                         <StackPanel Grid.Column="1">
                                             <TextBlock x:Name="Title" Style="{StaticResource Text.BodyMedium}" Text="{Binding Title}" />
                                             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Note}" Visibility="{Binding Note, Converter={StaticResource Vis}}" />
-                                            <TextBlock Style="{StaticResource Text.Caption}" Text="Estimated" Visibility="{Binding Estimated, Converter={StaticResource Vis}}" />
+                                            <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T Estimated}" Visibility="{Binding Estimated, Converter={StaticResource Vis}}" />
                                         </StackPanel>
                                         <TextBlock x:Name="Change" Grid.Column="2" Style="{StaticResource Text.BodyMedium}" Text="{Binding ChangeText}" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource RiskSafe}" />
@@ -183,9 +184,9 @@
                                     <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding BreakdownSubtitle}" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                                    <Button Style="{StaticResource Button.Link}" Content="Whole period" Command="{Binding ShowWholePeriodCommand}" Margin="0,0,12,0"
+                                    <Button Style="{StaticResource Button.Link}" Content="{l:T 'Whole period'}" Command="{Binding ShowWholePeriodCommand}" Margin="0,0,12,0"
                                             Visibility="{Binding HasSelectedEvent, Converter={StaticResource Vis}}" />
-                                    <Button Style="{StaticResource Button.Link}" Content="Open Space Map" Command="{Binding OpenSpaceMapCommand}" />
+                                    <Button Style="{StaticResource Button.Link}" Content="{l:T 'Open Space Map'}" Command="{Binding OpenSpaceMapCommand}" />
                                 </StackPanel>
                             </Grid>
                             <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource RowTemplate}" Margin="0,10,0,0" />
@@ -196,8 +197,8 @@
                     <StackPanel Grid.Column="1" Margin="12,0,0,0">
                         <Border Style="{StaticResource Card}" Padding="16,14">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Text.Headline}" Text="Big days" />
-                                <TextBlock Style="{StaticResource Text.Caption}" Text="Days when free space moved by 1 GB or more. Click one to see why." TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T 'Big days'}" />
+                                <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T 'Days when free space moved by 1 GB or more. Click one to see why.'}" TextWrapping="Wrap" />
                                 <ItemsControl ItemsSource="{Binding Timeline.Events}" Margin="0,8,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -205,7 +206,7 @@
                                                     Command="{Binding DataContext.SelectEventCommand, ElementName=Root}" CommandParameter="{Binding}">
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Day, StringFormat='{}{0:ddd, MMM d}'}" />
+                                                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Day, Converter={x:Static h:DayText.Instance}}" />
                                                 </StackPanel>
                                             </Button>
                                         </DataTemplate>
@@ -215,8 +216,8 @@
                         </Border>
                         <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,12,0,0">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Text.Headline}" Text="Recent checks" />
-                                <TextBlock Style="{StaticResource Text.Caption}" Text="Folder checks of the last day, each against the one before. They cover the system drive and the user folder." TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T 'Recent checks'}" />
+                                <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T 'Folder checks of the last day, each against the one before. They cover the system drive and the user folder.'}" TextWrapping="Wrap" />
                                 <ItemsControl ItemsSource="{Binding RecentChecks}" Margin="0,8,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>

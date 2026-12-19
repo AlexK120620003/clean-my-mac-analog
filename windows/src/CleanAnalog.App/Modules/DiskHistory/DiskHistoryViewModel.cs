@@ -6,6 +6,7 @@ using CleanAnalog.Core.DiskHistory;
 using CleanAnalog.Core.DiskMap;
 using CleanAnalog.Core.Drives;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Paths;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -33,9 +34,9 @@ public sealed partial class ChangeRow : ObservableObject
     public bool IsUnexplained => Change.Kind == DiskChangeKind.Unexplained;
     public string? Tip => Change.Kind switch
     {
-        DiskChangeKind.Unexplained => "Space no measured folder accounts for: usually Windows itself (restore points, pagefile.sys, hiberfil.sys, the update cache) or folders outside the checked ones.",
-        DiskChangeKind.Merged => "Several smaller changes added together.",
-        DiskChangeKind.Rest => "Files directly in this folder, not in any listed subfolder.",
+        DiskChangeKind.Unexplained => L.T("Space no measured folder accounts for: usually Windows itself (restore points, pagefile.sys, hiberfil.sys, the update cache) or folders outside the checked ones."),
+        DiskChangeKind.Merged => L.T("Several smaller changes added together."),
+        DiskChangeKind.Rest => L.T("Files directly in this folder, not in any listed subfolder."),
         _ => Change.Before is { } b && Change.After is { } a ? $"{Fmt.Bytes(b)} → {Fmt.Bytes(a)}" : null,
     };
     [ObservableProperty] bool _isExpanded;
@@ -68,8 +69,11 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
         Svc.Changed += () => Ui.Post(() => _ = LoadAsync());
     }
 
-    public IReadOnlyList<string> PeriodOptions { get; } = ["7 days", "30 days", "3 months"];
-    public IReadOnlyList<string> StyleOptions { get; } = ["Tide line", "Chronicle", "Waterfall"];
+    public IReadOnlyList<string> PeriodOptions { get; } = [L.Count(7, "day"), L.Count(30, "day"), L.Count(3, "month")];
+    public IReadOnlyList<string> StyleOptions { get; } = [L.T("Tide line"), L.T("Chronicle"), L.T("Waterfall")];
+
+    /// <summary>A date in the app language, with the English or the Russian pattern.</summary>
+    internal static string When(DateTime d, string en, string ru) => d.ToString(L.IsRussian ? ru : en, L.Culture);
     [ObservableProperty] int _periodIndex;
     [ObservableProperty] int _styleIndex;
     partial void OnPeriodIndexChanged(int value) { S.SetState("diskHistory.period", value.ToString()); SelectedEvent = null; _ = LoadAsync(); }
@@ -137,29 +141,32 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
     public bool HasData => Timeline != null;
     public bool IsEmpty => IsLoaded && Timeline == null;
     public string DriveName => OtherDrive ?? SystemDriveName;
-    public string FreeNowText => Timeline == null ? "" : $"{Fmt.Bytes(Timeline.EndFree)} free of {Fmt.Bytes(Timeline.Total)}";
+    public string FreeNowText => Timeline == null ? "" : L.F("{0} free of {1}", Fmt.Bytes(Timeline.EndFree), Fmt.Bytes(Timeline.Total));
     public string HeadlineText
     {
         get
         {
             if (Timeline is not { } t) return "";
             var days = Math.Max(1, (int)Math.Round(t.SpanDays));
-            var span = days == 1 ? "today" : $"in {days} days";
+            var span = L.Count(days, "day");
             var ch = t.FreeChange;
-            if (Math.Abs(ch) < DiskHistoryAnalysis.MinDelta) return $"{DriveName} free space barely changed {span}.";
-            return ch < 0 ? $"{DriveName} lost {Fmt.Bytes(-ch)} of free space {span}." : $"{DriveName} got {Fmt.Bytes(ch)} of free space back {span}.";
+            if (Math.Abs(ch) < DiskHistoryAnalysis.MinDelta)
+                return days == 1 ? L.F("{0} free space barely changed today.", DriveName) : L.F("{0} free space barely changed in {1}.", DriveName, span);
+            if (ch < 0)
+                return days == 1 ? L.F("{0} lost {1} of free space today.", DriveName, Fmt.Bytes(-ch)) : L.F("{0} lost {1} of free space in {2}.", DriveName, Fmt.Bytes(-ch), span);
+            return days == 1 ? L.F("{0} got {1} of free space back today.", DriveName, Fmt.Bytes(ch)) : L.F("{0} got {1} of free space back in {2}.", DriveName, Fmt.Bytes(ch), span);
         }
     }
     public string PaceText => Timeline?.PaceText(DriveName) ?? "";
-    public string StatusText => Timeline == null ? "" : (S.IsDemo ? "Demo data" : "Updated " + Fmt.Ago(Timeline.End));
+    public string StatusText => Timeline == null ? "" : (S.IsDemo ? L.T("Demo data") : L.F("Updated {0}", Fmt.Ago(Timeline.End)));
     public string HonestNote
     {
         get
         {
             if (Timeline is not { } t) return "";
             var notes = new List<string>();
-            if (t.IsPartial) notes.Add($"History starts {Fmt.Ago(t.Start)}: CleanAnalog keeps it from its first run.");
-            if (t.EstimatedUntil != null) notes.Add("The dashed part is estimated from file dates: Windows keeps no record of free space, and files deleted before that are not seen.");
+            if (t.IsPartial) notes.Add(L.F("History starts {0}: CleanAnalog keeps it from its first run.", Fmt.Ago(t.Start)));
+            if (t.EstimatedUntil != null) notes.Add(L.T("The dashed part is estimated from file dates: Windows keeps no record of free space, and files deleted before that are not seen."));
             return string.Join(" ", notes);
         }
     }
@@ -170,7 +177,7 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
         get
         {
             var lost = SelectedEvent?.FreeChange is { } f ? f < 0 : (Comparison?.FreeLost ?? 0) >= 0;
-            return lost ? "What took the space" : "Where the space came from";
+            return lost ? L.T("What took the space") : L.T("Where the space came from");
         }
     }
     public string BreakdownSubtitle
@@ -178,11 +185,12 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
         get
         {
             if (IsOtherDrive)
-                return $"Folder checks cover the system drive and the user folder only, so changes on {DriveName} are not split by folder. Space Map shows what it holds.";
+                return L.F("Folder checks cover the system drive and the user folder only, so changes on {0} are not split by folder. Space Map shows what it holds.", DriveName);
             if (Comparison is not { } c)
-                return SelectedEvent != null ? "No folder check around this day, so it cannot be split by folder." : "Needs two folder checks. The first one runs in the background, or press Check folders now.";
-            var range = $"{c.FromDate.LocalDateTime:MMM d, HH:mm} → {c.ToDate.LocalDateTime:MMM d, HH:mm}";
-            return (SelectedEvent != null ? SelectedEvent.Title + " · " : "") + range + (c.Estimated ? " · estimated" : "");
+                return SelectedEvent != null ? L.T("No folder check around this day, so it cannot be split by folder.") : L.T("Needs two folder checks. The first one runs in the background, or press Check folders now.");
+            var range = $"{When(c.FromDate.LocalDateTime, "MMM d, HH:mm", "d MMM, HH:mm")} → {When(c.ToDate.LocalDateTime, "MMM d, HH:mm", "d MMM, HH:mm")}";
+            if (c.Estimated) range = L.F("{0} · estimated", range);
+            return (SelectedEvent != null ? SelectedEvent.Title + " · " : "") + range;
         }
     }
     public bool HasSelectedEvent => SelectedEvent != null;
@@ -235,18 +243,19 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
         Feed.ReplaceWith(timeline?.Feed.Select(ToFeedRow) ?? []);
         RecentChecks.ReplaceWith(checks.Select(c =>
         {
-            var what = c.Headline(c.FreeLost >= 0) is { } h ? (c.FreeLost >= 0 ? "mostly " : "back from ") + h : "no big changes";
+            var what = c.Headline(c.FreeLost >= 0) is { } h ? (c.FreeLost >= 0 ? L.F("mostly {0}", h) : L.F("back from {0}", h)) : L.T("no big changes");
             var sign = c.FreeLost > 0 ? "−" : "+";
-            return $"{c.FromDate.LocalDateTime:MMM d HH:mm} → {c.ToDate.LocalDateTime:HH:mm}: {sign}{Fmt.Bytes(Math.Abs(c.FreeLost))} free, {what}";
+            return L.F("{0} → {1}: {2} free, {3}", When(c.FromDate.LocalDateTime, "MMM d HH:mm", "d MMM HH:mm"), When(c.ToDate.LocalDateTime, "HH:mm", "HH:mm"),
+                sign + Fmt.Bytes(Math.Abs(c.FreeLost)), what);
         }));
         IsLoaded = true;
     }
 
     static FeedRow ToFeedRow(DiskFeedEntry f)
     {
-        var date = f.From == f.To ? f.From.ToString("ddd, MMM d") : $"{f.From:MMM d} – {f.To:MMM d}";
+        var date = f.From == f.To ? When(f.From, "ddd, MMM d", "ddd, d MMM") : $"{When(f.From, "MMM d", "d MMM")} – {When(f.To, "MMM d", "d MMM")}";
         var change = (f.FreeChange < 0 ? "−" : "+") + Fmt.Bytes(Math.Abs(f.FreeChange));
-        var title = f.Event?.Title ?? (f.Days == 1 ? "A quiet day" : $"{f.Days} quiet days");
+        var title = f.Event?.Title ?? (f.Days == 1 ? L.T("A quiet day") : L.Count(f.Days, "quiet day"));
         return new FeedRow(title, date, change, f.FreeChange < 0, f.Note, f.Estimated, f.IsQuiet, f.Event);
     }
 
@@ -265,15 +274,15 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
         if (IsChecking) { _checkCts?.Cancel(); return; }
         _checkCts = new CancellationTokenSource();
         IsChecking = true;
-        CheckProgress = "Checking folders…";
-        var progress = new Progress<DiskWalkProgress>(p => CheckProgress = $"Checking {S.Env.Pretty(p.CurrentPath)}");
+        CheckProgress = L.T("Checking folders…");
+        var progress = new Progress<DiskWalkProgress>(p => CheckProgress = L.F("Checking {0}", S.Env.Pretty(p.CurrentPath)));
         try
         {
             await Svc.CheckFoldersAsync(progress, _checkCts.Token);
-            S.Toasts.Show("Folder check done.");
+            S.Toasts.Show(L.T("Folder check done."));
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { S.Toasts.Error("Folder check failed: " + ex.Message); }
+        catch (Exception ex) { S.Toasts.Error(L.F("Folder check failed: {0}", ex.Message)); }
         finally { IsChecking = false; CheckProgress = ""; await LoadAsync(); }
     }
 }

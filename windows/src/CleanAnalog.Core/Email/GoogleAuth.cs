@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CleanAnalog.Core.Localization;
 
 namespace CleanAnalog.Core.Email;
 
@@ -81,7 +82,7 @@ public sealed class GoogleAuthException(GoogleAuthErrorKind kind, string message
     public string? Code { get; } = code;
 
     public static GoogleAuthException Denied(string code) => new(GoogleAuthErrorKind.Denied,
-        code == "access_denied" ? "Access was not granted in the browser." : $"Google refused the sign-in: {code}.", code);
+        code == "access_denied" ? L.T("Access was not granted in the browser.") : L.F("Google refused the sign-in: {0}.", code), code);
 }
 
 /// <summary>PKCE helpers (RFC 7636, S256).</summary>
@@ -170,7 +171,7 @@ public sealed class GoogleAuth : IAccessTokenProvider
     /// <summary>Opens Google's consent page in the default browser and waits for the redirect.</summary>
     public async Task SignInAsync(CancellationToken ct)
     {
-        var client = _store.Load().Client ?? throw new GoogleAuthException(GoogleAuthErrorKind.NoClient, "Add your Google OAuth client first.");
+        var client = _store.Load().Client ?? throw new GoogleAuthException(GoogleAuthErrorKind.NoClient, L.T("Add your Google OAuth client first."));
         var verifier = Pkce.CreateVerifier();
         var state = Pkce.RandomUrlSafe(24);
         using var listener = LoopbackListener.Start();
@@ -180,12 +181,12 @@ public sealed class GoogleAuth : IAccessTokenProvider
         var query = await listener.WaitForRedirectAsync(SignInTimeout, ct);
         if (query.TryGetValue("error", out var err)) throw GoogleAuthException.Denied(err);
         if (query.GetValueOrDefault("state") != state)
-            throw new GoogleAuthException(GoogleAuthErrorKind.Failed, "The browser answer did not match this sign-in. Try again.");
+            throw new GoogleAuthException(GoogleAuthErrorKind.Failed, L.T("The browser answer did not match this sign-in. Try again."));
         if (!query.TryGetValue("code", out var code) || code.Length == 0)
-            throw new GoogleAuthException(GoogleAuthErrorKind.Failed, "Google sent no authorization code.");
+            throw new GoogleAuthException(GoogleAuthErrorKind.Failed, L.T("Google sent no authorization code."));
         var granted = query.GetValueOrDefault("scope") ?? "";
         if (granted.Length > 0 && !granted.Contains("gmail.modify"))
-            throw new GoogleAuthException(GoogleAuthErrorKind.Failed, "Gmail access was not granted. Tick the Gmail box on Google's consent page.");
+            throw new GoogleAuthException(GoogleAuthErrorKind.Failed, L.T("Gmail access was not granted. Tick the Gmail box on Google's consent page."));
 
         var token = await TokenRequestAsync(new Dictionary<string, string>
         {
@@ -193,7 +194,7 @@ public sealed class GoogleAuth : IAccessTokenProvider
             ["client_id"] = client.ClientId, ["client_secret"] = client.ClientSecret,
         }, ct);
         if (token.RefreshToken is not { Length: > 0 } refresh)
-            throw new GoogleAuthException(GoogleAuthErrorKind.Failed, "Google sent no refresh token.");
+            throw new GoogleAuthException(GoogleAuthErrorKind.Failed, L.T("Google sent no refresh token."));
         _store.Save(_store.Load() with { RefreshToken = refresh });
         Store(token);
     }
@@ -225,8 +226,8 @@ public sealed class GoogleAuth : IAccessTokenProvider
         {
             if (!forceRefresh && _accessToken != null && _expiresAt - DateTimeOffset.UtcNow > TimeSpan.FromSeconds(60)) return _accessToken;
             var s = _store.Load();
-            var client = s.Client ?? throw new GoogleAuthException(GoogleAuthErrorKind.NoClient, "Add your Google OAuth client first.");
-            if (s.RefreshToken is not { Length: > 0 } refresh) throw new GoogleAuthException(GoogleAuthErrorKind.NotSignedIn, "Connect Gmail first.");
+            var client = s.Client ?? throw new GoogleAuthException(GoogleAuthErrorKind.NoClient, L.T("Add your Google OAuth client first."));
+            if (s.RefreshToken is not { Length: > 0 } refresh) throw new GoogleAuthException(GoogleAuthErrorKind.NotSignedIn, L.T("Connect Gmail first."));
             TokenResponse token;
             try
             {
@@ -240,10 +241,10 @@ public sealed class GoogleAuth : IAccessTokenProvider
             {
                 _store.Save(_store.Load() with { RefreshToken = null });
                 throw new GoogleAuthException(GoogleAuthErrorKind.SignInExpired,
-                    "Google ended the sign-in. While your Google Cloud project is in Testing, this happens every 7 days. Connect again.", e.Code);
+                    L.T("Google ended the sign-in. While your Google Cloud project is in Testing, this happens every 7 days. Connect again."), e.Code);
             }
             Store(token);
-            return _accessToken ?? throw new GoogleAuthException(GoogleAuthErrorKind.Failed, "Google sent no access token.");
+            return _accessToken ?? throw new GoogleAuthException(GoogleAuthErrorKind.Failed, L.T("Google sent no access token."));
         }
         finally { _gate.Release(); }
     }
@@ -260,7 +261,7 @@ public sealed class GoogleAuth : IAccessTokenProvider
         content.Headers.TryAddWithoutValidation("Content-Type", "application/x-www-form-urlencoded");
         HttpResponseMessage resp;
         try { resp = await _http.PostAsync(TokenUrl, content, ct); }
-        catch (HttpRequestException ex) { throw new GoogleAuthException(GoogleAuthErrorKind.Failed, "Could not reach Google: " + ex.Message); }
+        catch (HttpRequestException ex) { throw new GoogleAuthException(GoogleAuthErrorKind.Failed, L.F("Could not reach Google: {0}", ex.Message)); }
         using (resp)
         {
             var body = await resp.Content.ReadAsStringAsync(ct);
@@ -269,7 +270,7 @@ public sealed class GoogleAuth : IAccessTokenProvider
             {
                 var code = token.Error ?? $"HTTP {(int)resp.StatusCode}";
                 if (code == "invalid_client")
-                    throw new GoogleAuthException(GoogleAuthErrorKind.Failed, "Google does not know this client ID and secret. Check them in the setup steps.", code);
+                    throw new GoogleAuthException(GoogleAuthErrorKind.Failed, L.T("Google does not know this client ID and secret. Check them in the setup steps."), code);
                 throw GoogleAuthException.Denied(code);
             }
             return token;
@@ -308,8 +309,8 @@ public sealed class LoopbackListener : IDisposable
         }
         catch (OperationCanceledException)
         {
-            if (ct.IsCancellationRequested) throw new GoogleAuthException(GoogleAuthErrorKind.Cancelled, "Sign-in was cancelled.");
-            throw new GoogleAuthException(GoogleAuthErrorKind.TimedOut, "No answer from the browser within 5 minutes.");
+            if (ct.IsCancellationRequested) throw new GoogleAuthException(GoogleAuthErrorKind.Cancelled, L.T("Sign-in was cancelled."));
+            throw new GoogleAuthException(GoogleAuthErrorKind.TimedOut, L.T("No answer from the browser within 5 minutes."));
         }
     }
 
@@ -329,9 +330,10 @@ public sealed class LoopbackListener : IDisposable
         var request = Encoding.ASCII.GetString(buffer, 0, read);
         var query = ParseRequestLine(request.Split('\n')[0].TrimEnd('\r'));
         bool isAnswer = query.ContainsKey("code") || query.ContainsKey("error");
-        var text = !isAnswer ? "Waiting for Google…"
-            : !query.ContainsKey("error") ? "CleanAnalog is connected to Gmail. You can close this tab and go back to the app."
-            : "Gmail was not connected. You can close this tab and go back to CleanAnalog.";
+        var text = !isAnswer ? L.T("Waiting for Google…")
+            : !query.ContainsKey("error") ? L.T("CleanAnalog is connected to Gmail. You can close this tab and go back to the app.")
+            : L.T("Gmail was not connected. You can close this tab and go back to CleanAnalog.");
+        text = WebUtility.HtmlEncode(text);
         var html = $"<!doctype html><meta charset=utf-8><title>CleanAnalog</title><body style=\"font:16px 'Segoe UI',sans-serif;margin:60px;color:#222\"><h2>CleanAnalog</h2><p>{text}</p>";
         var bytes = Encoding.UTF8.GetBytes(html);
         var head = Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n");

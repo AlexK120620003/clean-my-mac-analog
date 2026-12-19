@@ -1,4 +1,5 @@
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Paths;
 
 namespace CleanAnalog.Core.DiskHistory;
@@ -52,10 +53,10 @@ public sealed record DiskComparison
         {
             var i = rows.FindIndex(r => r.Kind == DiskChangeKind.Merged && (r.Bytes > 0) == (SmallChanges > 0));
             if (i >= 0) rows[i] = rows[i] with { Bytes = rows[i].Bytes + SmallChanges };
-            else rows.Add(new DiskChange("#small", "", "Many small changes", SmallChanges, DiskChangeKind.Merged));
+            else rows.Add(new DiskChange("#small", "", L.T("Many small changes"), SmallChanges, DiskChangeKind.Merged));
         }
         if (Math.Abs(Unexplained) >= DiskHistoryAnalysis.MinDelta)
-            rows.Add(new DiskChange("#unexplained", "", "Not explained by folders", Unexplained, DiskChangeKind.Unexplained));
+            rows.Add(new DiskChange("#unexplained", "", L.T("Not explained by folders"), Unexplained, DiskChangeKind.Unexplained));
         return DiskHistoryAnalysis.UniqueNames(rows, env);
     }
 
@@ -100,7 +101,7 @@ public sealed record DiskComparison
     {
         var side = (losing ? Grew : Shrank).Where(c => c.Kind == DiskChangeKind.Item).OrderByDescending(c => Math.Abs(c.Bytes)).ToList();
         if (side.Count == 0) return null;
-        if (side.Count > 1 && Math.Abs(side[1].Bytes) * 3 >= Math.Abs(side[0].Bytes)) return $"{side[0].Name} and {side[1].Name}";
+        if (side.Count > 1 && Math.Abs(side[1].Bytes) * 3 >= Math.Abs(side[0].Bytes)) return L.F("{0} and {1}", side[0].Name, side[1].Name);
         return side[0].Name;
     }
 }
@@ -161,19 +162,19 @@ public sealed record DiskTimeline
     /// <summary>"At this pace C: is full in 3 weeks" / "Free space is growing" / "Free space is steady".</summary>
     public string PaceText(string driveName)
     {
-        if (SpanDays < 2) return "Pace needs at least two days of history.";
-        if (DaysUntilFull is { } d) return $"At this pace {driveName} is full in {Duration(d)}.";
-        if (LossPerDay < -50_000_000) return "Free space is growing.";
-        return "Free space is steady.";
+        if (SpanDays < 2) return L.T("Pace needs at least two days of history.");
+        if (DaysUntilFull is { } d) return L.F("At this pace {0} is full in {1}.", driveName, Duration(d));
+        if (LossPerDay < -50_000_000) return L.T("Free space is growing.");
+        return L.T("Free space is steady.");
     }
 
     static string Duration(double days) => days switch
     {
-        < 2 => "a day or two",
-        < 14 => $"{(int)Math.Round(days)} days",
-        < 60 => $"{(int)Math.Round(days / 7)} weeks",
-        < 730 => $"{(int)Math.Round(days / 30.4)} months",
-        _ => "years",
+        < 2 => L.T("a day or two"),
+        < 14 => L.Count((int)Math.Round(days), "day"),
+        < 60 => L.Count((int)Math.Round(days / 7), "week"),
+        < 730 => L.Count((int)Math.Round(days / 30.4), "month"),
+        _ => L.T("years"),
     };
 }
 
@@ -243,7 +244,7 @@ public static class DiskHistoryAnalysis
             if (picks.Count == 0) return [Item(p)];
             var rest = Delta(p) - picks.Sum(x => x.Bytes);
             if (Math.Abs(rest) >= minDelta)
-                picks.Add(new DiskChange(p + "#rest", p, "Other in " + DiskHistoryNames.Name(p, env), rest, DiskChangeKind.Rest, Get(fa, p), Get(fb, p)));
+                picks.Add(new DiskChange(p + "#rest", p, L.F("Other in {0}", DiskHistoryNames.Name(p, env)), rest, DiskChangeKind.Rest, Get(fa, p), Get(fb, p)));
             return picks;
         }
 
@@ -296,7 +297,7 @@ public static class DiskHistoryAnalysis
         // Still alike (the same folder grew in one place and shrank in another): say which way.
         foreach (var g in Alike())
             foreach (var i in g)
-                result[i] = result[i] with { Name = result[i].Name + (result[i].Bytes > 0 ? ", grew" : ", shrank") };
+                result[i] = result[i] with { Name = result[i].Bytes > 0 ? L.F("{0}, grew", result[i].Name) : L.F("{0}, shrank", result[i].Name) };
         return result;
     }
 
@@ -312,7 +313,7 @@ public static class DiskHistoryAnalysis
             var g = tail.Where(c => (c.Bytes > 0) == positive).ToList();
             if (g.Count == 0) continue;
             if (g.Count == 1) { head.Add(g[0]); continue; }
-            head.Add(new DiskChange(positive ? "#other-grew" : "#other-shrank", "", positive ? "Other folders" : "Other folders, smaller",
+            head.Add(new DiskChange(positive ? "#other-grew" : "#other-shrank", "", positive ? L.T("Other folders") : L.T("Other folders, smaller"),
                 g.Sum(c => c.Bytes), DiskChangeKind.Merged) { Parts = g.Take(6).ToList() });
         }
         return head;
@@ -409,7 +410,7 @@ public static class DiskHistoryAnalysis
             string? note = null;
             var a = folderSamples.FirstOrDefault(s => s.Date >= new DateTimeOffset(fd));
             var b = folderSamples.LastOrDefault(s => s.Date <= runEnd);
-            if (a != null && b != null && a.Date < b.Date && Compare(a, b, env) is { } c && c.Headline(sum <= 0) is { } h) note = "mostly " + h;
+            if (a != null && b != null && a.Date < b.Date && Compare(a, b, env) is { } c && c.Headline(sum <= 0) is { } h) note = L.F("mostly {0}", h);
             feed.Add(new DiskFeedEntry(null, fd, ld, run.Count, sum, note, estimatedUntil is { } eu && new DateTimeOffset(fd) < eu));
             run.Clear();
         }
@@ -465,8 +466,8 @@ public static class DiskHistoryAnalysis
 
     public static string EventTitle(long change, DiskComparison? comparison, IReadOnlyList<OperationRecord> cleanups)
     {
-        if (change > 0 && cleanups.Count > 0 && cleanups.Sum(Freed) * 2 >= change) return "Cleaned with CleanAnalog";
-        if (comparison?.Headline(change < 0) is { } name) return change < 0 ? $"{name} grew" : $"{name} got smaller";
-        return change < 0 ? "Free space dropped" : "Free space came back";
+        if (change > 0 && cleanups.Count > 0 && cleanups.Sum(Freed) * 2 >= change) return L.T("Cleaned with CleanAnalog");
+        if (comparison?.Headline(change < 0) is { } name) return change < 0 ? L.F("{0} grew", name) : L.F("{0} got smaller", name);
+        return change < 0 ? L.T("Free space dropped") : L.T("Free space came back");
     }
 }

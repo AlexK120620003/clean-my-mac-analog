@@ -196,7 +196,7 @@ public sealed class TreemapControl : FrameworkElement
         _hover = n;
         _hoverRect = default;
         foreach (var h in _hits) if (h.Node == n) { _hoverRect = h.Rect; break; }
-        ToolTip = n == null ? null : $"{n.DisplayName}\n{Fmt.Bytes(n.Size)} В· {n.KindText}";
+        ToolTip = n == null ? null : $"{n.DisplayName}\n{Fmt.Bytes(n.Size)} · {n.KindText}";
         HoverChanged?.Invoke(n);
         InvalidateVisual();
     }

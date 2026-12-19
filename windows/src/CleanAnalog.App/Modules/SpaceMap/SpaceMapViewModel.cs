@@ -7,6 +7,7 @@ using CleanAnalog.App.Services;
 using CleanAnalog.Core.Settings;
 using CleanAnalog.Core.DiskMap;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Removal;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -102,16 +103,18 @@ public sealed partial class SpaceMapViewModel : ObservableObject
     public bool IsEmptyVisible => State == ScreenState.NotScanned;
     public bool IsScanningVisible => State == ScreenState.Scanning;
     public bool IsResultsVisible => State == ScreenState.Results && Tree != null;
-    public string StatusText => Tree == null ? "" : $"Scanned {Fmt.Ago(Tree.Scanned)} · {Fmt.Bytes(Tree.TotalSize)}" + (S.IsDemo ? " · demo data" : "");
+    public string StatusText => Tree == null ? "" : S.IsDemo
+        ? L.F("Scanned {0} · {1} · demo data", Fmt.Ago(Tree.Scanned), Fmt.Bytes(Tree.TotalSize))
+        : L.F("Scanned {0} · {1}", Fmt.Ago(Tree.Scanned), Fmt.Bytes(Tree.TotalSize));
     public string InaccessibleText => Tree is { Inaccessible.Count: > 0 } t
-        ? $"{Fmt.Count(t.Inaccessible.Count, "folder")} could not be read (hatched blocks), for example {S.Env.Pretty(t.Inaccessible[0])}. Run as administrator to see inside."
+        ? L.F("{0} could not be read (hatched blocks), for example {1}. Run as administrator to see inside.", Fmt.Count(t.Inaccessible.Count, "folder"), S.Env.Pretty(t.Inaccessible[0]))
         : "";
     public string CurrentTitle => Current == null ? "" : Current.IsRoot ? S.Env.Pretty(Current.Name) : Current.Name;
     public string CurrentInfo => Current == null ? "" : $"{Fmt.Bytes(Current.Size)} · {Fmt.Count(Current.Files, "file")}";
     public long BasketBytes => Basket.Sum(b => b.Size);
-    public string BasketText => Basket.Count == 0 ? "Basket is empty. Right-click a block to add it." : $"{Fmt.Count(Basket.Count, "item")}, {Fmt.Bytes(BasketBytes)}";
+    public string BasketText => Basket.Count == 0 ? L.T("Basket is empty. Right-click a block to add it.") : $"{Fmt.Count(Basket.Count, "item")}, {Fmt.Bytes(BasketBytes)}";
     public bool CanGoUp => Current?.Parent != null;
-    public string DryRunNote => S.Settings.DryRun ? "Dry run is on: nothing will be changed." : "Items go to the Recycle Bin. You can undo.";
+    public string DryRunNote => S.Settings.DryRun ? L.T("Dry run is on: nothing will be changed.") : L.T("Items go to the Recycle Bin. You can undo.");
 
     partial void OnStateChanged(ScreenState value) => Notify();
     partial void OnCurrentChanged(DiskNode? value)
@@ -146,11 +149,11 @@ public sealed partial class SpaceMapViewModel : ObservableObject
         State = ScreenState.Scanning;
         ProgressIndeterminate = expected == null;
         ProgressValue = 0;
-        ProgressText = "Starting…";
+        ProgressText = L.T("Starting…");
         Partial = null;
         var progress = new Progress<DiskWalkProgress>(p =>
         {
-            ProgressText = $"{S.Env.Pretty(p.CurrentPath)}\n{Fmt.Count(p.Files, "file")}, {Fmt.Bytes(p.Bytes)} so far";
+            ProgressText = L.F("{0}\n{1}, {2} so far", S.Env.Pretty(p.CurrentPath), Fmt.Count(p.Files, "file"), Fmt.Bytes(p.Bytes));
             if (p.Fraction is { } f) { ProgressIndeterminate = false; ProgressValue = f; }
             if (p.Ready is { Count: > 0 } ready)
             {
@@ -184,7 +187,7 @@ public sealed partial class SpaceMapViewModel : ObservableObject
             });
         }
         catch (OperationCanceledException) { Partial = null; State = hadTree ? ScreenState.Results : ScreenState.NotScanned; }
-        catch (Exception ex) { Partial = null; State = hadTree ? ScreenState.Results : ScreenState.NotScanned; S.Toasts.Error("Scan failed: " + ex.Message); }
+        catch (Exception ex) { Partial = null; State = hadTree ? ScreenState.Results : ScreenState.NotScanned; S.Toasts.Error(L.F("Scan failed: {0}", ex.Message)); }
     }
 
     [RelayCommand] void Cancel() => _cts?.Cancel();
@@ -218,9 +221,9 @@ public sealed partial class SpaceMapViewModel : ObservableObject
     public void AddToBasket(DiskNode? node)
     {
         if (node == null) return;
-        if (ProtectedReason(node) is { } why) { S.Toasts.Show($"Protected: {why}."); return; }
+        if (ProtectedReason(node) is { } why) { S.Toasts.Show(L.F("Protected: {0}.", why)); return; }
         var path = node.FullPath;
-        if (Basket.Any(b => Core.Paths.PathUtil.IsSameOrInside(path, b.Path))) { S.Toasts.Show("Already in the basket."); return; }
+        if (Basket.Any(b => Core.Paths.PathUtil.IsSameOrInside(path, b.Path))) { S.Toasts.Show(L.T("Already in the basket.")); return; }
         foreach (var inside in Basket.Where(b => Core.Paths.PathUtil.IsStrictlyInside(b.Path, path)).ToList()) Basket.Remove(inside);
         Basket.Add(new BasketItem(node, path, node.Size, node.Kind == DiskNodeKind.Directory));
         Notify();

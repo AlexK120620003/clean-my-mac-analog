@@ -5,6 +5,7 @@ using CleanAnalog.App.Services;
 using CleanAnalog.Core.Email;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Platform.Email;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -17,8 +18,8 @@ public sealed partial class EmailCategoryItem(EmailCategory category, string gly
 {
     public EmailCategory Category { get; } = category;
     public string Glyph { get; } = glyph;
-    public string Title => Category.Title();
-    public string Summary => Category.Summary();
+    public string Title => L.T(Category.Title());
+    public string Summary => L.T(Category.Summary());
     [ObservableProperty] int _count;
     [ObservableProperty] long _bytes;
     [ObservableProperty] string _countText = "";
@@ -33,20 +34,20 @@ public sealed partial class EmailRowItem : ObservableObject
         _changed = changed;
         IsUnsubscribed = unsubscribed;
         var parts = new List<string>();
-        if (row.IsMessage) parts.Add(row.UnreadCount > 0 ? "Unread" : "Read");
+        if (row.IsMessage) parts.Add(row.UnreadCount > 0 ? L.T("Unread") : L.T("Read"));
         else
         {
             parts.Add(Fmt.Count(row.Count, "email"));
-            parts.Add($"{Math.Round(row.ReadFraction * 100):0}% read");
+            parts.Add(L.F("{0}% read", Fmt.Number((long)Math.Round(row.ReadFraction * 100))));
         }
-        if (row.StarredCount > 0) parts.Add($"{row.StarredCount:N0} starred");
+        if (row.StarredCount > 0) parts.Add(L.F("{0} starred", Fmt.Number(row.StarredCount)));
         Detail = string.Join(" · ", parts);
         UnsubscribeHint = row.Unsubscribe switch
         {
             null => "",
-            { OneClickUrl: not null } => "One-click unsubscribe",
-            { WebUrls.Count: > 0 } => "Unsubscribe page",
-            { MailtoUrls.Count: > 0 } => "Unsubscribe by email",
+            { OneClickUrl: not null } => L.T("One-click unsubscribe"),
+            { WebUrls.Count: > 0 } => L.T("Unsubscribe page"),
+            { MailtoUrls.Count: > 0 } => L.T("Unsubscribe by email"),
             _ => "",
         };
     }
@@ -114,7 +115,7 @@ public sealed partial class EmailViewModel : ObservableObject
     [ObservableProperty] string _banner = "";
     [ObservableProperty] bool _bannerIsReconnect;
     [ObservableProperty] string _summaryText = "";
-    [ObservableProperty] string _selectionText = "Nothing selected";
+    [ObservableProperty] string _selectionText = L.T("Nothing selected");
     [ObservableProperty] int _selectedCount;
     [ObservableProperty] bool _canUnsubscribeSelection;
     [ObservableProperty] bool _isBusy;
@@ -146,8 +147,8 @@ public sealed partial class EmailViewModel : ObservableObject
     public bool ShowTrash => !IsDrafts;
     public bool ShowUnsubscribe => !IsDrafts && !IsSpam && !(SelectedCategory?.Category.ListsMessages() ?? false);
     public string DryRunNote => S.Settings.DryRun
-        ? "Dry run is on: actions only report what they would do."
-        : "Archive and Trash can be undone in Gmail. Trash is emptied by Gmail after 30 days.";
+        ? L.T("Dry run is on: actions only report what they would do.")
+        : L.T("Archive and Trash can be undone in Gmail. Trash is emptied by Gmail after 30 days.");
     public bool ClientLooksValid => GoogleOAuthClient.Create(ClientIdInput, ClientSecretInput).LooksValid;
     partial void OnClientIdInputChanged(string value) => OnPropertyChanged(nameof(ClientLooksValid));
     partial void OnClientSecretInputChanged(string value) => OnPropertyChanged(nameof(ClientLooksValid));
@@ -207,7 +208,7 @@ public sealed partial class EmailViewModel : ObservableObject
         var client = GoogleOAuthClient.Create(ClientIdInput, ClientSecretInput);
         if (!client.LooksValid)
         {
-            SetupError = "The client ID ends with .apps.googleusercontent.com, and the secret is shown next to it in Google Cloud.";
+            SetupError = L.T("The client ID ends with .apps.googleusercontent.com, and the secret is shown next to it in Google Cloud.");
             return;
         }
         SetupError = "";
@@ -242,7 +243,7 @@ public sealed partial class EmailViewModel : ObservableObject
         catch (Exception ex)
         {
             Phase = EmailPhase.Connect;
-            Banner = ex is GoogleAuthException or HttpRequestException ? ex.Message : "Sign-in failed: " + ex.Message;
+            Banner = ex is GoogleAuthException or HttpRequestException ? ex.Message : L.F("Sign-in failed: {0}", ex.Message);
         }
     }
 
@@ -254,9 +255,9 @@ public sealed partial class EmailViewModel : ObservableObject
         if (IsDemo || _auth == null) return;
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = "Disconnect Gmail?",
-            Message = "CleanAnalog forgets the sign-in and the saved mailbox summary. Your email is not changed.",
-            ConfirmText = "Disconnect",
+            Title = L.T("Disconnect Gmail?"),
+            Message = L.T("CleanAnalog forgets the sign-in and the saved mailbox summary. Your email is not changed."),
+            ConfirmText = L.T("Disconnect"),
         });
         if (!ok) return;
         _cts?.Cancel();
@@ -280,7 +281,7 @@ public sealed partial class EmailViewModel : ObservableObject
         var hadResults = _snapshot != null;
         Phase = EmailPhase.Scanning;
         Banner = "";
-        ProgressText = "Connecting to Gmail…";
+        ProgressText = L.T("Connecting to Gmail…");
         ProgressIndeterminate = true;
         var progress = new Progress<EmailScanProgress>(p =>
         {
@@ -306,7 +307,7 @@ public sealed partial class EmailViewModel : ObservableObject
         catch (GoogleAuthException ex) when (ex.Kind is GoogleAuthErrorKind.SignInExpired or GoogleAuthErrorKind.NotSignedIn)
         {
             Phase = EmailPhase.Connect;
-            Banner = "Gmail access expired or was removed. Connect again to continue.";
+            Banner = L.T("Gmail access expired or was removed. Connect again to continue.");
             BannerIsReconnect = true;
         }
         catch (Exception ex)
@@ -314,9 +315,9 @@ public sealed partial class EmailViewModel : ObservableObject
             Phase = hadResults ? EmailPhase.Results : EmailPhase.Empty;
             Banner = ex switch
             {
-                GmailException { Kind: GmailErrorKind.RateLimited } => "Gmail asked CleanAnalog to slow down. Wait a minute, then scan again.",
-                HttpRequestException => "Could not reach Gmail. Check the internet connection and try again.",
-                _ => "The scan stopped: " + ex.Message,
+                GmailException { Kind: GmailErrorKind.RateLimited } => L.T("Gmail asked CleanAnalog to slow down. Wait a minute, then scan again."),
+                HttpRequestException => L.T("Could not reach Gmail. Check the internet connection and try again."),
+                _ => L.F("The scan stopped: {0}", ex.Message),
             };
             BannerIsReconnect = false;
         }
@@ -337,13 +338,15 @@ public sealed partial class EmailViewModel : ObservableObject
             c.Count = rows.Count;
             c.Bytes = rows.Sum(r => r.Bytes);
             var mails = rows.Sum(r => r.Count);
-            c.CountText = c.Category.ListsMessages() || rows.Count == 0 ? Fmt.Count(mails, "email") : $"{Fmt.Count(rows.Count, "sender")} · {mails:N0}";
+            c.CountText = c.Category.ListsMessages() || rows.Count == 0 ? Fmt.Count(mails, "email") : $"{Fmt.Count(rows.Count, "sender")} · {Fmt.Number(mails)}";
         }
         if (_snapshot != null)
         {
             var sum = EmailAnalysis.Summarize(messages, now);
-            SummaryText = $"{sum.Messages:N0} emails · {Fmt.Bytes(sum.Bytes)} · {Math.Round(sum.UnreadShare * 100):0}% unread";
-            StatusText = (_snapshot.Truncated ? $"Newest {GmailEmailService.DefaultLimit:N0} emails read · " : "") + $"Updated {Fmt.Ago(_snapshot.UpdatedAt)}";
+            SummaryText = L.F("{0} · {1} · {2}% unread", Fmt.Count(sum.Messages, "email"), Fmt.Bytes(sum.Bytes), Fmt.Number((long)Math.Round(sum.UnreadShare * 100)));
+            StatusText = _snapshot.Truncated
+                ? L.F("Newest {0} emails read · Updated {1}", Fmt.Number(GmailEmailService.DefaultLimit), Fmt.Ago(_snapshot.UpdatedAt))
+                : L.F("Updated {0}", Fmt.Ago(_snapshot.UpdatedAt));
         }
         else { SummaryText = ""; StatusText = ""; }
         var unsubscribed = _snapshot?.Unsubscribed ?? [];
@@ -373,9 +376,9 @@ public sealed partial class EmailViewModel : ObservableObject
         var sel = Rows.Where(r => r.IsChecked).ToList();
         SelectedCount = sel.Count;
         var mails = sel.Sum(r => r.Row.Count);
-        SelectionText = sel.Count == 0 ? "Nothing selected"
-            : SelectedCategory?.Category.ListsMessages() == true ? $"{Fmt.Count(mails, "email")} selected · {Fmt.Bytes(sel.Sum(r => r.Bytes))}"
-            : $"{Fmt.Count(sel.Count, "sender")} selected · {Fmt.Count(mails, "email")} · {Fmt.Bytes(sel.Sum(r => r.Bytes))}";
+        SelectionText = sel.Count == 0 ? L.T("Nothing selected")
+            : SelectedCategory?.Category.ListsMessages() == true ? L.F("{0} selected · {1}", Fmt.Count(mails, "email"), Fmt.Bytes(sel.Sum(r => r.Bytes)))
+            : L.F("{0} selected · {1} · {2}", Fmt.Count(sel.Count, "sender"), Fmt.Count(mails, "email"), Fmt.Bytes(sel.Sum(r => r.Bytes)));
         CanUnsubscribeSelection = sel.Any(r => r.CanUnsubscribe);
     }
 
@@ -412,18 +415,18 @@ public sealed partial class EmailViewModel : ObservableObject
         var sel = Selection();
         var ids = InboxIds(sel);
         if (sel.Count == 0) return;
-        if (ids.Count == 0) { S.Toasts.Show("These emails are already out of the Inbox."); return; }
+        if (ids.Count == 0) { S.Toasts.Show(L.T("These emails are already out of the Inbox.")); return; }
         var ok = await Confirm(new ConfirmRequest
         {
-            Title = $"Archive {Fmt.Count(ids.Count, "email")}?",
-            Message = "They leave the Inbox and stay in All Mail, where search still finds them.",
-            ConfirmText = "Archive",
+            Title = L.F("Archive {0}?", Fmt.Count(ids.Count, "email")),
+            Message = L.T("They leave the Inbox and stay in All Mail, where search still finds them."),
+            ConfirmText = L.T("Archive"),
         });
         if (!ok) return;
         await Run("Archive", sel, ids, () => _service!.ArchiveAsync(ids, CancellationToken.None),
             m => m.WithLabels(m.LabelIds.Where(l => l != GmailLabel.Inbox)),
             undo: () => _service!.MoveToInboxAsync(ids, CancellationToken.None), undoLocal: m => m.WithLabels(m.LabelIds.Append(GmailLabel.Inbox)),
-            done: $"Archived {Fmt.Count(ids.Count, "email")}.");
+            done: L.F("Archived {0}.", Fmt.Count(ids.Count, "email")));
     }
 
     [RelayCommand]
@@ -433,21 +436,23 @@ public sealed partial class EmailViewModel : ObservableObject
         var ids = Ids(sel);
         if (ids.Count == 0) return;
         var starred = sel.Sum(r => r.Row.StarredCount);
-        var notes = new List<string> { "Gmail empties its Trash after 30 days. Until then you can move them back." };
-        if (starred > 0) notes.Add($"{Fmt.Count(starred, "starred email")} included.");
+        var notes = new List<string> { L.T("Gmail empties its Trash after 30 days. Until then you can move them back.") };
+        if (starred > 0) notes.Add(L.F("{0} included.", Fmt.Count(starred, "starred email")));
         var ok = await Confirm(new ConfirmRequest
         {
-            Title = $"Move {Fmt.Count(ids.Count, "email")} to Trash?",
-            Message = $"{Fmt.Bytes(sel.Sum(r => r.Bytes))} from {(sel.Count == 1 ? sel[0].Title : Fmt.Count(sel.Count, "sender"))}.",
+            Title = L.F("Move {0} to Trash?", Fmt.Count(ids.Count, "email")),
+            Message = sel.Count == 1
+                ? L.F("{0} from {1}.", Fmt.Bytes(sel.Sum(r => r.Bytes)), sel[0].Title)
+                : L.F("{0} from {1} senders.", Fmt.Bytes(sel.Sum(r => r.Bytes)), Fmt.Number(sel.Count)),
             Notes = notes,
-            ConfirmText = "Move to Trash",
+            ConfirmText = L.T("Move to Trash"),
             Destructive = true,
         });
         if (!ok) return;
         await Run("Move to Trash", sel, ids, () => _service!.TrashAsync(ids, CancellationToken.None),
             m => m.WithLabels(m.LabelIds.Where(l => l != GmailLabel.Inbox).Append(GmailLabel.Trash)),
             undo: () => _service!.UntrashAsync(ids, CancellationToken.None), undoLocal: m => m.WithLabels(m.LabelIds.Where(l => l != GmailLabel.Trash)),
-            done: $"Moved {Fmt.Count(ids.Count, "email")} to Gmail's Trash.");
+            done: L.F("Moved {0} to Gmail's Trash.", Fmt.Count(ids.Count, "email")));
     }
 
     [RelayCommand]
@@ -457,12 +462,12 @@ public sealed partial class EmailViewModel : ObservableObject
         var ids = Ids(sel);
         if (ids.Count == 0 || _snapshot == null) return;
         var drafts = ids.Select(id => _snapshot.DraftIds.GetValueOrDefault(id)).OfType<string>().ToList();
-        if (drafts.Count == 0) { S.Toasts.Error("These drafts can no longer be found. Scan again."); return; }
+        if (drafts.Count == 0) { S.Toasts.Error(L.T("These drafts can no longer be found. Scan again.")); return; }
         var ok = await Confirm(new ConfirmRequest
         {
-            Title = $"Delete {Fmt.Count(drafts.Count, "draft")}?",
-            Message = "Drafts are deleted for good and cannot be restored.",
-            ConfirmText = "Delete drafts",
+            Title = L.F("Delete {0}?", Fmt.Count(drafts.Count, "draft")),
+            Message = L.T("Drafts are deleted for good and cannot be restored."),
+            ConfirmText = L.T("Delete drafts"),
             Destructive = true,
         });
         if (!ok) return;
@@ -476,10 +481,10 @@ public sealed partial class EmailViewModel : ObservableObject
                 if (_snapshot.DraftIds.TryGetValue(id, out var d) && !failedSet.Contains(d)) { _snapshot.Messages.Remove(id); _snapshot.DraftIds.Remove(id); }
             Journal("Delete drafts", sel, drafts.Count - failed.Count, failed.Count, dryRun: false);
             Save();
-            if (failed.Count == 0) S.Toasts.Show($"Deleted {Fmt.Count(drafts.Count, "draft")}.");
-            else S.Toasts.Error($"Deleted {drafts.Count - failed.Count}, {failed.Count} could not be deleted.");
+            if (failed.Count == 0) S.Toasts.Show(L.F("Deleted {0}.", Fmt.Count(drafts.Count, "draft")));
+            else S.Toasts.Error(L.F("Deleted {0}, {1} could not be deleted.", Fmt.Number(drafts.Count - failed.Count), Fmt.Number(failed.Count)));
         }
-        catch (Exception ex) { S.Toasts.Error("Gmail did not delete the drafts: " + ex.Message); }
+        catch (Exception ex) { S.Toasts.Error(L.F("Gmail did not delete the drafts: {0}", ex.Message)); }
         finally { IsBusy = false; Refresh(); }
     }
 
@@ -490,26 +495,29 @@ public sealed partial class EmailViewModel : ObservableObject
     async Task Unsubscribe(string? then)
     {
         var sel = Selection().Where(r => r.CanUnsubscribe).ToList();
-        if (sel.Count == 0) { S.Toasts.Show("The selected senders offer no unsubscribe link."); return; }
+        if (sel.Count == 0) { S.Toasts.Show(L.T("The selected senders offer no unsubscribe link.")); return; }
         int oneClick = sel.Count(r => r.Row.Unsubscribe!.OneClickUrl != null);
         var manual = sel.Where(r => r.Row.Unsubscribe!.OneClickUrl == null).ToList();
         var notes = new List<string>();
-        if (oneClick > 0) notes.Add($"{Fmt.Count(oneClick, "sender")}: CleanAnalog sends the sender's one-click unsubscribe request. Nothing from your mailbox is sent.");
-        if (manual.Count > 0) notes.Add($"{Fmt.Count(manual.Count, "sender")}: their unsubscribe page or a prepared email opens for you to finish" + (manual.Count > MaxOpenedPages ? $" (first {MaxOpenedPages})." : "."));
+        if (oneClick > 0) notes.Add(L.F("{0}: CleanAnalog sends the sender's one-click unsubscribe request. Nothing from your mailbox is sent.", Fmt.Count(oneClick, "sender")));
+        if (manual.Count > 0)
+            notes.Add(manual.Count > MaxOpenedPages
+                ? L.F("{0}: their unsubscribe page or a prepared email opens for you to finish (first {1}).", Fmt.Count(manual.Count, "sender"), MaxOpenedPages)
+                : L.F("{0}: their unsubscribe page or a prepared email opens for you to finish.", Fmt.Count(manual.Count, "sender")));
         // Archiving only concerns mail still in the Inbox: count and act on those alone.
         var ids = then == "archive" ? InboxIds(sel) : Ids(sel);
         if (then == "archive")
             notes.Add(ids.Count > 0
-                ? $"Then {Fmt.Count(ids.Count, "email")} from them in the Inbox leave the Inbox and stay in All Mail."
-                : "None of their emails are in the Inbox, so nothing is archived.");
-        if (then == "trash") notes.Add($"Then {Fmt.Count(ids.Count, "email")} from them move to Gmail's Trash, emptied after 30 days.");
-        var title = sel.Count == 1 ? $"Unsubscribe from {sel[0].Title}?" : $"Unsubscribe from {Fmt.Count(sel.Count, "sender")}?";
+                ? L.F("Then {0} from them in the Inbox leave the Inbox and stay in All Mail.", Fmt.Count(ids.Count, "email"))
+                : L.T("None of their emails are in the Inbox, so nothing is archived."));
+        if (then == "trash") notes.Add(L.F("Then {0} from them move to Gmail's Trash, emptied after 30 days.", Fmt.Count(ids.Count, "email")));
+        var title = sel.Count == 1 ? L.F("Unsubscribe from {0}?", sel[0].Title) : L.F("Unsubscribe from {0} senders?", Fmt.Number(sel.Count));
         var ok = await Confirm(new ConfirmRequest
         {
             Title = title,
-            Message = "Senders usually stop within a few days. Emails already received stay unless you chose otherwise.",
+            Message = L.T("Senders usually stop within a few days. Emails already received stay unless you chose otherwise."),
             Notes = notes,
-            ConfirmText = then switch { "archive" => "Unsubscribe and archive", "trash" => "Unsubscribe and move to Trash", _ => "Unsubscribe" },
+            ConfirmText = L.T(then switch { "archive" => "Unsubscribe and archive", "trash" => "Unsubscribe and move to Trash", _ => "Unsubscribe" }),
             Destructive = then == "trash",
         });
         if (!ok) return;
@@ -544,11 +552,13 @@ public sealed partial class EmailViewModel : ObservableObject
             }
             Journal(action, sel, done + (then == null ? 0 : ids.Count), failed, dryRun: false);
             Save();
-            var text = failed == 0 ? $"Unsubscribed from {Fmt.Count(done, "sender")}." : $"Unsubscribed from {done}, {failed} did not answer. Try their unsubscribe page.";
-            if (opened > 0) text += $" Finish {opened} in the {(opened == 1 ? "page" : "pages")} that opened.";
+            var text = failed == 0
+                ? L.F("Unsubscribed from {0}.", Fmt.Count(done, "sender"))
+                : L.F("Unsubscribed from {0}, {1} did not answer. Try their unsubscribe page.", Fmt.Number(done), Fmt.Number(failed));
+            if (opened > 0) text += " " + (opened == 1 ? L.F("Finish {0} in the page that opened.", opened) : L.F("Finish {0} in the pages that opened.", opened));
             S.Toasts.Show(text);
         }
-        catch (Exception ex) { S.Toasts.Error("Gmail did not finish: " + ex.Message); }
+        catch (Exception ex) { S.Toasts.Error(L.F("Gmail did not finish: {0}", ex.Message)); }
         finally { IsBusy = false; Refresh(); }
     }
 
@@ -558,8 +568,8 @@ public sealed partial class EmailViewModel : ObservableObject
         return await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
             Title = request.Title, Message = request.Message,
-            Notes = [.. request.Notes, "Dry run is on: nothing in Gmail changes."],
-            ConfirmText = "Dry run", Destructive = false,
+            Notes = [.. request.Notes, L.T("Dry run is on: nothing in Gmail changes.")],
+            ConfirmText = L.T("Dry run"), Destructive = false,
         });
     }
 
@@ -574,9 +584,9 @@ public sealed partial class EmailViewModel : ObservableObject
             Apply(ids, local);
             Journal(action, sel, ids.Count, 0, dryRun: false);
             Save();
-            S.Toasts.Show(done, "Undo", () => _ = UndoAsync(action, ids, undo, undoLocal));
+            S.Toasts.Show(done, L.T("Undo"), () => _ = UndoAsync(action, ids, undo, undoLocal));
         }
-        catch (Exception ex) { S.Toasts.Error($"Gmail did not finish \"{action}\": {ex.Message}"); }
+        catch (Exception ex) { S.Toasts.Error(L.F("Gmail did not finish \"{0}\": {1}", L.T(action), ex.Message)); }
         finally { IsBusy = false; Refresh(); }
     }
 
@@ -589,12 +599,12 @@ public sealed partial class EmailViewModel : ObservableObject
             S.Journal.Append(new OperationRecord
             {
                 Module = ModuleId, Mode = "action", Succeeded = ids.Count,
-                Title = $"Gmail · Undo {action} ({ids.Count:N0})", Paths = [$"Gmail · Undo {action} · {Fmt.Count(ids.Count, "email")}"],
+                Title = $"Gmail · Undo {action} ({En(ids.Count)})", Paths = [$"Gmail · Undo {action} · {En(ids.Count, "email")}"],
             });
             Save();
-            S.Toasts.Show($"Undone: {Fmt.Count(ids.Count, "email")} back where they were.");
+            S.Toasts.Show(L.F("Undone: {0} back where they were.", Fmt.Count(ids.Count, "email")));
         }
-        catch (Exception ex) { S.Toasts.Error("Could not undo: " + ex.Message); }
+        catch (Exception ex) { S.Toasts.Error(L.F("Could not undo: {0}", ex.Message)); }
         Refresh();
     }
 
@@ -615,18 +625,26 @@ public sealed partial class EmailViewModel : ObservableObject
     {
         Journal(action, sel, emails == 0 ? sel.Count : emails, 0, dryRun: true);
         var what = emails > 0 ? Fmt.Count(emails, "email") : Fmt.Count(sel.Count, "sender");
-        S.Toasts.Show($"Dry run: would {action.ToLowerInvariant()} {what}. Nothing changed.", "Turn off dry run", () => S.Navigation.Go("settings"));
+        // One key per action, e.g. "Dry run: would move to trash {0}. Nothing changed."
+        S.Toasts.Show(L.F($"Dry run: would {action.ToLowerInvariant()} {{0}}. Nothing changed.", what), L.T("Turn off dry run"), () => S.Navigation.Go("settings"));
+    }
+
+    /// <summary>Counts for the journal, which stays English whatever the UI language.</summary>
+    static string En(long n, string? noun = null)
+    {
+        var num = n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        return noun == null ? num : $"{num} {noun}{(n == 1 ? "" : "s")}";
     }
 
     void Journal(string action, List<EmailRowItem> sel, int succeeded, int failed, bool dryRun)
     {
-        var lines = sel.Take(500).Select(r => $"Gmail · {action} · {(r.Row.SenderEmail.Length > 0 ? r.Row.SenderEmail : r.Title)} ({r.Row.Count:N0})").ToList();
-        var who = sel.Count == 1 ? sel[0].Title : Fmt.Count(sel.Count, "sender");
+        var lines = sel.Take(500).Select(r => $"Gmail · {action} · {(r.Row.SenderEmail.Length > 0 ? r.Row.SenderEmail : r.Title)} ({En(r.Row.Count)})").ToList();
+        var who = sel.Count == 1 ? sel[0].Title : En(sel.Count, "sender");
         S.Journal.Append(new OperationRecord
         {
             Module = ModuleId, Mode = "action", DryRun = dryRun, Succeeded = succeeded, Failed = failed,
             EstimatedBytes = sel.Sum(r => r.Bytes), Paths = lines,
-            Title = $"Gmail · {action} · {who} ({sel.Sum(r => r.Row.Count):N0})",
+            Title = $"Gmail · {action} · {who} ({En(sel.Sum(r => r.Row.Count))})",
         });
     }
 }

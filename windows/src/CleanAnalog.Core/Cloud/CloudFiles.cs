@@ -1,3 +1,5 @@
+using System.Globalization;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Paths;
 
 namespace CleanAnalog.Core.Cloud;
@@ -5,7 +7,26 @@ namespace CleanAnalog.Core.Cloud;
 /// <summary>A cloud folder on this PC (a Cloud Files sync root, or a provider's known folder).</summary>
 public sealed record CloudRoot(string Provider, string? Account, string Path, bool UsesPlaceholders = true, string? Note = null)
 {
+    /// <summary>"OneDrive · Personal". Also the provider key of <see cref="CloudFile"/>: always English.</summary>
     public string Title => Account is { Length: > 0 } a ? $"{Provider} · {a}" : Provider;
+
+    static readonly HashSet<string> KnownAccounts = new(StringComparer.Ordinal) { "Personal", "Work or school", "Business", "Local cache" };
+
+    /// <summary>A <see cref="Title"/> as shown: the known account words ("Personal") in the UI language.</summary>
+    public static string Shown(string title)
+    {
+        var i = title.LastIndexOf(" · ", StringComparison.Ordinal);
+        if (i < 0) return title;
+        var account = title[(i + 3)..];
+        return KnownAccounts.Contains(account) ? title[..(i + 3)] + L.T(account) : title;
+    }
+}
+
+/// <summary>What "free up space" did to one file: English for the journal, <see cref="Text"/> for the screen.</summary>
+public sealed record CloudFreeUpOutcome(bool Ok, string Format, object?[] Args, object?[] ShownArgs)
+{
+    public string English => Args.Length == 0 ? Format : string.Format(CultureInfo.InvariantCulture, Format, Args);
+    public string Text => ShownArgs.Length == 0 ? L.T(Format) : L.F(Format, ShownArgs);
 }
 
 /// <summary>Where sync roots come from: HKCU\...\Explorer\SyncRootManager on Windows, a list in tests and demo.</summary>
@@ -179,18 +200,26 @@ public sealed class CloudScanner
     /// </summary>
     public static (bool Ok, string Message) FreeUp(ICloudFileActions actions, CloudFile file, bool dryRun)
     {
+        var r = FreeUpOutcome(actions, file, dryRun);
+        return (r.Ok, r.English);
+    }
+
+    /// <summary><see cref="FreeUp"/> with the message both in English (journal) and in the UI language (toast).</summary>
+    public static CloudFreeUpOutcome FreeUpOutcome(ICloudFileActions actions, CloudFile file, bool dryRun)
+    {
         var name = System.IO.Path.GetFileName(file.Path);
-        if (file.State == CloudFileState.Local) return (false, $"{name} is not managed by {file.Provider}'s Files On-Demand. Nothing changed.");
+        CloudFreeUpOutcome R(bool ok, string format) => new(ok, format, [name, file.Provider], [name, CloudRoot.Shown(file.Provider)]);
+        if (file.State == CloudFileState.Local) return R(false, "{0} is not managed by {1}'s Files On-Demand. Nothing changed.");
         var inSync = actions.IsInSync(file.Path);
-        if (inSync == false) return (false, $"{name} has not finished uploading to {file.Provider}, so this copy may be the only one. Nothing changed.");
-        if (inSync == null) return (false, $"{file.Provider} did not say whether {name} is fully uploaded. Nothing changed.");
-        if (dryRun) return (true, $"Dry run: {name} would be set to online only. Nothing changed.");
+        if (inSync == false) return R(false, "{0} has not finished uploading to {1}, so this copy may be the only one. Nothing changed.");
+        if (inSync == null) return R(false, "{1} did not say whether {0} is fully uploaded. Nothing changed.");
+        if (dryRun) return R(true, "Dry run: {0} would be set to online only. Nothing changed.");
         var error = actions.FreeUp(file.Path);
-        if (error != null) return (false, error);
+        if (error != null) return new(false, error, [], []);
         var after = actions.Attributes(file.Path);
         if (after is { } a && CloudAttributes.Has(a, CloudAttributes.Pinned))
-            return (false, $"{file.Provider} kept {name} on this PC. Right-click it in File Explorer and choose Free up space.");
-        return (true, $"{name} is now online only. {file.Provider} frees its space shortly; it downloads again when you open it.");
+            return R(false, "{1} kept {0} on this PC. Right-click it in File Explorer and choose Free up space.");
+        return R(true, "{0} is now online only. {1} frees its space shortly; it downloads again when you open it.");
     }
 
     /// <summary>Parses the SyncRootManager key name: "OneDrive!S-1-5-21-...!Personal|...", "GoogleDrive!S-1-5...!user@gmail.com".</summary>

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CleanAnalog.Core.Localization;
 
 namespace CleanAnalog.Core.Email;
 
@@ -20,8 +21,8 @@ public sealed class GmailException : Exception
     public GmailErrorKind Kind { get; }
     public int Status { get; }
 
-    public static GmailException Http(int status, string message) => new(GmailErrorKind.Http, $"Gmail answered {status}: {message}", status);
-    public static GmailException Bad(string detail) => new(GmailErrorKind.BadResponse, "Unexpected answer from Gmail: " + detail);
+    public static GmailException Http(int status, string message) => new(GmailErrorKind.Http, L.F("Gmail answered {0}: {1}", status, message), status);
+    public static GmailException Bad(string detail) => new(GmailErrorKind.BadResponse, L.F("Unexpected answer from Gmail: {0}", detail));
 }
 
 /// <summary>
@@ -377,7 +378,7 @@ public sealed class GmailClient
             if (status is >= 200 and < 300) return (data, resp.Content.Headers.ContentType?.ToString());
             if (status == 401)
             {
-                if (force) throw new GmailException(GmailErrorKind.Unauthorized, "Google refused the sign-in. Connect Gmail again.", 401);
+                if (force) throw new GmailException(GmailErrorKind.Unauthorized, L.T("Google refused the sign-in. Connect Gmail again."), 401);
                 force = true;
                 continue;
             }
@@ -388,7 +389,7 @@ public sealed class GmailClient
                 attempt++;
                 if (attempt > 5)
                     throw status is 429 or 403
-                        ? new GmailException(GmailErrorKind.RateLimited, "Gmail asked to slow down. Try again in a minute.", status)
+                        ? new GmailException(GmailErrorKind.RateLimited, L.T("Gmail asked to slow down. Try again in a minute."), status)
                         : GmailException.Http(status, Message(text));
                 await _delay(TimeSpan.FromMilliseconds(500 * Math.Pow(2, attempt)), ct);
                 continue;

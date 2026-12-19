@@ -4,6 +4,7 @@
              xmlns:c="clr-namespace:CleanAnalog.App.Controls"
              xmlns:t="clr-namespace:CleanAnalog.App.Theme"
              xmlns:m="clr-namespace:CleanAnalog.App.Modules.Email"
+             xmlns:l="clr-namespace:CleanAnalog.App.Localization"
              x:Name="Root">
     <!-- Email Cleanup (spec 11): connect Gmail, scan headers, review by category, act with confirmation. -->
     <UserControl.Resources>
@@ -63,12 +64,12 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <c:ModuleHeader Title="Email Cleanup" Subtitle="Find newsletters, promotions and big emails in Gmail, then unsubscribe, archive or move them to Trash." Status="{Binding StatusText}">
+        <c:ModuleHeader Title="{l:T 'Email Cleanup'}" Subtitle="{l:T 'Find newsletters, promotions and big emails in Gmail, then unsubscribe, archive or move them to Trash.'}" Status="{Binding StatusText}">
             <c:ModuleHeader.Actions>
                 <StackPanel Orientation="Horizontal">
                     <!-- Account menu -->
                     <Button Style="{StaticResource Button.Secondary}" Margin="0,0,8,0" Click="Account_Click"
-                            Visibility="{Binding IsConnected, Converter={StaticResource Vis}}" ToolTip="Gmail account">
+                            Visibility="{Binding IsConnected, Converter={StaticResource Vis}}" ToolTip="{l:T 'Gmail account'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE715;" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding Account}" MaxWidth="220" TextTrimming="CharacterEllipsis" />
@@ -76,15 +77,15 @@
                         </StackPanel>
                         <Button.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="Change client ID…" Command="{Binding ChangeClientCommand}" IsEnabled="{Binding IsDemo, Converter={StaticResource InvertBool}}" />
-                                <MenuItem Header="Disconnect…" Command="{Binding DisconnectCommand}" IsEnabled="{Binding IsDemo, Converter={StaticResource InvertBool}}" />
+                                <MenuItem Header="{l:T 'Change client ID…'}" Command="{Binding ChangeClientCommand}" IsEnabled="{Binding IsDemo, Converter={StaticResource InvertBool}}" />
+                                <MenuItem Header="{l:T Disconnect…}" Command="{Binding DisconnectCommand}" IsEnabled="{Binding IsDemo, Converter={StaticResource InvertBool}}" />
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
                     <Button Style="{StaticResource Button.Secondary}" Command="{Binding ScanCommand}" Visibility="{Binding IsResults, Converter={StaticResource Vis}}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72C;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
-                            <TextBlock Text="Rescan" />
+                            <TextBlock Text="{l:T Rescan}" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -104,17 +105,17 @@
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsSetup, Converter={StaticResource Vis}}">
             <Border Style="{StaticResource Card}" Margin="28,0,28,24" Padding="26,22" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Text.Title}" Text="Connect your own Google client" />
+                    <TextBlock Style="{StaticResource Text.Title}" Text="{l:T 'Connect your own Google client'}" />
                     <TextBlock Style="{StaticResource Wrap}" Margin="0,6,0,14"
-                               Text="CleanAnalog talks to Gmail directly from this PC, with a Google OAuth client you create. No CleanAnalog server sees your email. It takes about five minutes, once." />
+                               Text="{l:T 'CleanAnalog talks to Gmail directly from this PC, with a Google OAuth client you create. No CleanAnalog server sees your email. It takes about five minutes, once.'}" />
 
                     <Grid Margin="0,6">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <Border Style="{StaticResource StepNumber}"><TextBlock Style="{StaticResource StepNumberText}" Text="1" /></Border>
                         <StackPanel Grid.Column="1">
-                            <TextBlock Style="{StaticResource Text.BodyMedium}" Text="Turn on the Gmail API" />
-                            <TextBlock Style="{StaticResource Wrap}" Text="In Google Cloud, create or pick a project and enable the Gmail API." />
-                            <Button Style="{StaticResource Button.Link}" Content="Open Gmail API page" HorizontalAlignment="Left"
+                            <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{l:T 'Turn on the Gmail API'}" />
+                            <TextBlock Style="{StaticResource Wrap}" Text="{l:T 'In Google Cloud, create or pick a project and enable the Gmail API.'}" />
+                            <Button Style="{StaticResource Button.Link}" Content="{l:T 'Open Gmail API page'}" HorizontalAlignment="Left"
                                     Command="{Binding OpenLinkCommand}" CommandParameter="https://console.cloud.google.com/apis/library/gmail.googleapis.com" />
                         </StackPanel>
                     </Grid>
@@ -122,12 +123,12 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <Border Style="{StaticResource StepNumber}"><TextBlock Style="{StaticResource StepNumberText}" Text="2" /></Border>
                         <StackPanel Grid.Column="1">
-                            <TextBlock Style="{StaticResource Text.BodyMedium}" Text="Set up the consent screen" />
-                            <TextBlock Style="{StaticResource Wrap}" Text="Choose External, add yourself as a test user, and add the scope gmail.modify." />
+                            <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{l:T 'Set up the consent screen'}" />
+                            <TextBlock Style="{StaticResource Wrap}" Text="{l:T 'Choose External, add yourself as a test user, and add the scope gmail.modify.'}" />
                             <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource Button.Link}" Content="Open consent screen" Margin="0,0,14,0"
+                                <Button Style="{StaticResource Button.Link}" Content="{l:T 'Open consent screen'}" Margin="0,0,14,0"
                                         Command="{Binding OpenLinkCommand}" CommandParameter="https://console.cloud.google.com/auth/overview" />
-                                <Button Style="{StaticResource Button.Link}" Content="Open scopes"
+                                <Button Style="{StaticResource Button.Link}" Content="{l:T 'Open scopes'}"
                                         Command="{Binding OpenLinkCommand}" CommandParameter="https://console.cloud.google.com/auth/scopes" />
                             </StackPanel>
                         </StackPanel>
@@ -136,9 +137,9 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <Border Style="{StaticResource StepNumber}"><TextBlock Style="{StaticResource StepNumberText}" Text="3" /></Border>
                         <StackPanel Grid.Column="1">
-                            <TextBlock Style="{StaticResource Text.BodyMedium}" Text="Create a Desktop app client" />
-                            <TextBlock Style="{StaticResource Wrap}" Text="Under Clients, create an OAuth client of type Desktop app. Google shows its client ID and secret." />
-                            <Button Style="{StaticResource Button.Link}" Content="Open clients" HorizontalAlignment="Left"
+                            <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{l:T 'Create a Desktop app client'}" />
+                            <TextBlock Style="{StaticResource Wrap}" Text="{l:T 'Under Clients, create an OAuth client of type Desktop app. Google shows its client ID and secret.'}" />
+                            <Button Style="{StaticResource Button.Link}" Content="{l:T 'Open clients'}" HorizontalAlignment="Left"
                                     Command="{Binding OpenLinkCommand}" CommandParameter="https://console.cloud.google.com/auth/clients" />
                         </StackPanel>
                     </Grid>
@@ -146,16 +147,16 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <Border Style="{StaticResource StepNumber}"><TextBlock Style="{StaticResource StepNumberText}" Text="4" /></Border>
                         <StackPanel Grid.Column="1">
-                            <TextBlock Style="{StaticResource Text.BodyMedium}" Text="Paste them here" />
-                            <TextBlock Style="{StaticResource Text.Caption}" Text="Client ID" Margin="0,8,0,4" />
-                            <TextBox Text="{Binding ClientIdInput, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Client ID" />
-                            <TextBlock Style="{StaticResource Text.Caption}" Text="Client secret" Margin="0,10,0,4" />
-                            <PasswordBox x:Name="SecretBox" PasswordChanged="Secret_Changed" AutomationProperties.Name="Client secret" />
+                            <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{l:T 'Paste them here'}" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T 'Client ID'}" Margin="0,8,0,4" />
+                            <TextBox Text="{Binding ClientIdInput, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:T 'Client ID'}" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T 'Client secret'}" Margin="0,10,0,4" />
+                            <PasswordBox x:Name="SecretBox" PasswordChanged="Secret_Changed" AutomationProperties.Name="{l:T 'Client secret'}" />
                             <TextBlock Style="{StaticResource Text.Caption}" Foreground="{DynamicResource RiskCaution}" Text="{Binding SetupError}" TextWrapping="Wrap" TextTrimming="None"
                                        Margin="0,8,0,0" Visibility="{Binding SetupError, Converter={StaticResource Vis}}" />
                             <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0"
-                                       Text="Saved on this PC only, encrypted for your Windows account." />
-                            <Button Style="{StaticResource Button.Primary}" Content="Save and continue" HorizontalAlignment="Left" Margin="0,12,0,0" Padding="20,8"
+                                       Text="{l:T 'Saved on this PC only, encrypted for your Windows account.'}" />
+                            <Button Style="{StaticResource Button.Primary}" Content="{l:T 'Save and continue'}" HorizontalAlignment="Left" Margin="0,12,0,0" Padding="20,8"
                                     Command="{Binding SaveClientCommand}" IsEnabled="{Binding ClientLooksValid}" />
                         </StackPanel>
                     </Grid>
@@ -164,41 +165,41 @@
         </ScrollViewer>
 
         <!-- ===== Connect ===== -->
-        <c:EmptyState Grid.Row="2" Glyph="&#xE715;" Title="Connect Gmail"
-                      Message="Google opens in your browser. CleanAnalog asks to read and organize your mail (gmail.modify) and never deletes emails permanently."
+        <c:EmptyState Grid.Row="2" Glyph="&#xE715;" Title="{l:T 'Connect Gmail'}"
+                      Message="{l:T 'Google opens in your browser. CleanAnalog asks to read and organize your mail (gmail.modify) and never deletes emails permanently.'}"
                       Visibility="{Binding IsConnect, Converter={StaticResource Vis}}">
             <c:EmptyState.Action>
                 <StackPanel>
-                    <Button Style="{StaticResource Button.Primary}" Command="{Binding ConnectCommand}" Content="Connect Gmail" Padding="22,8" HorizontalAlignment="Center" />
-                    <Button Style="{StaticResource Button.Link}" Command="{Binding ChangeClientCommand}" Content="Change client ID" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                    <Button Style="{StaticResource Button.Primary}" Command="{Binding ConnectCommand}" Content="{l:T 'Connect Gmail'}" Padding="22,8" HorizontalAlignment="Center" />
+                    <Button Style="{StaticResource Button.Link}" Command="{Binding ChangeClientCommand}" Content="{l:T 'Change client ID'}" HorizontalAlignment="Center" Margin="0,10,0,0" />
                 </StackPanel>
             </c:EmptyState.Action>
         </c:EmptyState>
 
         <!-- ===== Signing in ===== -->
         <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center" Width="420" Visibility="{Binding IsSigningIn, Converter={StaticResource Vis}}">
-            <TextBlock Style="{StaticResource Text.Headline}" Text="Finish signing in in your browser" HorizontalAlignment="Center" />
+            <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T 'Finish signing in in your browser'}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
             <ProgressBar Margin="0,14,0,0" IsIndeterminate="True" />
             <TextBlock Style="{StaticResource Text.Caption}" Margin="0,10,0,0" TextAlignment="Center" TextWrapping="Wrap"
-                       Text="Google may warn that the app is unverified: it is your own client. Choose Continue." />
-            <Button Style="{StaticResource Button.Secondary}" Content="Cancel" Command="{Binding CancelSignInCommand}" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                       Text="{l:T 'Google may warn that the app is unverified: it is your own client. Choose Continue.'}" />
+            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Cancel}" Command="{Binding CancelSignInCommand}" HorizontalAlignment="Center" Margin="0,12,0,0" />
         </StackPanel>
 
         <!-- ===== Connected, not scanned ===== -->
-        <c:EmptyState Grid.Row="2" Glyph="&#xE715;" Title="Scan your mailbox"
-                      Message="Reads only the headers of your newest emails (sender, subject, size, labels), never the content."
+        <c:EmptyState Grid.Row="2" Glyph="&#xE715;" Title="{l:T 'Scan your mailbox'}"
+                      Message="{l:T 'Reads only the headers of your newest emails (sender, subject, size, labels), never the content.'}"
                       Visibility="{Binding IsEmpty, Converter={StaticResource Vis}}">
             <c:EmptyState.Action>
-                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="Scan Gmail" Padding="22,8" />
+                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="{l:T 'Scan Gmail'}" Padding="22,8" />
             </c:EmptyState.Action>
         </c:EmptyState>
 
         <!-- ===== Scanning ===== -->
         <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center" Width="420" Visibility="{Binding IsScanning, Converter={StaticResource Vis}}">
-            <TextBlock Style="{StaticResource Text.Headline}" Text="Scanning…" HorizontalAlignment="Center" />
+            <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T Scanning…}" HorizontalAlignment="Center" />
             <ProgressBar Margin="0,14,0,0" IsIndeterminate="{Binding ProgressIndeterminate}" Maximum="1" Value="{Binding ProgressValue}" />
             <TextBlock Style="{StaticResource Text.Caption}" Margin="0,10,0,0" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding ProgressText}" Height="36" />
-            <Button Style="{StaticResource Button.Secondary}" Content="Cancel" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Cancel}" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,8,0,0" />
         </StackPanel>
 
         <!-- ===== Results ===== -->
@@ -259,10 +260,10 @@
                                 <TextBlock Style="{StaticResource Wrap}" Text="{Binding SelectedCategory.Summary}" Margin="0,4,0,0" />
                             </StackPanel>
                             <Grid Grid.Column="1" VerticalAlignment="Top">
-                                <TextBox x:Name="FilterBox" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" Padding="30,6,10,6" AutomationProperties.Name="Filter" />
+                                <TextBox x:Name="FilterBox" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" Padding="30,6,10,6" AutomationProperties.Name="{l:T Filter}" />
                                 <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE721;" Foreground="{DynamicResource TextTertiary}" Margin="11,0,0,0"
                                            VerticalAlignment="Center" IsHitTestVisible="False" FontSize="12" />
-                                <TextBlock Style="{StaticResource Text.Caption}" Text="Filter" Margin="31,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T Filter}" Margin="31,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
                                            Visibility="{Binding Text, ElementName=FilterBox, Converter={StaticResource Vis}, ConverterParameter=invert}" />
                             </Grid>
                         </Grid>
@@ -274,14 +275,14 @@
                                 <ColumnDefinition Width="90" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <Button Style="{StaticResource Button.Link}" Content="Select all" Command="{Binding SelectAllCommand}" FontSize="11.5" />
+                                <Button Style="{StaticResource Button.Link}" Content="{l:T 'Select all'}" Command="{Binding SelectAllCommand}" FontSize="11.5" />
                                 <TextBlock Style="{StaticResource Text.Caption}" Text="·" Margin="6,0" VerticalAlignment="Center" />
-                                <Button Style="{StaticResource Button.Link}" Content="None" Command="{Binding SelectNoneCommand}" FontSize="11.5" />
+                                <Button Style="{StaticResource Button.Link}" Content="{l:T None}" Command="{Binding SelectNoneCommand}" FontSize="11.5" />
                             </StackPanel>
-                            <TextBlock Grid.Column="2" Style="{StaticResource Text.SectionLabel}" Text="Latest" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="3" Style="{StaticResource Text.SectionLabel}" Text="Size" TextAlignment="Right" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Text.SectionLabel}" Text="{l:T Latest}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Style="{StaticResource Text.SectionLabel}" Text="{l:T Size}" TextAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
-                        <TextBlock Grid.Row="2" Style="{StaticResource Text.Secondary}" Text="Nothing here." Margin="22,16"
+                        <TextBlock Grid.Row="2" Style="{StaticResource Text.Secondary}" Text="{l:T 'Nothing here.'}" Margin="22,16"
                                    Visibility="{Binding Rows.Count, Converter={StaticResource Vis}, ConverterParameter=invert}" />
                         <ListBox Grid.Row="2" Style="{StaticResource PlainList}" ItemsSource="{Binding Rows}" Margin="8,0,8,8"
                                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" KeyDown="Rows_KeyDown">
@@ -290,9 +291,9 @@
                                     <Grid Background="Transparent" ToolTip="{Binding Subtitle}">
                                         <Grid.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Open in Gmail" Command="{Binding DataContext.OpenInGmailCommand, Source={x:Reference Root}}" CommandParameter="{Binding}"
+                                                <MenuItem Header="{l:T 'Open in Gmail'}" Command="{Binding DataContext.OpenInGmailCommand, Source={x:Reference Root}}" CommandParameter="{Binding}"
                                                           IsEnabled="{Binding DataContext.IsDemo, Source={x:Reference Root}, Converter={StaticResource InvertBool}}" />
-                                                <MenuItem Header="Copy sender" Command="{Binding DataContext.CopySenderCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{l:T 'Copy sender'}" Command="{Binding DataContext.CopySenderCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Grid.ContextMenu>
                                         <Grid.ColumnDefinitions>
@@ -308,7 +309,7 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxWidth="360" />
                                                 <Border CornerRadius="8" Padding="6,1" Margin="6,0,0,0" Background="{DynamicResource FillTrack}" Visibility="{Binding IsUnsubscribed, Converter={StaticResource Vis}}">
-                                                    <TextBlock Style="{StaticResource Text.Caption}" Text="Unsubscribed" FontSize="11" />
+                                                    <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T Unsubscribed}" FontSize="11" />
                                                 </Border>
                                             </StackPanel>
                                             <TextBlock Style="{StaticResource Text.Secondary}" TextTrimming="CharacterEllipsis">
@@ -345,31 +346,31 @@
                                 Visibility="{Binding ShowUnsubscribe, Converter={StaticResource Vis}}" IsEnabled="{Binding CanUnsubscribeSelection}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8D8;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
-                                <TextBlock Text="Unsubscribe" />
+                                <TextBlock Text="{l:T Unsubscribe}" />
                                 <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE70D;" FontSize="9" Margin="8,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                             <Button.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem Header="Unsubscribe" Command="{Binding UnsubscribeCommand}" />
-                                    <MenuItem Header="Unsubscribe and archive" Command="{Binding UnsubscribeArchiveCommand}" />
-                                    <MenuItem Header="Unsubscribe and move to Trash" Command="{Binding UnsubscribeTrashCommand}" />
+                                    <MenuItem Header="{l:T Unsubscribe}" Command="{Binding UnsubscribeCommand}" />
+                                    <MenuItem Header="{l:T 'Unsubscribe and archive'}" Command="{Binding UnsubscribeArchiveCommand}" />
+                                    <MenuItem Header="{l:T 'Unsubscribe and move to Trash'}" Command="{Binding UnsubscribeTrashCommand}" />
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
-                        <Button Style="{StaticResource Button.Secondary}" Content="Archive" Command="{Binding ArchiveCommand}" Margin="0,0,10,0"
+                        <Button Style="{StaticResource Button.Secondary}" Content="{l:T Archive}" Command="{Binding ArchiveCommand}" Margin="0,0,10,0"
                                 Visibility="{Binding ShowArchive, Converter={StaticResource Vis}}" IsEnabled="{Binding HasSelection}" />
                         <Button Style="{StaticResource Button.Primary}" Command="{Binding TrashCommand}" Padding="20,8"
                                 Visibility="{Binding ShowTrash, Converter={StaticResource Vis}}" IsEnabled="{Binding HasSelection}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE74D;" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Move to Trash" />
+                                <TextBlock Text="{l:T 'Move to Trash'}" />
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource Button.Danger}" Command="{Binding DeleteDraftsCommand}" Padding="20,8"
                                 Visibility="{Binding IsDrafts, Converter={StaticResource Vis}}" IsEnabled="{Binding HasSelection}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE74D;" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Delete drafts" />
+                                <TextBlock Text="{l:T 'Delete drafts'}" />
                             </StackPanel>
                         </Button>
                     </StackPanel>

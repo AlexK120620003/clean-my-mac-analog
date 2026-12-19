@@ -1,3 +1,5 @@
+using CleanAnalog.Core.Localization;
+
 namespace CleanAnalog.Core.Email;
 
 /// <summary>Groups of mail Email Cleanup offers for review (left column of the screen, spec 11.3).</summary>
@@ -151,7 +153,7 @@ public static class EmailAnalysis
         return new EmailRow
         {
             Id = "sender:" + key,
-            Title = name.Length == 0 ? (key.Length == 0 ? "Unknown sender" : key) : name,
+            Title = name.Length == 0 ? (key.Length == 0 ? L.T("Unknown sender") : key) : name,
             Subtitle = newest.SenderEmail,
             SenderEmail = newest.SenderEmail,
             MessageIds = sorted.Select(m => m.Id).ToList(),
@@ -168,8 +170,8 @@ public static class EmailAnalysis
     static EmailRow MessageRow(EmailMessage m) => new()
     {
         Id = "message:" + m.Id,
-        Title = m.Subject.Length == 0 ? "(no subject)" : m.Subject,
-        Subtitle = m.IsDraft ? "Draft" : (m.SenderName.Length == 0 ? m.SenderEmail : m.SenderName),
+        Title = m.Subject.Length == 0 ? L.T("(no subject)") : m.Subject,
+        Subtitle = m.IsDraft ? L.T("Draft") : (m.SenderName.Length == 0 ? m.SenderEmail : m.SenderName),
         SenderEmail = m.SenderEmail,
         MessageIds = [m.Id],
         Count = 1,

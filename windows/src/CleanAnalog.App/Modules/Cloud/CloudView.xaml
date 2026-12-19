@@ -4,6 +4,7 @@
              xmlns:c="clr-namespace:CleanAnalog.App.Controls"
              xmlns:t="clr-namespace:CleanAnalog.App.Theme"
              xmlns:m="clr-namespace:CleanAnalog.App.Modules.Cloud"
+             xmlns:l="clr-namespace:CleanAnalog.App.Localization"
              x:Name="Root">
     <UserControl.Resources>
         <t:BytesConverter x:Key="Bytes" />
@@ -16,33 +17,33 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <c:ModuleHeader Title="Cloud" Subtitle="Cloud files kept on this PC, and how to free that space." Status="{Binding StatusText}">
+        <c:ModuleHeader Title="{l:T Cloud}" Subtitle="{l:T 'Cloud files kept on this PC, and how to free that space.'}" Status="{Binding StatusText}">
             <c:ModuleHeader.Actions>
                 <Button Style="{StaticResource Button.Secondary}" Command="{Binding ScanCommand}" Visibility="{Binding IsResults, Converter={StaticResource Vis}}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72C;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
-                        <TextBlock Text="Measure again" />
+                        <TextBlock Text="{l:T 'Measure again'}" />
                     </StackPanel>
                 </Button>
             </c:ModuleHeader.Actions>
         </c:ModuleHeader>
 
-        <c:EmptyState Grid.Row="1" Glyph="&#xE753;" Title="Not measured yet" Visibility="{Binding IsNotScanned, Converter={StaticResource Vis}}"
-                      Message="Finds OneDrive, Dropbox, iCloud and other cloud folders and measures how much of them is downloaded to this PC. Nothing is downloaded or changed by measuring.">
+        <c:EmptyState Grid.Row="1" Glyph="&#xE753;" Title="{l:T 'Not measured yet'}" Visibility="{Binding IsNotScanned, Converter={StaticResource Vis}}"
+                      Message="{l:T 'Finds OneDrive, Dropbox, iCloud and other cloud folders and measures how much of them is downloaded to this PC. Nothing is downloaded or changed by measuring.'}">
             <c:EmptyState.Action>
-                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="Measure" Padding="22,8" />
+                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="{l:T Measure}" Padding="22,8" />
             </c:EmptyState.Action>
         </c:EmptyState>
 
         <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Width="420" Visibility="{Binding IsScanning, Converter={StaticResource Vis}}">
-            <TextBlock Style="{StaticResource Text.Headline}" Text="Measuring…" HorizontalAlignment="Center" />
+            <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T Measuring…}" HorizontalAlignment="Center" />
             <ProgressBar Margin="0,14,0,0" IsIndeterminate="True" />
             <TextBlock Style="{StaticResource Text.Caption}" Margin="0,10,0,0" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding ProgressText}" Height="36" />
-            <Button Style="{StaticResource Button.Secondary}" Content="Cancel" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Cancel}" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,8,0,0" />
         </StackPanel>
 
-        <c:EmptyState Grid.Row="1" Glyph="&#xE753;" Title="No cloud folders on this PC" Visibility="{Binding NoProviders, Converter={StaticResource Vis}}"
-                      Message="OneDrive, Dropbox, iCloud for Windows and Box show up here once they sync a folder to this PC." />
+        <c:EmptyState Grid.Row="1" Glyph="&#xE753;" Title="{l:T 'No cloud folders on this PC'}" Visibility="{Binding NoProviders, Converter={StaticResource Vis}}"
+                      Message="{l:T 'OneDrive, Dropbox, iCloud for Windows and Box show up here once they sync a folder to this PC.'}" />
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasProviders, Converter={StaticResource Vis}}">
             <StackPanel Margin="28,0,28,16">
@@ -59,7 +60,7 @@
                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE753;" Foreground="{DynamicResource Accent}" Margin="0,0,10,0" FontSize="18" />
                                         <TextBlock Style="{StaticResource Text.Headline}" Text="{Binding Title}" />
                                     </StackPanel>
-                                    <Button Style="{StaticResource Button.Link}" HorizontalAlignment="Left" Margin="0,2,0,0" ToolTip="Open in File Explorer"
+                                    <Button Style="{StaticResource Button.Link}" HorizontalAlignment="Left" Margin="0,2,0,0" ToolTip="{l:T 'Open in File Explorer'}"
                                             Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=m:CloudView}}" CommandParameter="{Binding}">
                                         <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding Path}" />
                                     </Button>
@@ -69,12 +70,12 @@
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="ON THIS PC" />
+                                            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="{l:T 'ON THIS PC'}" />
                                             <TextBlock Style="{StaticResource Text.Number}" Text="{Binding OnDevice}" FontSize="20" />
                                             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding OnDeviceDetail}" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1">
-                                            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="ONLINE ONLY" />
+                                            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="{l:T 'ONLINE ONLY'}" />
                                             <TextBlock Style="{StaticResource Text.Number}" Text="{Binding OnlineOnly}" FontSize="20" Foreground="{DynamicResource TextSecondary}" />
                                             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding OnlineOnlyDetail}" />
                                         </StackPanel>
@@ -90,10 +91,10 @@
                 <Border Style="{StaticResource Card}" Padding="0" Margin="0,4,14,0">
                     <StackPanel>
                         <StackPanel Margin="18,14,18,6">
-                            <TextBlock Style="{StaticResource Text.Headline}" Text="Largest downloaded files" />
-                            <TextBlock Style="{StaticResource Text.Secondary}" Text="Files over 20 MB that take space on this PC. Free up space keeps them in the cloud." TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T 'Largest downloaded files'}" />
+                            <TextBlock Style="{StaticResource Text.Secondary}" Text="{l:T 'Files over 20 MB that take space on this PC. Free up space keeps them in the cloud.'}" TextWrapping="Wrap" />
                         </StackPanel>
-                        <TextBlock Style="{StaticResource Text.Secondary}" Margin="18,6,18,16" Text="No large downloaded files. Everything big is online only."
+                        <TextBlock Style="{StaticResource Text.Secondary}" Margin="18,6,18,16" Text="{l:T 'No large downloaded files. Everything big is online only.'}"
                                    Visibility="{Binding HasFiles, Converter={StaticResource Vis}, ConverterParameter=invert}" />
                         <ItemsControl ItemsSource="{Binding Files}" Margin="8,0,8,8">
                             <ItemsControl.ItemTemplate>
@@ -108,7 +109,7 @@
                                         </Grid.ColumnDefinitions>
                                         <Grid.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Reveal in Explorer" Command="{Binding DataContext.RevealCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
+                                                <MenuItem Header="{l:T 'Reveal in Explorer'}" Command="{Binding DataContext.RevealCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
                                             </ContextMenu>
                                         </Grid.ContextMenu>
                                         <TextBlock FontFamily="{StaticResource IconFont}" FontSize="18" Text="&#xE8A5;" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
@@ -121,7 +122,7 @@
                                             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding StateText}" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="3" Style="{StaticResource Text.BodyMedium}" Text="{Binding Size, Converter={StaticResource Bytes}}" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,14,0" />
-                                        <Button Grid.Column="4" Style="{StaticResource Button.Secondary}" Content="Free up space" IsEnabled="{Binding Busy, Converter={StaticResource InvertBool}}"
+                                        <Button Grid.Column="4" Style="{StaticResource Button.Secondary}" Content="{l:T 'Free up space'}" IsEnabled="{Binding Busy, Converter={StaticResource InvertBool}}"
                                                 Command="{Binding DataContext.FreeUpCommand, RelativeSource={RelativeSource AncestorType=m:CloudView}}" CommandParameter="{Binding}" />
                                     </Grid>
                                 </DataTemplate>

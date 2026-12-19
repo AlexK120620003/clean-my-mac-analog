@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CleanAnalog.Core.DiskMap;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Paths;
 
 namespace CleanAnalog.Core.DiskHistory;
@@ -318,8 +319,8 @@ public static class DiskHistoryNames
 
     public static string Name(string path, PathEnvironment env)
     {
-        if (PathUtil.PathEquals(path, env.UserProfile)) return "User folder";
-        if (PathUtil.IsDriveRoot(path)) return "System drive";
+        if (PathUtil.PathEquals(path, env.UserProfile)) return L.T("User folder");
+        if (PathUtil.IsDriveRoot(path)) return L.T("System drive");
         var current = path.TrimEnd('\\');
         var last = Path.GetFileName(current);
         while ((Generic.Contains(last) || last.All(char.IsAsciiDigit) || IsGuid(last)) && !Known.ContainsKey(last))
@@ -329,7 +330,7 @@ public static class DiskHistoryNames
             current = parent;
             last = Path.GetFileName(current);
         }
-        if (Known.TryGetValue(last, out var known)) return known;
+        if (Known.TryGetValue(last, out var known)) return L.T(known);
         return last;
     }
 }
