@@ -133,7 +133,7 @@ public sealed partial class CloudViewModel : ObservableObject
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
             Title = dry ? $"Simulate freeing up {row.Name}?" : $"Free up {Fmt.Bytes(row.Size)}?",
-            Message = $"Frees {Fmt.Bytes(row.Size)} on this PC. The file stays in {row.Provider} and downloads again when you open it.",
+            Message = $"{(dry ? "Would free" : "Frees")} {Fmt.Bytes(row.Size)} on this PC. The file stays in {row.Provider} and downloads again when you open it.",
             Notes = dry ? ["Dry run is on, so nothing will change. You get the same report."] :
                 row.File.State == CloudFileState.Pinned ? ["The file is set to always stay on this PC; that setting is removed."] : [],
             ConfirmText = dry ? "Run dry run" : "Free up space",
@@ -149,7 +149,9 @@ public sealed partial class CloudViewModel : ObservableObject
             EstimatedBytes = success ? row.Size : 0, Paths = [row.File.Path], Title = $"Cloud · Free up space · {row.Name}",
             Errors = success ? [] : [new OperationError(row.File.Path, message)],
         });
-        if (dry) { S.Toasts.Show(message, "Turn off dry run", () => S.Navigation.Go("settings")); return; }
+        // A refusal (e.g. the file has not finished uploading) would be refused for real too: no "Turn off dry run" then.
+        if (dry && success) { S.Toasts.Show(message, "Turn off dry run", () => S.Navigation.Go("settings")); return; }
+        if (dry) { S.Toasts.Show(message, isError: true); return; }
         S.Toasts.Show(message, isError: !success);
         if (success)
         {

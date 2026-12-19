@@ -1,3 +1,4 @@
+using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Journal;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Safety;
@@ -184,7 +185,7 @@ public sealed class SafeRemover
             Mode = "action",
             Succeeded = ok,
             Failed = bad,
-            Title = $"Undo · restored {ok} item(s)",
+            Title = $"Undo · restored {Fmt.Count(ok, "item")}",
             Paths = report.Trashed.Select(t => t.OriginalPath).ToList(),
         });
         return new RestoreReport(ok, bad);

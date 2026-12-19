@@ -30,6 +30,8 @@ static class Program
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        // Console output, never HTML: Cyrillic and other non-Latin paths stay readable instead of \uXXXX.
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     static int Main(string[] argv)
@@ -173,6 +175,12 @@ static class Program
 
     static async Task<int> Clean(CliArgs args, CancellationToken ct)
     {
+        // A real run that cannot ask (no console, or --json output) needs --yes: say so before scanning and listing anything.
+        if (args.Has("--execute") && !args.Has("--yes") && (Console.IsInputRedirected || args.Has("--json")))
+        {
+            Console.Error.WriteLine("cleanctl: --execute needs --yes when input is not a console or with --json. Nothing changed.");
+            return 2;
+        }
         var m = Open(args);
         var result = RunScan(m, args, ct, out _);
         var picked = result.Items
@@ -192,7 +200,6 @@ static class Program
 
         if (execute && !args.Has("--yes"))
         {
-            if (Console.IsInputRedirected) { Console.Error.WriteLine("cleanctl: --execute needs --yes when input is not a console."); return 2; }
             Console.Write($"Move {Fmt.Count(picked.Count, "item")} ({Fmt.Bytes(picked.Sum(i => i.SizeBytes))}) to the Recycle Bin{(m.Settings.DeleteRebuildablePermanently ? " (rebuildable caches deleted)" : "")}? [y/N] ");
             var answer = Console.ReadLine()?.Trim().ToLowerInvariant();
             if (answer is not ("y" or "yes")) { Console.WriteLine("Nothing changed."); return 0; }
@@ -228,8 +235,12 @@ static class Program
 
     static int History(CliArgs args)
     {
+        if (!args.TryIntOption("--limit", 20, 1, 10_000, out var limit, out var limitError))
+        {
+            Console.Error.WriteLine("cleanctl: " + limitError);
+            return 2;
+        }
         var m = Open(args);
-        var limit = args.IntOption("--limit", 20, 1, 10_000);
         var records = OperationHistory.Filter(m.Journal.ReadAll(), new HistoryFilter { Module = args.Option("--module") }).Take(limit).ToList();
         if (args.Has("--json")) { Console.WriteLine(HistoryExport.Render(records, HistoryExportFormat.Json)); return 0; }
         if (records.Count == 0) { Console.WriteLine("No operations yet."); return 0; }

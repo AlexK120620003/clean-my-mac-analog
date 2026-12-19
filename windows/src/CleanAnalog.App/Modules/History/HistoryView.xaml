@@ -156,8 +156,8 @@
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="150" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="80" />
-                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="64" />
+                        <ColumnDefinition Width="130" />
                         <ColumnDefinition Width="110" />
                         <ColumnDefinition Width="100" />
                     </Grid.ColumnDefinitions>
@@ -199,8 +199,8 @@
                                                     <ColumnDefinition Width="120" />
                                                     <ColumnDefinition Width="150" />
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="80" />
-                                                    <ColumnDefinition Width="90" />
+                                                    <ColumnDefinition Width="64" />
+                                                    <ColumnDefinition Width="130" />
                                                     <ColumnDefinition Width="110" />
                                                     <ColumnDefinition Width="100" />
                                                 </Grid.ColumnDefinitions>
@@ -210,17 +210,25 @@
                                                     <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="{Binding Glyph}" Foreground="{DynamicResource TextSecondary}" Margin="0,0,8,0" VerticalAlignment="Center" />
                                                     <TextBlock Style="{StaticResource Text.Body}" Text="{Binding ModuleTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                 </StackPanel>
-                                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" MaxWidth="320" />
-                                                    <Border Style="{StaticResource Tag}" Background="{DynamicResource AccentSoft}" Visibility="{Binding IsDryRun, Converter={StaticResource Vis}}">
+                                                <!-- A Grid, not a StackPanel: the text gets the room left by the tags and trims with an ellipsis. -->
+                                                <Grid Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                                               VerticalAlignment="Center" ToolTip="{Binding Summary}" />
+                                                    <Border Grid.Column="1" Style="{StaticResource Tag}" Background="{DynamicResource AccentSoft}" Visibility="{Binding IsDryRun, Converter={StaticResource Vis}}">
                                                         <TextBlock Style="{StaticResource TagText}" Text="Dry run" Foreground="{DynamicResource AccentText}" />
                                                     </Border>
-                                                    <Border Style="{StaticResource Tag}" Background="{DynamicResource RiskReviewSoft}" Visibility="{Binding IsDelete, Converter={StaticResource Vis}}">
+                                                    <Border Grid.Column="2" Style="{StaticResource Tag}" Background="{DynamicResource RiskReviewSoft}" Visibility="{Binding IsDelete, Converter={StaticResource Vis}}">
                                                         <TextBlock Style="{StaticResource TagText}" Text="Deleted" Foreground="{DynamicResource RiskReview}" />
                                                     </Border>
-                                                </StackPanel>
+                                                </Grid>
                                                 <TextBlock Grid.Column="4" Style="{StaticResource Text.Body}" Text="{Binding Items}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="5" Style="{StaticResource Text.BodyMedium}" Text="{Binding FreedText}" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip="{Binding FreedNote}" />
+                                                <TextBlock x:Name="Freed" Grid.Column="5" Style="{StaticResource Text.BodyMedium}" Text="{Binding FreedText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding FreedNote}" />
                                                 <TextBlock Grid.Column="6" Style="{StaticResource Text.Secondary}" Text="{Binding Destination}" Margin="16,0,0,0" VerticalAlignment="Center" />
                                                 <StackPanel Grid.Column="7" Orientation="Horizontal" VerticalAlignment="Center">
                                                     <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{DynamicResource RiskSafe}" Margin="0,0,6,0" VerticalAlignment="Center" />
@@ -296,6 +304,8 @@
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsDryRun}" Value="True">
                                             <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Accent}" />
+                                            <Setter TargetName="Freed" Property="FontWeight" Value="Normal" />
+                                            <Setter TargetName="Freed" Property="Foreground" Value="{DynamicResource TextSecondary}" />
                                         </DataTrigger>
                                     </DataTemplate.Triggers>
                                 </DataTemplate>

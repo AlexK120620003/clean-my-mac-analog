@@ -361,7 +361,7 @@ public sealed partial class DuplicatesViewModel : ObservableObject
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
             Title = dry ? $"Simulate moving {Fmt.Count(items.Count, one, many)} to the Recycle Bin?" : $"Move {Fmt.Count(items.Count, one, many)} to the Recycle Bin?",
-            Message = $"About {Fmt.Bytes(bytes)}. You can put them back until you empty the Recycle Bin.",
+            Message = dry ? $"About {Fmt.Bytes(bytes)} would go to the Recycle Bin." : $"About {Fmt.Bytes(bytes)}. You can put them back until you empty the Recycle Bin.",
             Notes = notes,
             ConfirmText = dry ? "Run dry run" : "Move to Recycle Bin",
         });

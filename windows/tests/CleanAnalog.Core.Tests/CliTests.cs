@@ -36,6 +36,31 @@ public class CliTests
     }
 
     [Fact]
+    public void ABadNumberIsAnErrorNotIgnored()
+    {
+        Assert.True(P("history").TryIntOption("--limit", 20, 1, 100, out var v, out var e));
+        Assert.Equal(20, v);
+        Assert.Null(e);
+        Assert.True(P("history", "--limit", "7").TryIntOption("--limit", 20, 1, 100, out v, out _));
+        Assert.Equal(7, v);
+        Assert.False(P("history", "--limit", "abc").TryIntOption("--limit", 20, 1, 100, out _, out e));
+        Assert.Contains("whole number", e);
+        Assert.False(P("history", "--limit", "0").TryIntOption("--limit", 20, 1, 100, out _, out e));
+        Assert.Contains("from 1 to 100", e);
+    }
+
+    [Fact]
+    public void HistoryJsonKeepsNonLatinTextReadable()
+    {
+        var json = CleanAnalog.Core.History.HistoryExport.Render(
+            [new CleanAnalog.Core.Journal.OperationRecord { Module = "junk", Mode = "trash", Title = "Очистка · кэш", Paths = [@"C:\Users\Иван\AppData\Local\Temp\x"] }],
+            CleanAnalog.Core.History.HistoryExportFormat.Json);
+        Assert.Contains("Очистка · кэш", json);
+        Assert.Contains("Иван", json);
+        Assert.DoesNotContain(@"\u04", json);
+    }
+
+    [Fact]
     public void CleanIsADryRunUnlessExecuteIsGiven()
     {
         var a = P("clean", "--all");

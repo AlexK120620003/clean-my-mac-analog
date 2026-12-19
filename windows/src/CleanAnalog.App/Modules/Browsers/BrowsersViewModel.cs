@@ -89,16 +89,23 @@ public sealed partial class BrowsersViewModel : ObservableObject
                  : (new WmiProcessSnapshot(), new WindowsProcessTerminator(), new RegistryExtensionPolicies());
 
     [RelayCommand]
-    public async Task ScanAsync()
+    public Task ScanAsync() => ReadAsync(quiet: false);
+
+    /// <summary>
+    /// Reads processes and extensions. <paramref name="quiet"/> (after End or Quit) keeps the list on screen
+    /// instead of the Scanning state. Either way, open process lists stay open.
+    /// </summary>
+    async Task ReadAsync(bool quiet)
     {
         var previous = State;
-        State = ScreenState.Scanning;
+        if (!quiet || previous != ScreenState.Results) State = ScreenState.Scanning;
         BrowsersDemo.Ensure(S.Env);
         var (snap, _, policy) = Services();
         try
         {
+            var expanded = Browsers.Where(b => b.Expanded).Select(b => b.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var (groups, exts) = await Task.Run(() => (BrowserProcesses.Group(snap.Snapshot()), new ExtensionScanner(S.Env, policy).Scan()));
-            Browsers.ReplaceWith(groups.Select(g => new BrowserRow(g)));
+            Browsers.ReplaceWith(groups.Select(g => new BrowserRow(g) { Expanded = expanded.Contains(g.Browser.Name) }));
             _allExtensions = exts;
             RefreshExtensions();
             StatusText = $"Checked {Fmt.Ago(DateTimeOffset.Now)}" + (S.IsDemo ? " · demo data" : "");
@@ -145,7 +152,7 @@ public sealed partial class BrowsersViewModel : ObservableObject
         if (dry) { S.Toasts.Show($"Dry run: {row.Name} would be asked to quit. Nothing changed.", "Turn off dry run", () => S.Navigation.Go("settings")); return; }
         S.Toasts.Show(asked > 0 ? $"Asked {row.Name} to quit." : $"{row.Name} has no open window to close. Quit it from its menu.", isError: asked == 0);
         await Task.Delay(1500);
-        await ScanAsync();
+        await ReadAsync(quiet: true);
     }
 
     [RelayCommand]
@@ -171,7 +178,7 @@ public sealed partial class BrowsersViewModel : ObservableObject
         });
         if (dry) { S.Toasts.Show($"Dry run: process {row.Pid} would be ended. Nothing changed.", "Turn off dry run", () => S.Navigation.Go("settings")); return; }
         S.Toasts.Show(error == null ? $"Ended process {row.Pid}." : $"Could not end process {row.Pid}: {error}", isError: error != null);
-        await ScanAsync();
+        await ReadAsync(quiet: true);
     }
 
     [RelayCommand]

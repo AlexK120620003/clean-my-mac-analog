@@ -19,6 +19,29 @@ public sealed record CliArgs
         int.TryParse(Option(name), out var v) ? Math.Clamp(v, min, max) : fallback;
 
     /// <summary>
+    /// A whole-number option: <paramref name="fallback"/> when it is not given, an error when it is
+    /// not a number or outside <paramref name="min"/>..<paramref name="max"/> (never silently ignored).
+    /// </summary>
+    public bool TryIntOption(string name, int fallback, int min, int max, out int value, out string? error)
+    {
+        value = fallback;
+        error = null;
+        if (Option(name) is not { } raw) return true;
+        if (!int.TryParse(raw.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v))
+        {
+            error = $"{name} needs a whole number, not \"{raw}\"";
+            return false;
+        }
+        if (v < min || v > max)
+        {
+            error = $"{name} must be from {min} to {max}";
+            return false;
+        }
+        value = v;
+        return true;
+    }
+
+    /// <summary>
     /// Parses "command [--flag] [--option value | --option=value] [positional…]". Unknown names,
     /// missing option values and extra positionals become <see cref="Errors"/>; nothing throws.
     /// "-h"/"--help" anywhere asks for help.

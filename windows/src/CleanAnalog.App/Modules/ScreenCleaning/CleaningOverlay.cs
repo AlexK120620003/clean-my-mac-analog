@@ -42,13 +42,20 @@ public sealed class CleaningOverlay
     public static Task<ScreenCleaningEndReason> RunAsync(ScreenCleaningDuration duration, bool lockMouse)
     {
         var o = new CleaningOverlay(duration, lockMouse);
-        o.Start();
+        try { o.Start(); }
+        catch
+        {
+            // A failure after some black windows exist must not leave them up: their Closing is
+            // cancelled until the session ends, so end it (input released, windows closed) first.
+            o.Finish(ScreenCleaningEndReason.SystemEvent);
+            throw;
+        }
         return o._done.Task;
     }
 
     void Start()
     {
-        foreach (var screen in WinForms.Screen.AllScreens) _windows.Add(CreateWindow(screen));
+        foreach (var screen in WinForms.Screen.AllScreens) CreateWindow(screen);
         _blocker = new LowLevelInputBlocker();
         _blocker.Key += OnKey;
         if (!_blocker.Install(_lockMouse))
@@ -66,7 +73,7 @@ public sealed class CleaningOverlay
         Tick();
     }
 
-    Window CreateWindow(WinForms.Screen screen)
+    void CreateWindow(WinForms.Screen screen)
     {
         var count = new TextBlock { FontSize = 15, Foreground = Dim, HorizontalAlignment = HorizontalAlignment.Center };
         var hint = new TextBlock
@@ -105,9 +112,10 @@ public sealed class CleaningOverlay
             SetWindowPos(hwnd, HwndTopmost, b.X, b.Y, b.Width, b.Height, SwpShowWindow);
         };
         w.Closing += (_, e) => { if (!_session.IsFinished) e.Cancel = true; };
+        // Listed before it is shown, so Finish closes it even if showing it fails.
+        _windows.Add(w);
         w.Show();
         w.Activate();
-        return w;
     }
 
     void OnKey(int vk, bool down)

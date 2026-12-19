@@ -66,11 +66,16 @@ public sealed class LargeFileScanner
     }
 
     /// <summary>True for folders the walk never enters.</summary>
-    public bool SkipsFolder(string fullPath, in FsEntry e)
+    public bool SkipsFolder(string fullPath, in FsEntry e) => SkipsFolder(fullPath, e, null);
+
+    /// <summary>As above; "Games" right in <paramref name="driveRoot"/> also counts as a game library.</summary>
+    public bool SkipsFolder(string fullPath, in FsEntry e, string? driveRoot)
     {
         if (e.IsReparsePoint || e.IsHidden || e.IsSystem) return true;
         if (e.Name.StartsWith('.')) return true;
         if (PathUtil.PathEquals(fullPath, Path.Combine(_env.UserProfile, "AppData"))) return true;
+        // Game libraries (Games, SteamLibrary, Epic Games…) hold launcher-managed game data, not old files.
+        if (GameLibraries.IsGameFolder(fullPath, _env.UserProfile, driveRoot)) return true;
         foreach (var ex in _policy.Exclusions) if (PathUtil.IsSameOrInside(fullPath, ex)) return true;
         return false;
     }
@@ -103,7 +108,9 @@ public sealed class LargeFileScanner
             }
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException) { }
-        var r = Walk(roots.Select(x => (x, (string?)x)).ToList(), drive, options, progress, ct);
+        // Game libraries (D:\Games, D:\SteamLibrary…) hold launcher-managed game data, not old files.
+        var searched = roots.Where(x => !GameLibraries.IsGameFolder(x, drive.Root, _env.UserProfile)).Select(x => (x, (string?)x)).ToList();
+        var r = Walk(searched, drive, options, progress, ct);
         var items = r.Items.Concat(loose).OrderByDescending(i => i.SizeBytes).ToList();
         return new ScanResult(items, started, DateTimeOffset.Now, r.Inaccessible);
     }
@@ -133,7 +140,7 @@ public sealed class LargeFileScanner
                 var full = Path.Combine(dir, e.Name);
                 if (e.IsDirectory)
                 {
-                    if (!SkipsFolder(full, e)) stack.Push((full, root));
+                    if (!SkipsFolder(full, e, drive?.Root)) stack.Push((full, root));
                     continue;
                 }
                 if (e.Length < options.MinBytes) continue;

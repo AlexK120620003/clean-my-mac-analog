@@ -34,7 +34,9 @@ public sealed partial class HistoryRow : ObservableObject
         Summary = r.Title ?? (r.Succeeded + r.Failed + r.SkippedAdmin == 0 ? "No items" : Fmt.Count(r.Succeeded, "item") + (r.DryRun ? " would go" : ""));
         Items = r.Succeeded.ToString("N0", CultureInfo.InvariantCulture);
         var freed = OperationHistory.FreedBytes(r);
-        FreedText = !OperationHistory.CountsAsDiskSpace(r) ? "—" : freed == 0 && r.Mode == "action" ? "n/a" : Fmt.Bytes(freed);
+        FreedText = !OperationHistory.CountsAsDiskSpace(r) ? "—" : freed == 0 && r.Mode == "action" ? "n/a"
+            // A dry run freed nothing: show what it would have freed, in a plain (not bold) style.
+            : r.DryRun ? "would free " + Fmt.Bytes(freed) : Fmt.Bytes(freed);
         FreedNote = OperationHistory.FreedNote(r);
         Destination = OperationHistory.Destination(r);
         var status = OperationHistory.Status(r);

@@ -334,7 +334,14 @@ public abstract partial class ReviewViewModel : ObservableObject
             var (ok, dontAsk) = await S.Dialogs.ConfirmWithCheckboxAsync(new ConfirmRequest
             {
                 Title = dry ? $"Simulate removing {Fmt.Count(selected.Count, "item")}?" : $"{ActionLabel}: {Fmt.Count(selected.Count, "item")}?",
-                Message = irreversible.Count == selected.Count
+                // A dry run changes nothing: say what would happen, not what happens.
+                Message = dry
+                    ? (irreversible.Count == selected.Count
+                        ? "Nothing changes now. Done for real, this could not be undone."
+                        : perm.Count == selected.Count
+                        ? $"About {Fmt.Bytes(selected.Sum(i => i.SizeBytes))} would be deleted permanently."
+                        : $"About {Fmt.Bytes(selected.Sum(i => i.SizeBytes))} would go to the Recycle Bin.")
+                    : irreversible.Count == selected.Count
                     ? "This cannot be undone."
                     : perm.Count == selected.Count
                     ? $"About {Fmt.Bytes(selected.Sum(i => i.SizeBytes))} is deleted permanently."
