@@ -41,6 +41,8 @@
     <SolidColorBrush x:Key="Accent" Color="{StaticResource C.Accent}" />
     <Color x:Key="C.AccentText">#5FE0B7</Color>
     <SolidColorBrush x:Key="AccentText" Color="{StaticResource C.AccentText}" />
+    <!-- Links on the toast, which is drawn inverted (light card in the dark theme). -->
+    <SolidColorBrush x:Key="ToastAction" Color="#0C7E77" />
     <Color x:Key="C.AccentFill">#5FE0B7</Color>
     <SolidColorBrush x:Key="AccentFill" Color="{StaticResource C.AccentFill}" />
     <Color x:Key="C.AccentSoft">#245FE0B7</Color>

@@ -162,6 +162,10 @@ public sealed partial class CloudViewModel : ObservableObject
                 var i = Providers.IndexOf(p);
                 Providers[i] = new CloudProviderRow(p.Summary);
             }
+            var on = Providers.Sum(x => x.Summary.OnDeviceBytes);
+            var off = Providers.Sum(x => x.Summary.OnlineOnlyBytes);
+            TotalsText = $"{Fmt.Bytes(on)} on this PC · {Fmt.Bytes(off)} online only";
+            S.Badges.Set("cloud", on > 0 ? Fmt.Bytes(on) : null);
             OnPropertyChanged(nameof(HasFiles));
         }
     }

@@ -160,7 +160,9 @@ public sealed partial class HistoryViewModel : ObservableObject
         SelectedMode ??= ModeOptions[0];
         _loading = false;
 
-        var t = OperationHistory.Totals(_records);
+        // What was put back again was not freed.
+        var undoneIds = Undone();
+        var t = OperationHistory.Totals(_records.Where(r => !undoneIds.Contains(r.Id)));
         ThisMonth = Fmt.Bytes(t.ThisMonth);
         AllTime = Fmt.Bytes(t.AllTime);
         DryRunNote = t.DryRuns > 0 ? $"Dry runs would add about {Fmt.Bytes(t.DryRunBytes)}" : "";
@@ -197,11 +199,13 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     HashSet<string> Undone() => (S.GetState(UndoneKey) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
 
-    void MarkUndone(string id)
+    /// <summary>Records that an operation was put back (from History or from the Undo button of a toast).</summary>
+    public static void MarkUndone(string id)
     {
-        var ids = (S.GetState(UndoneKey) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var s = AppServices.Current;
+        var ids = (s.GetState(UndoneKey) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
         ids.Add(id);
-        S.SetState(UndoneKey, string.Join(',', ids.TakeLast(200)));
+        s.SetState(UndoneKey, string.Join(',', ids.TakeLast(200)));
     }
 
     // ----- commands -----
@@ -250,7 +254,8 @@ public sealed partial class HistoryViewModel : ObservableObject
             });
             if (!ok) return;
             var result = await Task.Run(() => S.Remover.Undo(HistoryUndo.ReportFor(record, plan.Found)));
-            if (result.Restored > 0) MarkUndone(record.Id);
+            // Only a full restore closes the operation: with items left in the Recycle Bin, Undo stays available.
+            if (result.Restored > 0 && result.NotRestored == 0) MarkUndone(record.Id);
             S.Toasts.Show(result.NotRestored == 0 ? $"Restored {Fmt.Count(result.Restored, "item")}." : $"Restored {result.Restored}, {result.NotRestored} could not be put back.");
             Load();
         }

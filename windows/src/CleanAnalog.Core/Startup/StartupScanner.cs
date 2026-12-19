@@ -224,7 +224,11 @@ public sealed class StartupScanner(PathEnvironment env, IRegistryReader registry
                 {
                     var cmd = CommandLine.Split(s.PathName);
                     var exe = cmd?.FileName;
-                    bool windows = exe != null && PathUtil.IsSameOrInside(Environment.ExpandEnvironmentVariables(exe), env.Windows);
+                    var full = exe == null ? null : Environment.ExpandEnvironmentVariables(exe);
+                    // Part of Windows: under C:\Windows, or Microsoft Defender (it updates itself into ProgramData).
+                    bool windows = full != null && (PathUtil.IsSameOrInside(full, env.Windows)
+                        || PathUtil.IsSameOrInside(full, Path.Combine(env.ProgramData, "Microsoft", "Windows Defender"))
+                        || PathUtil.IsSameOrInside(full, Path.Combine(env.ProgramFiles, "Windows Defender")));
                     if (windows) { hiddenServices++; continue; }
                     var item = new StartupItem
                     {

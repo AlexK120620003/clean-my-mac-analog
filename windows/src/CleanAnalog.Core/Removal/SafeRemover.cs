@@ -31,6 +31,8 @@ public sealed record RemoveReport
     public long EstimatedBytes { get; init; }
     public long? MeasuredBytes { get; init; }
     public RemovalScope? Scope { get; init; }
+    /// <summary>Id of the journal record of this removal (History marks it undone after Undo).</summary>
+    public string? OperationId { get; init; }
 
     /// <summary>Undo is possible only when everything removed went to the Recycle Bin.</summary>
     public bool CanUndo => !DryRun && Trashed.Count > 0 && PermanentCount == 0;
@@ -130,8 +132,10 @@ public sealed class SafeRemover
         long? measured = null;
         if (freeBefore is { } before && _volume.FreeBytes(firstPath!) is { } after) measured = Math.Max(0, after - before);
 
+        var operationId = Guid.NewGuid().ToString("N");
         var report = new RemoveReport
         {
+            OperationId = operationId,
             ModuleId = request.ModuleId,
             DryRun = request.DryRun,
             Removed = removed,
@@ -146,6 +150,7 @@ public sealed class SafeRemover
 
         _journal.Append(new OperationRecord
         {
+            Id = operationId,
             Module = request.ModuleId,
             Mode = permanent > 0 ? "delete" : "trash",
             DryRun = request.DryRun,

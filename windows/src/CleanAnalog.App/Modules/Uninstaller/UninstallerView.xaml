@@ -219,24 +219,26 @@
                             </Grid>
 
                             <Border Style="{StaticResource Callout}" Margin="0,14,0,0" Background="{DynamicResource FillTrack}" Visibility="{Binding Selected.ProtectedReason, Converter={StaticResource Vis}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72E;" Foreground="{DynamicResource TextSecondary}" Margin="0,0,8,0" />
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" Text="&#xE72E;" Foreground="{DynamicResource TextSecondary}" Margin="0,0,8,0" />
                                     <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Selected.ProtectedReason}" TextWrapping="Wrap" TextTrimming="None" />
-                                </StackPanel>
+                                </DockPanel>
                             </Border>
                             <Border Style="{StaticResource Callout}" Margin="0,14,0,0" Background="{DynamicResource RiskReviewSoft}" Visibility="{Binding Selected.BrokenNote, Converter={StaticResource Vis}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" Foreground="{DynamicResource RiskReview}" Margin="0,0,8,0" />
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" Foreground="{DynamicResource RiskReview}" Margin="0,0,8,0" />
                                     <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Selected.BrokenNote}" TextWrapping="Wrap" TextTrimming="None" />
-                                </StackPanel>
+                                </DockPanel>
                             </Border>
                             <Border Style="{StaticResource Callout}" Margin="0,14,0,0" Background="{DynamicResource RiskReviewSoft}" Visibility="{Binding Selected.Warning, Converter={StaticResource Vis}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" Foreground="{DynamicResource RiskReview}" Margin="0,0,8,0" />
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" Foreground="{DynamicResource RiskReview}" Margin="0,0,8,0" />
                                     <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Selected.Warning}" TextWrapping="Wrap" TextTrimming="None" />
-                                </StackPanel>
+                                </DockPanel>
                             </Border>
 
+                            <!-- Hidden while the leftover review is open, so its list gets the room. -->
+                            <StackPanel Visibility="{Binding ShowLeftovers, Converter={StaticResource Vis}, ConverterParameter=invert}">
                             <Grid Margin="0,16,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -284,6 +286,7 @@
                                 <Button Style="{StaticResource Button.Link}" Content="Copy command" Command="{Binding CopyUninstallCommandCommand}" Margin="0,0,8,8" VerticalAlignment="Center"
                                         Visibility="{Binding Selected.CommandText, Converter={StaticResource Vis}}" />
                             </WrapPanel>
+                            </StackPanel>
                         </StackPanel>
 
                         <!-- Leftover review -->
@@ -311,7 +314,7 @@
                                     </Button>
                                 </Grid>
                                 <ProgressBar Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top" Visibility="{Binding FindingLeftovers, Converter={StaticResource Vis}}" />
-                                <ListBox Grid.Row="1" Style="{StaticResource PlainList}" ItemsSource="{Binding Leftovers}">
+                                <ListBox Grid.Row="1" Style="{StaticResource PlainList}" ItemsSource="{Binding Leftovers}" MinHeight="140">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate DataType="{x:Type local:TraceRow}">
                                             <Grid Background="Transparent" ToolTip="{Binding Trace.Target}" Margin="0,2">
@@ -347,12 +350,12 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                <WrapPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,10,0,0">
                                     <Button Style="{StaticResource Button.Link}" Content="Select high confidence" Command="{Binding SelectHighConfidenceCommand}" Margin="0,0,10,0" VerticalAlignment="Center" />
                                     <Button Style="{StaticResource Button.Link}" Content="Select none" Command="{Binding SelectNoTracesCommand}" Margin="0,0,14,0" VerticalAlignment="Center" />
                                     <Button Style="{StaticResource Button.Secondary}" Content="Keep all" Command="{Binding CloseLeftoversCommand}" Margin="0,0,8,0" />
                                     <Button Style="{StaticResource Button.Primary}" Command="{Binding RemoveLeftoversCommand}" Content="{Binding LeftoverActionText}" Padding="16,7" />
-                                </StackPanel>
+                                </WrapPanel>
                             </Grid>
                         </Border>
                     </Grid>

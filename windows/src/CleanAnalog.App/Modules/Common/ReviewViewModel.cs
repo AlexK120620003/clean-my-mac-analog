@@ -161,6 +161,9 @@ public abstract partial class ReviewViewModel : ObservableObject
     protected virtual string? ProtectedReasonOf(ScanItem item) => null;
     /// <summary>Let a module handle some items itself (e.g. emptying the Recycle Bin). Returns the rest.</summary>
     protected virtual Task<IReadOnlyList<ScanItem>> HandleSpecialAsync(IReadOnlyList<ScanItem> items, bool dryRun) => Task.FromResult(items);
+
+    /// <summary>Items <see cref="HandleSpecialAsync"/> took but could not handle: they stay in the list.</summary>
+    protected HashSet<ScanItem> SpecialFailed { get; } = [];
     /// <summary>Called after a scan completes (badges, Overview summary).</summary>
     protected virtual void OnScanned(ScanResult result) { }
 
@@ -348,8 +351,9 @@ public abstract partial class ReviewViewModel : ObservableObject
         IsBusy = true;
         try
         {
+            SpecialFailed.Clear();
             var rest = await HandleSpecialAsync(selected, dry);
-            if (rest.Count == 0) { await AfterRemovalAsync(selected.ToHashSet()); return; }
+            if (rest.Count == 0) { if (!dry) await AfterRemovalAsync(selected.Except(SpecialFailed).ToHashSet()); return; }
             var report = await S.Remover.RemoveAsync(rest, new RemoveRequest
             {
                 ModuleId = ModuleId,
@@ -360,7 +364,7 @@ public abstract partial class ReviewViewModel : ObservableObject
             ShowReport(report);
             if (!report.DryRun)
             {
-                var gone = report.Removed.Concat(selected.Except(rest)).ToHashSet();
+                var gone = report.Removed.Concat(selected.Except(rest).Except(SpecialFailed)).ToHashSet();
                 await AfterRemovalAsync(gone);
             }
         }
@@ -392,6 +396,8 @@ public abstract partial class ReviewViewModel : ObservableObject
     async Task UndoAsync(RemoveReport report)
     {
         var r = await Task.Run(() => S.Remover.Undo(report));
+        if (r.Restored > 0 && r.NotRestored == 0 && report.OperationId != null)
+            Modules.History.HistoryViewModel.MarkUndone(report.OperationId);
         S.Toasts.Show(r.NotRestored == 0 ? $"Restored {Fmt.Count(r.Restored, "item")}." : $"Restored {r.Restored}, {r.NotRestored} could not be put back.");
         await ScanAsync();
     }

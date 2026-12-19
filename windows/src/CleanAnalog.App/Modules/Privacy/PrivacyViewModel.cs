@@ -237,6 +237,8 @@ public sealed partial class WifiPanel : ObservableObject
         if (dry) { S.Toasts.Show($"Dry run: {row.Name} would be forgotten. Nothing changed.", "Turn off dry run", () => S.Navigation.Go("settings")); return; }
         if (error != null) { S.Toasts.Error($"Could not forget {row.Name}: {error}"); return; }
         Networks.Remove(row);
+        Message = Networks.Count == 0 ? "No saved Wi-Fi networks."
+            : $"{Fmt.Count(Networks.Count, "saved network")}. Windows joins these automatically when they are in range. Forget the ones you no longer use, such as hotels and cafés.";
         S.Toasts.Show($"Forgot {row.Name}.");
     }
 

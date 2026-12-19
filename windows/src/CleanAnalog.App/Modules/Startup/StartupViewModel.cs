@@ -148,9 +148,13 @@ public sealed partial class StartupViewModel : ObservableObject
             if (!key.StartsWith("startup.svc.", StringComparison.Ordinal)) continue;
             var name = key["startup.svc.".Length..];
             if (r.Items.Any(i => i.Kind == StartupKind.Service && string.Equals(i.ServiceName, name, StringComparison.OrdinalIgnoreCase))) continue;
+            // Value: "<previous start type>|<display name>" (older builds stored only the start type).
+            var bar = (value ?? "").IndexOf('|');
+            var display = bar >= 0 && bar + 1 < value!.Length ? value[(bar + 1)..] : name;
             extra.Add(new StartupItem
             {
-                Id = StartupItem.MakeId(StartupKind.Service, "service", name), Name = name, Kind = StartupKind.Service, AllUsers = true,
+                // Same id as the scanner gives services, so the row is not taken for a new item.
+                Id = StartupItem.MakeId(StartupKind.Service, "services", name), Name = display, Kind = StartupKind.Service, AllUsers = true,
                 Location = "Services", ServiceName = name, Enabled = false, StartMode = "Manual",
                 Description = "Switched to manual start by CleanAnalog. Turn it back on to start it with Windows again.",
             });
@@ -309,7 +313,9 @@ public sealed partial class StartupViewModel : ObservableObject
         var item = row.Item;
         var name = item.ServiceName!;
         row.SetQuietly(!on);
-        var target = on ? "auto" : "demand";
+        // Turning back on restores what it was: delayed automatic start stays delayed.
+        var previous = (S.GetState("startup.svc." + name) ?? "").Split('|')[0];
+        var target = !on ? "demand" : previous == "auto-delayed" || (previous.Length == 0 && item.DelayedStart) ? "delayed-auto" : "auto";
         var dry = S.Settings.DryRun;
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
@@ -339,7 +345,7 @@ public sealed partial class StartupViewModel : ObservableObject
                 S.Toasts.Error($"{item.Name} was not changed. {why}");
                 return;
             }
-            S.SetState("startup.svc." + name, on ? null : (item.DelayedStart ? "auto-delayed" : "auto"));
+            S.SetState("startup.svc." + name, on ? null : (item.DelayedStart ? "auto-delayed" : "auto") + "|" + item.Name);
             var updated = item with { Enabled = on, StartMode = on ? "Auto" : "Manual" };
             row.SetQuietly(on, updated);
             Replace(item, updated);

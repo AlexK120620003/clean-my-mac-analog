@@ -27,7 +27,8 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
     public override string Title => "Large & Old Files";
     public override string Subtitle => "Big files in your user folder and on your other drives, and when you last opened them.";
     public override string EmptyMessage => "Finds big files in your user folder and on your other drives and shows when you last opened them. Nothing is selected for you: they are your files.";
-    public override string NothingFoundText => "No large files found.";
+    // When the filters hide everything, say so: Scan then clears them (see ScanCoreAsync).
+    public override string NothingFoundText => _full is { Items.Count: > 0 } ? "No files match these filters. Scan again to clear them." : "No large files found.";
     public override string EmptyGlyph => Icons.LargeFiles;
     public override bool ShowSelectSafe => false;
 
@@ -129,7 +130,14 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
         _full = scan.Result;
         _drives = scan.Drives;
         _roots = scan.Roots;
-        return Task.FromResult(Filtered(scan.Result));
+        var filtered = Filtered(scan.Result);
+        if (filtered.Items.Count == 0 && scan.Result.Items.Count > 0)
+        {
+            // The filters would hide every file and the empty screen has no filter bar: start over unfiltered.
+            Ui.Post(() => { SizeIndex = 0; AgeIndex = 0; KindIndex = 0; DriveIndex = 0; });
+            return Task.FromResult(scan.Result);
+        }
+        return Task.FromResult(filtered);
     }
 
     void SetDrives(LargeFilesScan scan)

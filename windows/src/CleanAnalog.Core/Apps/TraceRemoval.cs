@@ -101,6 +101,10 @@ public sealed class TraceRemover(TraceActions a)
 
         if (dryRun)
         {
+            // Report exactly what the real run does: admin-only files outside Program Files are skipped there.
+            var skipped = todo.Where(t => t.SkippedForAdmin(a.Env)).ToList();
+            outcomes.AddRange(skipped.Select(t => new TraceOutcome(t, false, "Needs administrator rights, skipped")));
+            todo = todo.Except(skipped).ToList();
             outcomes.AddRange(todo.Select(t => new TraceOutcome(t, true, null)));
             var dryFiles = todo.Where(t => t.IsFile && t.Item != null).Select(t => t.Item!).ToList();
             var fr = dryFiles.Count == 0 ? null : await a.RemoveFiles(dryFiles, Request(dryFiles, true, title, null));

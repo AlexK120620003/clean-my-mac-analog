@@ -210,8 +210,20 @@
                 </c:SelectionTrack>
             </StackPanel>
 
-            <!-- Current screen. Tabs/Dock: a centred column (side margins set in code, glides on change). -->
-            <ContentControl x:Name="Host" Grid.Row="2" Content="{Binding CurrentView}" Focusable="False" />
+            <!-- Current screen. Tabs/Dock: a centred column (side margins set in code, glides on change).
+                 The floating dock sits over the bottom of the screen: the wrapper keeps the content clear of it. -->
+            <Border Grid.Row="2">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsDock}" Value="True">
+                                <Setter Property="Margin" Value="0,0,0,76" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <ContentControl x:Name="Host" Content="{Binding CurrentView}" Focusable="False" />
+            </Border>
 
             <!-- Dock -->
             <Border Grid.Row="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,14" Padding="8,6"
@@ -240,6 +252,7 @@
                     </ItemsControl>
                     </c:SelectionTrack>
                     <Rectangle Width="1" Fill="{DynamicResource Separator}" Margin="6,6" />
+                    <Button Style="{StaticResource Button.Icon}" Content="&#xE7F4;" ToolTip="Screen Cleaning" Command="{Binding GoCommand}" CommandParameter="screenCleaning" Width="38" Height="38" />
                     <Button Style="{StaticResource Button.Icon}" Content="&#xE81C;" ToolTip="History" Command="{Binding GoCommand}" CommandParameter="history" Width="38" Height="38" />
                     <Button Style="{StaticResource Button.Icon}" Content="&#xE713;" ToolTip="Settings" Command="{Binding GoCommand}" CommandParameter="settings" Width="38" Height="38" />
                 </StackPanel>
@@ -281,9 +294,9 @@
                 <TextBlock Text="{Binding Message}" Foreground="{DynamicResource BgPrimary}" FontSize="13" VerticalAlignment="Center"
                            TextWrapping="Wrap" MaxWidth="460" />
                 <Button Style="{StaticResource Button.Link}" Margin="16,0,0,0" Content="{Binding ActionLabel}" Command="{Binding ActionCommand}"
-                        Foreground="{DynamicResource Accent}" Visibility="{Binding ActionLabel, Converter={StaticResource Vis}}" />
+                        Foreground="{DynamicResource ToastAction}" Visibility="{Binding ActionLabel, Converter={StaticResource Vis}}" />
                 <Button Style="{StaticResource Button.Link}" Margin="14,0,0,0" Content="{Binding SecondaryLabel}" Command="{Binding SecondaryCommand}"
-                        Foreground="{DynamicResource Accent}" Visibility="{Binding SecondaryLabel, Converter={StaticResource Vis}}" />
+                        Foreground="{DynamicResource ToastAction}" Visibility="{Binding SecondaryLabel, Converter={StaticResource Vis}}" />
                 <Button Style="{StaticResource Button.Link}" Margin="14,0,0,0" Content="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="11"
                         Command="{Binding CloseCommand}" Foreground="{DynamicResource BgPrimary}" Opacity="0.7" />
             </StackPanel>

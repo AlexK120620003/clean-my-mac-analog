@@ -21,7 +21,7 @@
         <c:ModuleHeader Title="{Binding Title}" Subtitle="{Binding Subtitle}" Status="{Binding StatusText}">
             <c:ModuleHeader.Actions>
                 <StackPanel Orientation="Horizontal">
-                    <ContentPresenter Content="{Binding HeaderActions, ElementName=Root}" Margin="0,0,8,0" />
+                    <ContentPresenter Content="{Binding HeaderActions, RelativeSource={RelativeSource AncestorType=m:ReviewPage}}" Margin="0,0,8,0" />
                     <Button Style="{StaticResource Button.Secondary}" Command="{Binding ScanCommand}"
                             Visibility="{Binding HasResults, Converter={StaticResource Vis}}">
                         <StackPanel Orientation="Horizontal">

@@ -77,7 +77,8 @@ public sealed class DiskNode
     public bool Detach()
     {
         if (Parent?._children == null || !Parent._children.Remove(this)) return false;
-        for (var p = Parent; p != null; p = p.Parent) { p.Size -= Size; p.Files -= Files; }
+        // Ancestors shrink, so keep each level ordered largest first, as after a scan.
+        for (var p = Parent; p != null; p = p.Parent) { p.Size -= Size; p.Files -= Files; p.Parent?.SortBySize(); }
         Parent = null;
         return true;
     }

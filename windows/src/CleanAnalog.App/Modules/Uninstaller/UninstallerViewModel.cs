@@ -55,7 +55,8 @@ public sealed partial class AppRow : ObservableObject
     public bool IsProtected => App.IsProtected;
     public string? ProtectedReason => App.ProtectedReason;
     public string? Warning => App.Warning;
-    public bool CanUninstall => Command != null;
+    // A broken entry's uninstaller is missing: offer Force removal instead.
+    public bool CanUninstall => Command != null && !IsBroken;
     public bool IsStore => App.Source == AppSource.Store;
     public bool HasFolder => App.InstallLocation != null;
     public string? Location => App.InstallLocation;
@@ -73,7 +74,7 @@ public sealed partial class TraceRow : ObservableObject
     public TraceRow(AppTrace trace, string? appName = null, bool preselect = true)
     {
         Trace = trace; AppName = appName;
-        _isChecked = preselect && trace.SelectedByDefault;
+        _isChecked = preselect && trace.SelectedByDefault && !trace.SkippedForAdmin(AppServices.Current.Env);
     }
     public AppTrace Trace { get; }
     public string? AppName { get; }
@@ -629,7 +630,7 @@ public sealed partial class UninstallerViewModel : ObservableObject
         LeftoverSelectionChanged();
     }
 
-    [RelayCommand] void SelectHighConfidence() { foreach (var r in Leftovers) r.IsChecked = r.CanSelect && r.Trace.SelectedByDefault; }
+    [RelayCommand] void SelectHighConfidence() { foreach (var r in Leftovers) r.IsChecked = r.CanSelect && r.Trace.SelectedByDefault && !r.Trace.SkippedForAdmin(S.Env); }
     [RelayCommand] void SelectNoTraces() { foreach (var r in Leftovers) r.IsChecked = false; }
 
     bool CanRemoveLeftovers() => SelectedLeftovers > 0 && !IsBusy;
@@ -661,7 +662,9 @@ public sealed partial class UninstallerViewModel : ObservableObject
         var notes = new List<string> { Summary(traces) };
         if (_mode is TraceMode.Data or TraceMode.Preview) notes.Add($"{name} is still installed and may stop working properly or start fresh.");
         if (traces.Any(t => t.Kind == TraceKind.RegistryKey)) notes.Add("Registry keys are saved to .reg files first. Undo puts them back.");
-        var admin = traces.Count(t => t.RequiresAdmin);
+        var adminSkipped = traces.Count(t => t.SkippedForAdmin(S.Env));
+        if (adminSkipped > 0) notes.Add($"{Fmt.Count(adminSkipped, "file")} for all users can't be removed from here and will be skipped.");
+        var admin = traces.Count(t => t.RequiresAdmin && !t.SkippedForAdmin(S.Env));
         if (admin > 0) notes.Add($"{Fmt.Count(admin, "item")} need administrator rights. Windows asks once per service, task, rule or Program Files folder, and once for all machine registry keys.");
         if (traces.Any(t => t.Kind is TraceKind.Service or TraceKind.FirewallRule or TraceKind.ScheduledTask)) notes.Add("Services are stopped and deleted; tasks and firewall rules are deleted. Undo recreates them.");
         if (dry) notes.Add("Dry run is on, so nothing will change. You get the same report.");

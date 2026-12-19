@@ -36,7 +36,8 @@ public sealed partial class BrowserRow : ObservableObject
     public string Name => Group.Browser.Name;
     public string Summary => $"{Fmt.Count(Group.Processes.Count, "process", "processes")} · {Fmt.Bytes(Group.MemoryBytes)} memory · {Group.Processes.Count(p => p.Kind == BrowserProcessKind.Pages)} for pages and extensions";
     public string QuitLabel => $"Quit {Name}";
-    [ObservableProperty] bool _expanded;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ToggleLabel))] bool _expanded;
+    public string ToggleLabel => Expanded ? "Hide processes" : "Show processes";
 }
 
 public sealed class ExtensionRow(BrowserExtension e)

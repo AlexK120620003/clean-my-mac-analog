@@ -82,7 +82,7 @@
                                                 <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Summary}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button Style="{StaticResource Button.Secondary}" Content="Show processes" Margin="0,0,8,0"
+                                                <Button Style="{StaticResource Button.Secondary}" Content="{Binding ToggleLabel}" Margin="0,0,8,0"
                                                         Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=m:BrowsersView}}" CommandParameter="{Binding}" />
                                                 <Button Style="{StaticResource Button.Secondary}" Content="{Binding QuitLabel}"
                                                         Command="{Binding DataContext.QuitBrowserCommand, RelativeSource={RelativeSource AncestorType=m:BrowsersView}}" CommandParameter="{Binding}" />

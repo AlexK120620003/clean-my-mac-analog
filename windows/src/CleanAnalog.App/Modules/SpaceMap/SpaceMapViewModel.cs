@@ -270,6 +270,8 @@ public sealed partial class SpaceMapViewModel : ObservableObject
                 b.Node.Detach();
                 Basket.Remove(b);
             }
+            // Save the smaller map too, or the removed blocks come back after a restart.
+            if (Tree is { } saved) { var file = CacheFile; _ = Task.Run(() => { try { saved.Save(file, minBytes: 0); } catch { } }); }
             var cur = Current;
             Current = null;
             Current = cur != null && Tree != null && Tree.Root.Find(cur.FullPath) is { } still ? still : Tree?.Root;

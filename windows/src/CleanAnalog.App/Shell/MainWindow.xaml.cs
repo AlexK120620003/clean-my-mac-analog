@@ -137,7 +137,9 @@ public partial class MainWindow : Window
         if (dialogs.Current != null)
         {
             if (e.Key == Key.Escape) { dialogs.Current.CancelCommand.Execute(null); e.Handled = true; }
-            else if (e.Key == Key.Enter) { dialogs.Current.ConfirmCommand.Execute(null); e.Handled = true; }
+            // Enter confirms, except when a button has the keyboard focus (e.g. Cancel): that button handles it.
+            else if (e.Key == Key.Enter && Keyboard.FocusedElement is not System.Windows.Controls.Primitives.ButtonBase)
+            { dialogs.Current.ConfirmCommand.Execute(null); e.Handled = true; }
         }
     }
 

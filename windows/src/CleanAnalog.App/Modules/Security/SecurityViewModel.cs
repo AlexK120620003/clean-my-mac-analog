@@ -124,7 +124,9 @@ public sealed partial class SecurityViewModel : ObservableObject
         Summary = (off == 0 ? $"All {checks.Count(c => c.Status == CheckStatus.On)} checks that could be read are on." : $"{Fmt.Count(off, "protection")} off.") +
                   (concerns > 0 ? $" {Fmt.Count(concerns, "startup entry", "startup entries")} worth a look." : " Nothing unusual starts by itself.");
         StatusText = $"Checked {Fmt.Ago(DateTimeOffset.Now)}" + (S.IsDemo ? " · demo data" : "");
-        ShowAll = concerns == 0;
+        // Pick the tab on the first check only; a rescan keeps the tab the user chose.
+        if (!_tabChosen) ShowAll = concerns == 0;
+        _tabChosen = true;
         RefreshAutoruns();
         State = ScreenState.Results;
         OnPropertyChanged(nameof(ConcernsTab));
@@ -138,6 +140,7 @@ public sealed partial class SecurityViewModel : ObservableObject
         OnPropertyChanged(nameof(NoConcerns));
     }
 
+    bool _tabChosen;
     [RelayCommand] void ShowTab(string? tab) => ShowAll = tab == "all";
 
     [RelayCommand]

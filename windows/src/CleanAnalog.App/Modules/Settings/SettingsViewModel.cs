@@ -317,6 +317,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         var defaults = new AppSettings();
         bool launch = Set.LaunchAtLogin, schedule = Set.Schedule.Enabled, tray = Set.ShowTrayIcon;
         Change(() => SettingsReset.Apply(Set, defaults));
+        // Animations live outside AppSettings: reset them too.
+        Theme.Motion.Mode = Theme.MotionMode.System;
+        Animations.Show(Theme.Motion.Mode);
         if (launch != Set.LaunchAtLogin) SettingsHooks.RaiseLaunchAtLogin(Set.LaunchAtLogin);
         if (schedule != Set.Schedule.Enabled) SettingsHooks.RaiseSchedule();
         if (tray != Set.ShowTrayIcon) SettingsHooks.RaiseTrayIcon(Set.ShowTrayIcon);

@@ -778,7 +778,7 @@
                         <!-- The sliding bar runs only when Windows animations are on; otherwise a calm, static wide bar. -->
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding IsIndeterminate, RelativeSource={RelativeSource TemplatedParent}}" Value="True" />
+                                <Condition Binding="{Binding IsIndeterminate, RelativeSource={RelativeSource Self}}" Value="True" />
                                 <Condition Binding="{Binding Source={x:Static t:Motion.Enabled}}" Value="True" />
                             </MultiDataTrigger.Conditions>
                             <MultiDataTrigger.EnterActions>
@@ -794,7 +794,7 @@
                         </MultiDataTrigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding IsIndeterminate, RelativeSource={RelativeSource TemplatedParent}}" Value="True" />
+                                <Condition Binding="{Binding IsIndeterminate, RelativeSource={RelativeSource Self}}" Value="True" />
                                 <Condition Binding="{Binding Source={x:Static t:Motion.Enabled}}" Value="False" />
                             </MultiDataTrigger.Conditions>
                             <Setter TargetName="Indeterminate" Property="Width" Value="NaN" />

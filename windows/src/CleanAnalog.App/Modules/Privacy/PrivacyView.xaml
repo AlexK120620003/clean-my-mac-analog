@@ -21,7 +21,7 @@
             </common:ReviewPage.HeaderActions>
         </common:ReviewPage>
 
-        <Grid Visibility="{Binding ShowWifi, Converter={StaticResource Vis}}" DataContext="{Binding Wifi}">
+        <Grid Visibility="{Binding DataContext.ShowWifi, ElementName=Root, Converter={StaticResource Vis}}" DataContext="{Binding Wifi}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />

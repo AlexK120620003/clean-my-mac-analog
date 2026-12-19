@@ -42,6 +42,13 @@ public sealed record AppTrace
     public bool SelectedByDefault => Confidence == TraceConfidence.High && !IsProtected;
     public bool IsFile => Kind is TraceKind.Folder or TraceKind.File or TraceKind.Shortcut;
 
+    /// <summary>
+    /// Admin-only files and folders that the removal skips: only Program Files folders go through the
+    /// elevated helper. Such traces are not preselected and a dry run reports them as skipped.
+    /// </summary>
+    public bool SkippedForAdmin(PathEnvironment env) => IsFile && RequiresAdmin && !IsProtected
+        && !(Kind == TraceKind.Folder && (PathUtil.IsStrictlyInside(Target, env.ProgramFiles) || PathUtil.IsStrictlyInside(Target, env.ProgramFilesX86)));
+
     public string ConfidenceLabel => Confidence switch
     {
         TraceConfidence.High => "High confidence",

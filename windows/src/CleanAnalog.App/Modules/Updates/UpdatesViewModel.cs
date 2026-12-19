@@ -30,7 +30,9 @@ public sealed partial class UpdateRow : ObservableObject
     [ObservableProperty] string? _doneText;
 
     public string Name => Update.Name;
-    public string Versions => (Update.CurrentVersion is { Length: > 0 } c ? c + "  →  " : "→  ") + Update.AvailableVersion;
+    // winget shows "< 1.2" when it only knows the installed version is older.
+    public string Versions => (Update.CurrentVersion is { Length: > 0 } c
+        ? (c.StartsWith('<') ? "older than " + c.TrimStart('<', ' ') : c) + "  →  " : "→  ") + Update.AvailableVersion;
     public string SourceLabel => Update.SourceLabel;
     public string Id => Update.Id;
     public string? Note =>
@@ -80,7 +82,9 @@ public sealed partial class UpdatesViewModel : ObservableObject
     public bool HasRows => Rows.Count > 0;
     public bool AllUpToDate => _last != null && Rows.Count == 0 && !_last.AnyProblem && !_last.NothingChecked;
     public bool NothingChecked => _last != null && _last.NothingChecked;
-    public string Headline => _last == null ? "" : Rows.Count == 0 ? (_last.AnyProblem ? "Some sources could not be checked" : "Your apps are up to date") : $"{Fmt.Count(Rows.Count, "update")} available";
+    public string Headline => _last == null ? "" : Rows.Count == 0 ? (_last.AnyProblem ? "Some sources could not be checked" : "Your apps are up to date") : Pending == 0 ? "Everything listed is updated" : $"{Fmt.Count(Pending, "update")} available";
+    /// <summary>Rows not updated yet in this session.</summary>
+    int Pending => Rows.Count(r => string.IsNullOrEmpty(r.DoneText));
     public string StatusText => _last == null ? "" : $"Checked {Fmt.Ago(_last.Finished)} · {UpdateChecker.Summary(_last)}" + (S.IsDemo ? " · demo data" : "");
     public string DryRunNote => S.Settings.DryRun ? "Dry run is on: Update shows the command it would run. Nothing is installed." : "Update opens a console window and runs the package manager there.";
 
@@ -181,6 +185,8 @@ public sealed partial class UpdatesViewModel : ObservableObject
             }
             Journal(u, cmd.Display, dry: false, error: null);
             row.DoneText = "Updated";
+            S.Badges.Set("updates", Pending > 0 ? Pending.ToString() : null);
+            Notify();
             S.Toasts.Show($"Updated {u.Name}.", "Check again", () => _ = ScanAsync());
         }
         finally { row.IsBusy = false; }

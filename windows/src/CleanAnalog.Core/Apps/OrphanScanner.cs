@@ -60,6 +60,9 @@ public sealed class OrphanScanner
         bool Owned(FolderEntry e, string name)
         {
             if (apps.Any(a => a.Match(name) != NameMatch.None || a.LivesIn(e.Path))) return true;
+            // Update caches such as "obsidian-updater" belong to the app without the suffix.
+            var bare = System.Text.RegularExpressions.Regex.Replace(name, @"[-_ .]?updater$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (bare.Length >= 3 && bare != name && apps.Any(a => a.Match(bare) != NameMatch.None)) return true;
             return runningNorm.Contains(AppNames.Norm(name));
         }
 

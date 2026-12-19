@@ -224,7 +224,7 @@
             <c:EmptyState Glyph="&#xEB9F;" Title="{Binding EmptyTitle}" Message="{Binding EmptyMessage}"
                           Visibility="{Binding IsEmptyVisible, Converter={StaticResource Vis}}">
                 <c:EmptyState.Action>
-                    <Button Style="{StaticResource Button.Primary}" Command="{Binding DataContext.ScanCommand, ElementName=Root}" Content="Find similar photos" Padding="22,8" />
+                    <Button Style="{StaticResource Button.Primary}" Command="{Binding DataContext.ScanCommand, Source={x:Reference Root}}" Content="Find similar photos" Padding="22,8" />
                 </c:EmptyState.Action>
             </c:EmptyState>
 

@@ -63,7 +63,7 @@ public sealed record PrivilegedCommand
     public static PrivilegedCommand ForgetWifiAllUsers(string ssid) =>
         new("wlan-delete", Sys("netsh.exe"), "wlan", "delete", "profile", $"name={CheckSsid(ssid)}");
     public static PrivilegedCommand SetServiceStartType(string serviceName, string startType) =>
-        new("sc-config", Sys("sc.exe"), "config", CheckServiceName(serviceName), "start=", startType is "auto" or "demand" or "disabled" ? startType : throw new ArgumentException("start type"));
+        new("sc-config", Sys("sc.exe"), "config", CheckServiceName(serviceName), "start=", startType is "auto" or "delayed-auto" or "demand" or "disabled" ? startType : throw new ArgumentException("start type"));
     public static PrivilegedCommand RebuildSearchIndex() =>
         new("search-rebuild", Sys("WindowsPowerShell\\v1.0\\powershell.exe"), "-NoProfile", "-NonInteractive", "-Command",
             "Stop-Service WSearch -Force; Remove-Item -Force 'C:\\ProgramData\\Microsoft\\Search\\Data\\Applications\\Windows\\Windows.edb' -ErrorAction SilentlyContinue; Start-Service WSearch");

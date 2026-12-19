@@ -60,7 +60,7 @@ public sealed class JunkViewModel : ReviewViewModel
                 foreach (var b in bins)
                 {
                     try { S.BinEmptier.Empty(System.IO.Path.GetPathRoot(b.Path)!); }
-                    catch (Exception ex) { errors.Add(new OperationError(b.Path, ex.Message)); }
+                    catch (Exception ex) { errors.Add(new OperationError(b.Path, ex.Message)); SpecialFailed.Add(b); }
                 }
             });
         }
@@ -70,7 +70,9 @@ public sealed class JunkViewModel : ReviewViewModel
             EstimatedBytes = bytes, Paths = bins.Select(b => b.Path).ToList(), Errors = errors, Title = "Empty Recycle Bin",
         });
         var rest = items.Except(bins).ToList();
-        if (rest.Count == 0)
+        if (errors.Count > 0)
+            S.Toasts.Error($"Could not empty the Recycle Bin: {errors[0].Message}");
+        else if (rest.Count == 0)
             S.Toasts.Show(dryRun ? $"Dry run: the Recycle Bin would be emptied, {Fmt.Bytes(bytes)}. Nothing changed." : $"Emptied the Recycle Bin, {Fmt.Bytes(bytes)}.",
                 dryRun ? "Turn off dry run" : null, dryRun ? () => S.Navigation.Go("settings") : null);
         return rest;

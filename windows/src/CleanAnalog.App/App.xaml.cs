@@ -17,6 +17,15 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // The UI is English: format dates and numbers the English way on every PC, so a Ukrainian or
+        // Russian Windows doesn't mix "12 вер. 2026" or "3 164" into English text.
+        var english = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = english;
+        System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = english;
+        System.Globalization.CultureInfo.CurrentCulture = english;
+        System.Globalization.CultureInfo.CurrentUICulture = english;
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(english.IetfLanguageTag)));
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
         // --demo: demo machine for this run only; real settings are not touched.

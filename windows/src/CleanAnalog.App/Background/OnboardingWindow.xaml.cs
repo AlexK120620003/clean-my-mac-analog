@@ -24,6 +24,8 @@ public partial class OnboardingWindow : Window
     {
         InitializeComponent();
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
+        // Closing it with X also counts as seen: it should not come back at every start.
+        Closed += (_, _) => Onboarding.MarkDone();
         Show(0);
     }
 

@@ -521,7 +521,9 @@ public sealed partial class EmailViewModel : ObservableObject
                     if (u.OneClickUrl is { } url) { await _service!.UnsubscribeOneClickAsync(url, CancellationToken.None); done++; }
                     else if (opened < MaxOpenedPages && (u.WebUrls.FirstOrDefault(w => w.Scheme is "https" or "http") ?? u.MailtoUrls.FirstOrDefault(m => m.Scheme == "mailto")) is { } link)
                     {
-                        ShellActions.Open(link.AbsoluteUri); opened++; done++;
+                        // Demo senders carry real sites and addresses: never open them from demo data.
+                        if (!IsDemo) ShellActions.Open(link.AbsoluteUri);
+                        opened++; done++;
                     }
                     else continue;
                     _snapshot!.Unsubscribed[r.Row.SenderEmail] = DateTimeOffset.Now;
