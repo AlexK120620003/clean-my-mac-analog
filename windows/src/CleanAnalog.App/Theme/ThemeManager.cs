@@ -41,6 +41,8 @@ public static class ThemeManager
         };
         var merged = Application.Current.Resources.MergedDictionaries;
         if (_current != null) merged.Remove(_current);
+        // First run: drop the Colors.Light.xaml that App.xaml merges statically, or it would override the new one.
+        else foreach (var d in merged.Where(d => d.Source?.OriginalString.Contains("Colors.", StringComparison.Ordinal) == true).ToList()) merged.Remove(d);
         merged.Insert(0, dict);
         _current = dict;
         foreach (Window w in Application.Current.Windows) ApplyTitleBar(w);
