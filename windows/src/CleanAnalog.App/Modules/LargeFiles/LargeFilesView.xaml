@@ -3,14 +3,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:t="clr-namespace:CleanAnalog.App.Theme"
              xmlns:common="clr-namespace:CleanAnalog.App.Modules.Common">
-    <!-- Large & Old Files (spec 6): the shared review screen plus size / age / kind filters and grouping. -->
+    <!-- Large & Old Files (spec 6): the shared review screen plus drive / size / age / kind filters and grouping. -->
     <UserControl.Resources>
         <t:InvertBoolConverter x:Key="Invert" />
+        <t:VisibleConverter x:Key="Vis" />
     </UserControl.Resources>
     <common:ReviewPage>
         <common:ReviewPage.Toolbar>
             <StackPanel>
                 <WrapPanel Orientation="Horizontal">
+                    <ComboBox Width="130" Margin="0,0,10,6" ItemsSource="{Binding DriveOptions}" SelectedIndex="{Binding DriveIndex}" ToolTip="Which drive"
+                              Visibility="{Binding ShowDriveFilter, Converter={StaticResource Vis}}" />
                     <ComboBox Width="190" Margin="0,0,10,6" ItemsSource="{Binding SizeOptions}" SelectedIndex="{Binding SizeIndex}" ToolTip="Minimum size" />
                     <ComboBox Width="200" Margin="0,0,10,6" ItemsSource="{Binding AgeOptions}" SelectedIndex="{Binding AgeIndex}" ToolTip="Last opened (or modified, when Windows does not record opening)" />
                     <ComboBox Width="150" Margin="0,0,16,6" ItemsSource="{Binding KindOptions}" SelectedIndex="{Binding KindIndex}" ToolTip="Kind of file" />

@@ -37,6 +37,10 @@ public static class DiskHistoryDemo
             [Path.Combine(env.Documents)] = 14 * GB, [Path.Combine(env.Pictures)] = 28 * GB,
             [env.ProgramFiles] = 31 * GB, [env.ProgramData] = 9 * GB,
         };
+        // The fake data drive D: (see DemoDriveList): a film, a virtual machine, a cleanup.
+        var dSteps = new (double Ago, long Bytes)[] { (25, -31_200_000_000), (9.5, -38 * GB), (3.1, 3_600_000_000) };
+        const long dTotal = Drives.DemoDriveList.DataTotal;
+        const long dStartFree = Drives.DemoDriveList.DataFree + 31_200_000_000 + 38 * GB - 3_600_000_000;
         const long total = 1000 * GB;
         long baseFree = 210 * GB;
         var rnd = new Random(7);
@@ -57,10 +61,12 @@ public static class DiskHistoryDemo
             long drift = (long)((49 - ago) * 0.12 * GB);
             long jitter = (long)(rnd.NextDouble() * 0.25 * GB);
             long free = baseFree - shift - drift - jitter;
+            long dFree = dStartFree + dSteps.Where(s => s.Ago >= ago).Sum(s => s.Bytes) - (long)(rnd.NextDouble() * 0.05 * GB);
+            var drives = new Dictionary<string, DriveReading>(StringComparer.OrdinalIgnoreCase) { ["D:"] = new(dFree, dTotal) };
             bool folderCheck = t.Hour == 3 || (now - t).TotalHours < 1;
-            if (!folderCheck) { samples.Add(new DiskSample { Date = t, Free = free, Total = total }); continue; }
+            if (!folderCheck) { samples.Add(new DiskSample { Date = t, Free = free, Total = total, Drives = drives }); continue; }
             var folders = Expand(sizes, roots, env, drift);
-            samples.Add(new DiskSample { Date = t, Free = free, Total = total, Folders = folders, Roots = roots, Source = "walk" });
+            samples.Add(new DiskSample { Date = t, Free = free, Total = total, Folders = folders, Roots = roots, Source = "walk", Drives = drives });
         }
         return samples;
     }

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
+using CleanAnalog.App.Modules.Overview;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Settings;
@@ -33,6 +34,9 @@ public sealed partial class NavSectionItem : ObservableObject
     [ObservableProperty] string? _badge;
     [ObservableProperty] bool _isSelected;
 }
+
+/// <summary>Another fixed drive in the sidebar footer.</summary>
+public sealed record FooterDrive(string Name, string FreeText, double UsedFraction);
 
 /// <summary>Navigation state for all three styles (Sidebar, Tabs, Dock).</summary>
 public sealed partial class ShellViewModel : ObservableObject
@@ -67,6 +71,13 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty] string _diskName = "";
     [ObservableProperty] string _diskFree = "";
     [ObservableProperty] double _diskUsedFraction;
+    /// <summary>The other fixed drives, shown under the system drive when the footer is expanded.</summary>
+    public ObservableCollection<FooterDrive> OtherDrives { get; } = [];
+    [ObservableProperty] string _otherDrivesText = "";
+    [ObservableProperty] bool _showOtherDrives;
+
+    [RelayCommand]
+    void ToggleOtherDrives() => ShowOtherDrives = !ShowOtherDrives;
 
     public bool IsSidebar => NavStyle == NavigationStyle.Sidebar;
     public bool IsTabs => NavStyle == NavigationStyle.Tabs;
@@ -118,15 +129,22 @@ public sealed partial class ShellViewModel : ObservableObject
             s.Badge = s.Items.Where(i => i.Id != "email").Select(i => i.Badge).FirstOrDefault(b => !string.IsNullOrEmpty(b));
     }
 
-    public void RefreshDisk()
+    /// <summary>System drive bar plus the other fixed drives. Read off the UI thread.</summary>
+    public async void RefreshDisk()
     {
         try
         {
-            var root = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\";
-            var d = new DriveInfo(root);
-            DiskName = string.IsNullOrWhiteSpace(d.VolumeLabel) ? $"Local Disk ({root.TrimEnd('\\')})" : $"{d.VolumeLabel} ({root.TrimEnd('\\')})";
-            DiskFree = $"{Fmt.Bytes(d.AvailableFreeSpace)} free";
-            DiskUsedFraction = 1 - (double)d.TotalFreeSpace / d.TotalSize;
+            var drives = await Task.Run(() => AppDrives.Fixed());
+            if (drives.FirstOrDefault(d => d.IsSystem) is { } sys)
+            {
+                DiskName = sys.Title;
+                DiskFree = $"{Fmt.Bytes(sys.Free)} free";
+                DiskUsedFraction = sys.UsedFraction;
+            }
+            var others = drives.Where(d => !d.IsSystem).ToList();
+            OtherDrives.ReplaceWith(others.Select(d => new FooterDrive(d.Title, $"{Fmt.Bytes(d.Free)} free", d.UsedFraction)));
+            OtherDrivesText = others.Count == 0 ? "" : others.Count == 1 ? "1 more drive" : $"{others.Count} more drives";
+            if (others.Count == 0) ShowOtherDrives = false;
         }
         catch { }
     }

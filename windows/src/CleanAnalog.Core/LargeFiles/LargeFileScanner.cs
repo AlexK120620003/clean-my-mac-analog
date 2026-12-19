@@ -1,4 +1,5 @@
 using CleanAnalog.Core.DiskMap;
+using CleanAnalog.Core.Drives;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Safety;
@@ -74,19 +75,52 @@ public sealed class LargeFileScanner
         return false;
     }
 
+    /// <summary>The user folder, plus known folders moved out of it (Documents on D:, say).</summary>
     public ScanResult Scan(LargeFileOptions options, IProgress<ScanProgress>? progress = null, CancellationToken ct = default)
+    {
+        var starts = new List<(string Dir, string? Root)> { (_env.UserProfile, null) };
+        starts.AddRange(DriveFolders.MovedKnownFolders(_env).Where(Directory.Exists).Select(p => (p, (string?)null)));
+        return Walk(starts, null, options, progress, ct);
+    }
+
+    /// <summary>
+    /// The user's folders on another drive: each of <paramref name="roots"/> (from
+    /// <see cref="DriveFolders.ScanRoots"/>) and big files straight in the drive root. Items carry
+    /// their top folder as <see cref="ScanItem.Root"/>; files in the drive root have none, so the
+    /// policy keeps them.
+    /// </summary>
+    public ScanResult ScanDrive(DriveEntry drive, IReadOnlyList<string> roots, LargeFileOptions options, IProgress<ScanProgress>? progress = null, CancellationToken ct = default)
+    {
+        var started = DateTimeOffset.Now;
+        var loose = new List<ScanItem>();
+        try
+        {
+            foreach (var e in FastDir.List(drive.Root))
+            {
+                if (e.IsDirectory || e.IsHidden || e.IsSystem || e.IsReparsePoint || DriveFolders.IsSkippedRootFile(e.Name) || e.Length < options.MinBytes) continue;
+                var full = Path.Combine(drive.Root, e.Name);
+                loose.Add(MakeItem(full, e, _alloc.Of(full, e), options.TrustAccessTime, drive, null));
+            }
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException) { }
+        var r = Walk(roots.Select(x => (x, (string?)x)).ToList(), drive, options, progress, ct);
+        var items = r.Items.Concat(loose).OrderByDescending(i => i.SizeBytes).ToList();
+        return new ScanResult(items, started, DateTimeOffset.Now, r.Inaccessible);
+    }
+
+    ScanResult Walk(List<(string Dir, string? Root)> starts, DriveEntry? drive, LargeFileOptions options, IProgress<ScanProgress>? progress, CancellationToken ct)
     {
         var started = DateTimeOffset.Now;
         var items = new List<ScanItem>();
         var inaccessible = new List<string>();
         long bytes = 0;
         var lastReport = Environment.TickCount64;
-        var stack = new Stack<string>();
-        stack.Push(_env.UserProfile);
+        var stack = new Stack<(string Dir, string? Root)>();
+        foreach (var s in Enumerable.Reverse(starts)) stack.Push(s);
         while (stack.Count > 0)
         {
             ct.ThrowIfCancellationRequested();
-            var dir = stack.Pop();
+            var (dir, root) = stack.Pop();
             List<FsEntry> entries;
             try { entries = FastDir.List(dir); }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
@@ -99,13 +133,13 @@ public sealed class LargeFileScanner
                 var full = Path.Combine(dir, e.Name);
                 if (e.IsDirectory)
                 {
-                    if (!SkipsFolder(full, e)) stack.Push(full);
+                    if (!SkipsFolder(full, e)) stack.Push((full, root));
                     continue;
                 }
                 if (e.Length < options.MinBytes) continue;
                 var size = _alloc.Of(full, e);
                 if (size < options.MinBytes && e.Length < options.MinBytes) continue;
-                items.Add(MakeItem(full, e, size, options.TrustAccessTime));
+                items.Add(MakeItem(full, e, size, options.TrustAccessTime, drive, root));
                 bytes += size;
             }
             if (progress != null && Environment.TickCount64 - lastReport > 100)
@@ -118,8 +152,9 @@ public sealed class LargeFileScanner
         return new ScanResult(items, started, DateTimeOffset.Now, inaccessible);
     }
 
-    ScanItem MakeItem(string path, in FsEntry e, long size, bool trustAccess)
+    ScanItem MakeItem(string path, in FsEntry e, long size, bool trustAccess, DriveEntry? drive, string? root)
     {
+        var dir = Path.GetDirectoryName(path) ?? path;
         var (lastUsed, opened) = LastUsed(e.ModifiedUtc, e.AccessedUtc, trustAccess);
         var kind = FileKinds.Of(path);
         return new ScanItem
@@ -135,7 +170,8 @@ public sealed class LargeFileScanner
             LastUsed = lastUsed == null ? null : new DateTimeOffset(lastUsed.Value, TimeSpan.Zero).ToLocalTime(),
             ModifiedAtScan = new DateTimeOffset(e.ModifiedUtc, TimeSpan.Zero),
             Mode = RemovalMode.Trash,
-            Detail = _env.Pretty(Path.GetDirectoryName(path) ?? path),
+            Detail = drive != null ? drive.Display(dir) : _env.Pretty(dir),
+            Root = root,
         }.Normalized();
     }
 
