@@ -53,13 +53,18 @@ public sealed class AppServices
     /// <summary>A fresh policy with the current exclusions.</summary>
     public SafetyPolicy Policy => new(Env, Settings.Exclusions);
 
-    public AppServices()
+    /// <summary>True when started with --demo: demo data, and settings are never written to disk.</summary>
+    public bool SessionOnly { get; }
+
+    public AppServices(bool demoSession = false)
     {
         Current = this;
+        SessionOnly = demoSession;
         var real = PlatformPaths.Real();
         DataDir = Path.Combine(real.LocalAppData, "CleanAnalog");
         SettingsStore = new SettingsStore(SettingsStore.DefaultPath(real.RoamingAppData));
         Settings = SettingsStore.Load();
+        if (demoSession) Settings.DemoData = true;
         var bin = new WindowsRecycleBin();
         BinEmptier = bin;
         Alloc = new WindowsAllocatedSize();
@@ -93,7 +98,7 @@ public sealed class AppServices
 
     public void SaveSettings()
     {
-        SettingsStore.Save(Settings);
+        if (!SessionOnly) SettingsStore.Save(Settings);
         SettingsChanged?.Invoke();
     }
 
@@ -114,7 +119,7 @@ public sealed class AppServices
     public void SetState(string key, string? value)
     {
         if (value == null) Settings.ModuleState.Remove(key); else Settings.ModuleState[key] = value;
-        SettingsStore.Save(Settings);
+        if (!SessionOnly) SettingsStore.Save(Settings);
     }
 
     /// <summary>Per-module data folder under %LOCALAPPDATA%\CleanAnalog (or the demo folder).</summary>

@@ -19,14 +19,16 @@ public partial class App : Application
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
-        var services = new AppServices();
+        // --demo: demo machine for this run only; real settings are not touched.
+        var services = new AppServices(demoSession: e.Args.Contains("--demo"));
         ThemeManager.Initialize(services.Settings.Appearance);
         services.SettingsChanged += () => ThemeManager.Apply(services.Settings.Appearance);
         StartupHooks.RunAll(e);
         Starting?.Invoke(e);
 
         bool background = e.Args.Contains("--background") || e.Args.Contains("--scheduled-cleanup");
-        // Dev/test switches: --open <moduleId> opens a screen, --scan also runs its Scan command.
+        // Dev/test switches: --open <moduleId> opens a screen, --scan also runs its Scan command,
+        // --demo uses the demo machine without saving settings.
         var open = ArgValue(e.Args, "--open");
         if (!background) ShowMainWindow(open);
         if (open != null && e.Args.Contains("--scan"))
