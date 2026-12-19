@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using CleanAnalog.Core.FileSystem;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Safety;
@@ -118,12 +119,12 @@ public sealed partial class AiClutterScanner
                 CategoryId = tool.Id,
                 Risk = risk,
                 SelectedByDefault = preselect,
-                Reason = rule.Reason,
+                Reason = L.T(rule.Reason),
                 LastUsed = Utc(modified),
                 Root = root,
                 Mode = RemovalMode.Trash,
                 Tag = isRunning ? "running" : rule.Kind.ToString(),
-                Detail = rule.Kind.Label() + " · " + _env.Pretty(path),
+                Detail = L.T(rule.Kind.Label()) + " · " + _env.Pretty(path),
             }.Normalized();
 
             if (rule.Combine != null)
@@ -134,18 +135,18 @@ public sealed partial class AiClutterScanner
                 {
                     Id = ScanItem.MakeId(ModuleId, rule.Id + "|" + common),
                     Path = common,
-                    Name = rule.Combine,
+                    Name = L.T(rule.Combine),
                     SizeBytes = ps.Sum(p => p.SizeBytes),
                     IsDirectory = true,
                     ModuleId = ModuleId,
                     CategoryId = tool.Id,
                     Risk = risk,
                     SelectedByDefault = preselect,
-                    Reason = rule.Reason,
+                    Reason = L.T(rule.Reason),
                     LastUsed = ps.Max(p => p.LastUsed),
                     Root = matches[0].Root,
                     Tag = isRunning ? "running" : rule.Kind.ToString(),
-                    Detail = $"{rule.Kind.Label()} · {Fmt.Count(ps.Count, "folder or file", "folders and files")} in {_env.Pretty(common)}",
+                    Detail = L.F("{0} · {1} in {2}", L.T(rule.Kind.Label()), Fmt.Count(ps.Count, "folder or file", "folders and files"), _env.Pretty(common)),
                 }.Normalized();
                 rows.Add(row);
                 parts[row.Id] = ps;
@@ -172,7 +173,7 @@ public sealed partial class AiClutterScanner
     {
         var parts = folder.Split("--");
         if (parts.Length < 2) return folder;
-        var kind = parts[0] switch { "models" => "model", "datasets" => "dataset", "spaces" => "space", _ => parts[0] };
+        var kind = parts[0] switch { "models" => L.T("model"), "datasets" => L.T("dataset"), "spaces" => L.T("space"), _ => parts[0] };
         return string.Join('/', parts.Skip(1)) + $" ({kind})";
     }
 
@@ -237,7 +238,7 @@ public sealed partial class AiClutterScanner
             ScanItem Part(string path, long size, string r) => new ScanItem
             {
                 Path = path, SizeBytes = size, ModuleId = ModuleId, CategoryId = AiCatalog.OllamaTool, Risk = Risk.Review,
-                Reason = AiCatalog.OllamaReason, LastUsed = Utc(m.Modified), Root = r, Tag = running ? "running" : "Model",
+                Reason = L.T(AiCatalog.OllamaReason), LastUsed = Utc(m.Modified), Root = r, Tag = running ? "running" : "Model",
             }.Normalized();
             var ps = new List<ScanItem>();
             if (Allowed(m.Path, manifestsRoot)) ps.Add(Part(m.Path, m.Size, manifestsRoot));
@@ -261,11 +262,11 @@ public sealed partial class AiClutterScanner
                 CategoryId = AiCatalog.OllamaTool,
                 Risk = Risk.Review,
                 SelectedByDefault = false,
-                Reason = AiCatalog.OllamaReason,
+                Reason = L.T(AiCatalog.OllamaReason),
                 LastUsed = Utc(m.Modified),
                 Root = manifestsRoot,
                 Tag = running ? "running" : "Model",
-                Detail = "Model" + (shared > 0 ? $" · Shares {Fmt.Bytes(shared)} with other models" : ""),
+                Detail = L.T("Model") + (shared > 0 ? " · " + L.F("Shares {0} with other models", Fmt.Bytes(shared)) : ""),
             }.Normalized();
             yield return (row, ps);
         }

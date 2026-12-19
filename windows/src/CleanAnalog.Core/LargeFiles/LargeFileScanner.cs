@@ -1,5 +1,7 @@
 using CleanAnalog.Core.DiskMap;
 using CleanAnalog.Core.Drives;
+using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Safety;
@@ -152,7 +154,7 @@ public sealed class LargeFileScanner
             if (progress != null && Environment.TickCount64 - lastReport > 100)
             {
                 lastReport = Environment.TickCount64;
-                progress.Report(new ScanProgress(dir, items.Count, bytes, null, "Walking folders"));
+                progress.Report(new ScanProgress(dir, items.Count, bytes, null, L.T("Walking folders")));
             }
         }
         items.Sort((a, b) => b.SizeBytes.CompareTo(a.SizeBytes));
@@ -198,11 +200,11 @@ public sealed class LargeFileScanner
     /// <summary>"Not opened for 1 year", "Opened recently", "Not modified for 2 years (no open date)".</summary>
     public static string Reason(DateTime? lastUsedUtc, bool opened, DateTime nowUtc)
     {
-        if (lastUsedUtc is not { } d) return "No date known";
+        if (lastUsedUtc is not { } d) return L.T("No date known");
         var days = (nowUtc - d).TotalDays;
-        if (days < 30) return opened ? "Opened recently" : "Modified recently (no open date)";
+        if (days < 30) return opened ? L.T("Opened recently") : L.T("Modified recently (no open date)");
         var span = Span(days);
-        return opened ? $"Not opened for {span}" : $"Not modified for {span} (no open date)";
+        return opened ? L.F("Not opened for {0}", span) : L.F("Not modified for {0} (no open date)", span);
     }
 
     public static string Span(double days)
@@ -210,9 +212,9 @@ public sealed class LargeFileScanner
         if (days < 365)
         {
             var m = Math.Max(1, (int)(days / 30.4));
-            return m == 1 ? "1 month" : $"{m} months";
+            return Fmt.Count(m, "month");
         }
         var y = (int)(days / 365.25);
-        return y <= 1 ? "1 year" : $"{y} years";
+        return Fmt.Count(Math.Max(1, y), "year");
     }
 }

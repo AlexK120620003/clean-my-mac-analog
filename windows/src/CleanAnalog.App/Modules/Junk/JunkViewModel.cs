@@ -3,6 +3,7 @@ using CleanAnalog.App.Services;
 using CleanAnalog.App.Theme;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Rules;
 using CleanAnalog.Platform.Services;
@@ -15,10 +16,10 @@ public sealed class JunkViewModel : ReviewViewModel
     public static JunkViewModel Shared { get; } = new();
 
     public override string ModuleId => "junk";
-    public override string Title => "System Junk";
-    public override string Subtitle => "Caches, logs and temporary files that apps and Windows rebuild on their own.";
-    public override string EmptyMessage => "Finds caches, logs, temp files, developer caches, old updates and the Recycle Bin. Nothing is removed until you review it.";
-    public override string NothingFoundText => "No junk found.";
+    public override string Title => L.T("System Junk");
+    public override string Subtitle => L.T("Caches, logs and temporary files that apps and Windows rebuild on their own.");
+    public override string EmptyMessage => L.T("Finds caches, logs, temp files, developer caches, old updates and the Recycle Bin. Nothing is removed until you review it.");
+    public override string NothingFoundText => L.T("No junk found.");
 
     /// <summary>Raised after every scan or cleanup; Overview and Smart Scan listen.</summary>
     public event Action<ScanResult>? Scanned;
@@ -37,7 +38,7 @@ public sealed class JunkViewModel : ReviewViewModel
     protected override (string Name, string Description, string Glyph) GroupInfo(string key, ScanItem sample)
     {
         var info = S.Rules.GroupInfo(key);
-        return (key, info?.Description ?? "", Icons.For(info?.Symbol));
+        return (L.T(key), L.T(info?.Description ?? ""), Icons.For(info?.Symbol));
     }
 
     protected override void OnScanned(ScanResult result)
@@ -71,10 +72,10 @@ public sealed class JunkViewModel : ReviewViewModel
         });
         var rest = items.Except(bins).ToList();
         if (errors.Count > 0)
-            S.Toasts.Error($"Could not empty the Recycle Bin: {errors[0].Message}");
+            S.Toasts.Error(L.F("Could not empty the Recycle Bin: {0}", errors[0].Message));
         else if (rest.Count == 0)
-            S.Toasts.Show(dryRun ? $"Dry run: the Recycle Bin would be emptied, {Fmt.Bytes(bytes)}. Nothing changed." : $"Emptied the Recycle Bin, {Fmt.Bytes(bytes)}.",
-                dryRun ? "Turn off dry run" : null, dryRun ? () => S.Navigation.Go("settings") : null);
+            S.Toasts.Show(dryRun ? L.F("Dry run: the Recycle Bin would be emptied, {0}. Nothing changed.", Fmt.Bytes(bytes)) : L.F("Emptied the Recycle Bin, {0}.", Fmt.Bytes(bytes)),
+                dryRun ? L.T("Turn off dry run") : null, dryRun ? () => S.Navigation.Go("settings") : null);
         return rest;
     }
 }

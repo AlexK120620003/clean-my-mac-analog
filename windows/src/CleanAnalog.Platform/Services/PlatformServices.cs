@@ -184,16 +184,16 @@ public sealed class RecycleBinRuleHandler(IRecycleBinEmptier bins) : ISpecialRul
             yield return new ScanItem
             {
                 Path = Path.Combine(d.RootDirectory.FullName, "$Recycle.Bin"),
-                Name = $"Recycle Bin ({d.Name.TrimEnd('\\')})",
+                Name = Core.Localization.L.F("Recycle Bin ({0})", d.Name.TrimEnd('\\')),
                 SizeBytes = r.Bytes,
                 IsDirectory = true,
                 ModuleId = rule.Module,
                 CategoryId = rule.Id,
                 Risk = rule.Risk,
-                Reason = rule.Reason,
+                Reason = Core.Localization.L.T(rule.Reason),
                 Mode = RemovalMode.Delete,
                 Tag = "recycle-bin",
-                Detail = $"{r.Items:N0} items",
+                Detail = Core.Format.Fmt.Count(r.Items, "item"),
             };
         }
     }

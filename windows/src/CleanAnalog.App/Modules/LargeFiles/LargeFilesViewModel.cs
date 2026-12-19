@@ -7,6 +7,7 @@ using CleanAnalog.App.Theme;
 using CleanAnalog.Core.Drives;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.LargeFiles;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Safety;
@@ -24,11 +25,11 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
     public static LargeFilesViewModel Shared { get; } = new();
 
     public override string ModuleId => LargeFileScanner.ModuleId;
-    public override string Title => "Large & Old Files";
-    public override string Subtitle => "Big files in your user folder and on your other drives, and when you last opened them.";
-    public override string EmptyMessage => "Finds big files in your user folder and on your other drives and shows when you last opened them. Nothing is selected for you: they are your files.";
+    public override string Title => L.T("Large & Old Files");
+    public override string Subtitle => L.T("Big files in your user folder and on your other drives, and when you last opened them.");
+    public override string EmptyMessage => L.T("Finds big files in your user folder and on your other drives and shows when you last opened them. Nothing is selected for you: they are your files.");
     // When the filters hide everything, say so: Scan then clears them (see ScanCoreAsync).
-    public override string NothingFoundText => _full is { Items.Count: > 0 } ? "No files match these filters. Scan again to clear them." : "No large files found.";
+    public override string NothingFoundText => _full is { Items.Count: > 0 } ? L.T("No files match these filters. Scan again to clear them.") : L.T("No large files found.");
     public override string EmptyGlyph => Icons.LargeFiles;
     public override bool ShowSelectSafe => false;
 
@@ -65,23 +66,23 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
     }
 
     void UpdateThresholdNote() => ThresholdNote = _full != null && _scannedThresholdMB is { } scanned && _threshold < scanned
-        ? $"The large file threshold is now {SizeLabel(_threshold)}. Scan again to find files from {SizeLabel(_threshold)} to {SizeLabel(scanned)}."
+        ? L.F("The large file threshold is now {0}. Scan again to find files from {0} to {1}.", SizeLabel(_threshold), SizeLabel(scanned))
         : "";
 
-    static string SizeLabel(int mb) => mb >= 1000 && mb % 1000 == 0 ? $"{mb / 1000} GB" : $"{mb} MB";
+    static string SizeLabel(int mb) => mb >= 1000 && mb % 1000 == 0 ? L.F("{0} GB", mb / 1000) : L.F("{0} MB", mb);
 
     /// <summary>Fills the drive chooser before the first scan.</summary>
     void ListDrives()
     {
-        try { DriveOptions = ["All drives", .. AppDrives.Fixed().Select(d => d.Name)]; } catch { }
+        try { DriveOptions = [L.T("All drives"), .. AppDrives.Fixed().Select(d => d.Name)]; } catch { }
     }
 
     // ----- filters (spec 6.2) -----
-    public IReadOnlyList<string> AgeOptions { get; } = ["Any date", "Not opened for 3 months", "Not opened for 6 months", "Not opened for 1 year", "Not opened for 2 years"];
+    public IReadOnlyList<string> AgeOptions => [L.T("Any date"), L.T("Not opened for 3 months"), L.T("Not opened for 6 months"), L.T("Not opened for 1 year"), L.T("Not opened for 2 years")];
     static readonly int[] AgeDays = [0, 91, 182, 365, 730];
-    public IReadOnlyList<string> KindOptions { get; } = ["All kinds", .. Enum.GetValues<FileKind>().Select(k => k.Title())];
+    public IReadOnlyList<string> KindOptions => [L.T("All kinds"), .. Enum.GetValues<FileKind>().Select(k => L.T(k.Title()))];
 
-    public IReadOnlyList<string> SizeOptions => SizeValues.Select(v => v >= 1000 ? $"{v / 1000} GB and larger" : $"{v} MB and larger").ToList();
+    public IReadOnlyList<string> SizeOptions => SizeValues.Select(v => v >= 1000 ? L.F("{0} GB and larger", v / 1000) : L.F("{0} MB and larger", v)).ToList();
     IReadOnlyList<int> SizeValues => new[] { 50, 100, 500, 1000 }.Where(v => v >= S.Settings.LargeFileThresholdMB).DefaultIfEmpty(S.Settings.LargeFileThresholdMB).ToList();
 
     [ObservableProperty] int _sizeIndex;
@@ -89,7 +90,7 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
     [ObservableProperty] int _kindIndex;
     [ObservableProperty] bool _groupByFolder;
     [ObservableProperty] int _driveIndex;
-    [ObservableProperty] IReadOnlyList<string> _driveOptions = ["All drives"];
+    [ObservableProperty] IReadOnlyList<string> _driveOptions = [L.T("All drives")];
     public bool ShowDriveFilter => DriveOptions.Count > 2;
     partial void OnDriveIndexChanged(int value) => Refilter();
     partial void OnDriveOptionsChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(ShowDriveFilter));
@@ -99,7 +100,7 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
     partial void OnKindIndexChanged(int value) => Refilter();
     partial void OnGroupByFolderChanged(bool value) => Refilter();
 
-    public string NotSearchedText => "Not searched: AppData, hidden folders and folders whose name starts with a dot; on other drives also Windows, app, game library and Recycle Bin folders. Removable drives are skipped: they have no Recycle Bin. Space Map shows what they hold.";
+    public string NotSearchedText => L.T("Not searched: AppData, hidden folders and folders whose name starts with a dot; on other drives also Windows, app, game library and Recycle Bin folders. Removable drives are skipped: they have no Recycle Bin. Space Map shows what they hold.");
 
     void Refilter()
     {
@@ -144,7 +145,7 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
     {
         var names = scan.Drives.Select(d => d.Name).ToList();
         var current = DriveIndex > 0 && DriveIndex < DriveOptions.Count ? DriveOptions[DriveIndex] : null;
-        DriveOptions = ["All drives", .. names];
+        DriveOptions = [L.T("All drives"), .. names];
         DriveIndex = current != null && names.IndexOf(current) is var at and >= 0 ? at + 1 : 0;
     }
 
@@ -223,18 +224,18 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
         if (GroupByFolder)
         {
             if (DriveFilter.Of(_drives, key) is { IsSystem: false } d && !d.Contains(S.Env.UserProfile))
-                return PathUtil.PathEquals(key, d.Root) ? (d.Title, "Straight in the drive", Icons.Disk) : (Path.GetFileName(key), d.Display(key), Icons.Folder);
+                return PathUtil.PathEquals(key, d.Root) ? (d.Title, L.T("Straight in the drive"), Icons.Disk) : (Path.GetFileName(key), d.Display(key), Icons.Folder);
             return (Path.GetFileName(key), S.Env.Pretty(key), Icons.Folder);
         }
         var kind = Enum.TryParse<FileKind>(key, out var k) ? k : FileKind.Other;
         var desc = kind switch
         {
-            FileKind.Video => "Films, recordings and exports.",
-            FileKind.Image => "Big pictures, RAW photos and image projects.",
-            FileKind.Archive => "Zip, 7z and other archives. Often already unpacked somewhere.",
-            FileKind.DiskImage => "ISO files, installers and virtual machine disks. Often used once.",
-            FileKind.Document => "PDFs, office files and design documents.",
-            _ => "Files of other kinds.",
+            FileKind.Video => L.T("Films, recordings and exports."),
+            FileKind.Image => L.T("Big pictures, RAW photos and image projects."),
+            FileKind.Archive => L.T("Zip, 7z and other archives. Often already unpacked somewhere."),
+            FileKind.DiskImage => L.T("ISO files, installers and virtual machine disks. Often used once."),
+            FileKind.Document => L.T("PDFs, office files and design documents."),
+            _ => L.T("Files of other kinds."),
         };
         var glyph = kind switch
         {
@@ -245,13 +246,13 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
             FileKind.Document => Icons.Doc,
             _ => Icons.File,
         };
-        return (kind.Title(), desc, glyph);
+        return (L.T(kind.Title()), desc, glyph);
     }
 
     protected override string? ProtectedReasonOf(ScanItem item)
     {
         if (DriveFilter.Of(_drives, item.Path) is { IsSystem: false } drive && PathUtil.PathEquals(Path.GetDirectoryName(item.Path) ?? "", drive.Root))
-            return "Straight in the drive root: move it into a folder to remove it here";
+            return L.T("Straight in the drive root: move it into a folder to remove it here");
         var d = S.Policy.Check(item.Path, Scope);
         return d.Allowed ? null : d.Reason;
     }
@@ -299,8 +300,9 @@ public sealed class LargeFilesSmartScan : ISmartScanSource
         Ui.Post(() => LargeFilesViewModel.Shared.LoadFull(scan));
         var old = full.Items.Where(i => i.LastUsed is { } d && d < DateTimeOffset.Now.AddYears(-1)).ToList();
         var summary = full.Items.Count == 0
-            ? "No large files found."
-            : $"{Fmt.Count(full.Items.Count, "large file")}, {Fmt.Bytes(full.TotalBytes)}" + (old.Count > 0 ? $". {Fmt.Count(old.Count, "file")} not used for a year." : ".");
+            ? L.T("No large files found.")
+            : old.Count > 0 ? L.F("{0}, {1}. {2} not used for a year.", Fmt.Count(full.Items.Count, "large file"), Fmt.Bytes(full.TotalBytes), Fmt.Count(old.Count, "file"))
+            : $"{Fmt.Count(full.Items.Count, "large file")}, {Fmt.Bytes(full.TotalBytes)}.";
         return (SmartScanFinding?)new SmartScanFinding(ModuleId, "Large & Old Files", summary, full.TotalBytes, full.Items.Count);
     }, ct);
 }

@@ -1,14 +1,15 @@
 <UserControl x:Class="CleanAnalog.App.Modules.Downloads.DownloadsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:CleanAnalog.App.Localization"
              xmlns:common="clr-namespace:CleanAnalog.App.Modules.Common">
     <common:ReviewPage>
         <!-- The quick-select buttons sit above the list: in the bottom bar they pushed the dry-run note out of view. -->
         <common:ReviewPage.Toolbar>
             <WrapPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Text.Secondary}" Text="Quick select:" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <Button Style="{StaticResource Button.Secondary}" Content="Installers of installed programs" Command="{Binding SelectInstalledInstallersCommand}" Margin="0,0,10,0" />
-                <Button Style="{StaticResource Button.Secondary}" Content="Installers older than 30 days" Command="{Binding SelectOldInstallersCommand}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="{l:T 'Quick select:'}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Installers of installed programs'}" Command="{Binding SelectInstalledInstallersCommand}" Margin="0,0,10,0" />
+                <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Installers older than 30 days'}" Command="{Binding SelectOldInstallersCommand}" />
             </WrapPanel>
         </common:ReviewPage.Toolbar>
     </common:ReviewPage>

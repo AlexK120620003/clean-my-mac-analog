@@ -4,6 +4,7 @@ using CleanAnalog.App.Modules.Common;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Downloads;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Safety;
@@ -21,11 +22,11 @@ public sealed partial class DownloadsViewModel : ReviewViewModel
     const string G = "\uE896";
 
     public override string ModuleId => DownloadsScanner.ModuleId;
-    public override string Title => "Downloads";
-    public override string Subtitle => "What you downloaded, where it came from, and installers you no longer need.";
-    public override string EmptyMessage => "Lists your Downloads folder with the site each file came from, installers of programs you already have, and copies of mail attachments. Nothing is selected for you.";
+    public override string Title => L.T("Downloads");
+    public override string Subtitle => L.T("What you downloaded, where it came from, and installers you no longer need.");
+    public override string EmptyMessage => L.T("Lists your Downloads folder with the site each file came from, installers of programs you already have, and copies of mail attachments. Nothing is selected for you.");
     public override string EmptyGlyph => G;
-    public override string NothingFoundText => "Your Downloads folder is empty.";
+    public override string NothingFoundText => L.T("Your Downloads folder is empty.");
     public override bool ShowSelectSafe => false;
 
     DownloadsScanner? _scanner;
@@ -51,9 +52,9 @@ public sealed partial class DownloadsViewModel : ReviewViewModel
 
     protected override (string Name, string Description, string Glyph) GroupInfo(string key, ScanItem sample) => key switch
     {
-        DownloadKinds.Installer => ("Installers", "Setup programs and packages in Downloads. Ones for programs you already have are marked Safe: you can download them again.", "\uE7B8"),
-        DownloadKinds.Mail => ("Mail Attachments", "Copies Outlook keeps of attachments you opened. The originals stay in your mail.", "\uE715"),
-        _ => ("Downloaded", "Everything else in your Downloads folder, one row per file or folder, with the site it came from.", G),
+        DownloadKinds.Installer => (L.T("Installers"), L.T("Setup programs and packages in Downloads. Ones for programs you already have are marked Safe: you can download them again."), "\uE7B8"),
+        DownloadKinds.Mail => (L.T("Mail Attachments"), L.T("Copies Outlook keeps of attachments you opened. The originals stay in your mail."), "\uE715"),
+        _ => (L.T("Downloaded"), L.T("Everything else in your Downloads folder, one row per file or folder, with the site it came from."), G),
     };
 
     protected override IEnumerable<ReviewGroup> OrderGroups(IEnumerable<ReviewGroup> groups) =>
@@ -64,7 +65,7 @@ public sealed partial class DownloadsViewModel : ReviewViewModel
     protected override void OnScanned(ScanResult result)
     {
         if (_unreadable)
-            InaccessibleText = "The Downloads folder is not readable. Check that CleanAnalog may open it (Windows Security > Ransomware protection > Controlled folder access), then rescan.";
+            InaccessibleText = L.T("The Downloads folder is not readable. Check that CleanAnalog may open it (Windows Security > Ransomware protection > Controlled folder access), then rescan.");
         var installed = result.Items.Count(i => i.Tag == "installed");
         S.Badges.Set(ModuleId, installed > 0 ? $"{installed}" : null);
     }
@@ -100,9 +101,9 @@ public sealed class DownloadsSmartScan : ISmartScanSource
         Ui.Post(() => DownloadsViewModel.Shared.LoadResult(r.Result));
         var installed = r.Installers.Where(i => i.Tag == "installed").ToList();
         var bytes = r.Result.TotalBytes;
-        string summary = r.Result.Items.Count == 0 ? "Your Downloads folder is empty."
-            : installed.Count > 0 ? $"{Fmt.Count(installed.Count, "installer")} of programs you already have, {Fmt.Bytes(installed.Sum(i => i.SizeBytes))}. {Fmt.Bytes(bytes)} in Downloads in all."
-            : $"{Fmt.Bytes(bytes)} in Downloads. Review what you still need.";
+        string summary = r.Result.Items.Count == 0 ? L.T("Your Downloads folder is empty.")
+            : installed.Count > 0 ? L.F("{0} of programs you already have, {1}. {2} in Downloads in all.", Fmt.Count(installed.Count, "installer"), Fmt.Bytes(installed.Sum(i => i.SizeBytes)), Fmt.Bytes(bytes))
+            : L.F("{0} in Downloads. Review what you still need.", Fmt.Bytes(bytes));
         return (SmartScanFinding?)new SmartScanFinding(ModuleId, "Downloads", summary, bytes, r.Result.Items.Count, [], installed.Count > 0);
     }, ct);
 }

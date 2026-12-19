@@ -4,6 +4,7 @@
              xmlns:c="clr-namespace:CleanAnalog.App.Controls"
              xmlns:t="clr-namespace:CleanAnalog.App.Theme"
              xmlns:d="clr-namespace:CleanAnalog.App.Modules.Duplicates"
+             xmlns:l="clr-namespace:CleanAnalog.App.Localization"
              x:Name="Root">
     <!-- Duplicates and Similar Photos (spec 7): two tabs on one screen. -->
     <UserControl.Resources>
@@ -26,24 +27,24 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <c:ModuleHeader Title="Duplicates" Subtitle="{Binding Subtitle}" Status="{Binding StatusText}">
+        <c:ModuleHeader Title="{l:T Duplicates}" Subtitle="{Binding Subtitle}" Status="{Binding StatusText}">
             <c:ModuleHeader.Actions>
                 <StackPanel Orientation="Horizontal">
                     <ComboBox MinWidth="120" MaxWidth="170" ItemsSource="{Binding DriveOptions}" SelectedIndex="{Binding DriveIndex}" Margin="0,0,8,0"
                               ToolTip="{Binding DrivePickerTip}"
                               Visibility="{Binding ShowDrivePicker, Converter={StaticResource Vis}}" />
-                    <Button Style="{StaticResource Button.Secondary}" Command="{Binding ChooseFolderCommand}" Margin="0,0,8,0" ToolTip="Folder to look in">
+                    <Button Style="{StaticResource Button.Secondary}" Command="{Binding ChooseFolderCommand}" Margin="0,0,8,0" ToolTip="{l:T 'Folder to look in'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8B7;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
                             <TextBlock Text="{Binding FolderButtonText}" MaxWidth="220" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource Button.Link}" Content="User folder" Command="{Binding UseHomeFolderCommand}" Margin="0,0,12,0"
+                    <Button Style="{StaticResource Button.Link}" Content="{l:T 'User folder'}" Command="{Binding UseHomeFolderCommand}" Margin="0,0,12,0"
                             Visibility="{Binding HasCustomRoot, Converter={StaticResource Vis}}" />
                     <Button Style="{StaticResource Button.Secondary}" Command="{Binding ScanCommand}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72C;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
-                            <TextBlock Text="Scan" />
+                            <TextBlock Text="{l:T Scan}" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -52,8 +53,8 @@
 
         <Border Grid.Row="1" Style="{StaticResource SegmentHost}" Margin="28,0,0,12">
             <StackPanel Orientation="Horizontal">
-                <RadioButton Style="{StaticResource Segment}" Content="Duplicates" IsChecked="{Binding PhotosTab, Converter={StaticResource Invert}}" />
-                <RadioButton Style="{StaticResource Segment}" Content="Similar Photos" IsChecked="{Binding PhotosTab}" />
+                <RadioButton Style="{StaticResource Segment}" Content="{l:T Duplicates}" IsChecked="{Binding PhotosTab, Converter={StaticResource Invert}}" />
+                <RadioButton Style="{StaticResource Segment}" Content="{l:T 'Similar Photos'}" IsChecked="{Binding PhotosTab}" />
             </StackPanel>
         </Border>
 
@@ -63,7 +64,7 @@
                           Visibility="{Binding IsEmptyVisible, Converter={StaticResource Vis}}">
                 <c:EmptyState.Action>
                     <StackPanel HorizontalAlignment="Center">
-                        <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="Scan" Padding="22,8" HorizontalAlignment="Center" />
+                        <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="{l:T Scan}" Padding="22,8" HorizontalAlignment="Center" />
                         <CheckBox Margin="0,14,0,0" Content="{Binding ProjectGroupsText}" IsChecked="{Binding ShowProjectGroups}"
                                   Visibility="{Binding ProjectOnlyCount, Converter={StaticResource Vis}}" />
                     </StackPanel>
@@ -71,10 +72,10 @@
             </c:EmptyState>
 
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="420" Visibility="{Binding IsScanningVisible, Converter={StaticResource Vis}}">
-                <TextBlock Style="{StaticResource Text.Headline}" Text="Looking for duplicates…" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T 'Looking for duplicates…'}" HorizontalAlignment="Center" />
                 <ProgressBar Margin="0,14,0,0" IsIndeterminate="{Binding ProgressIndeterminate}" Maximum="1" Value="{Binding ProgressValue}" />
                 <TextBlock Style="{StaticResource Text.Caption}" Margin="0,10,0,0" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding ProgressText}" Height="36" />
-                <Button Style="{StaticResource Button.Secondary}" Content="Cancel" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                <Button Style="{StaticResource Button.Secondary}" Content="{l:T Cancel}" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,8,0,0" />
             </StackPanel>
 
             <Grid Visibility="{Binding IsResultsVisible, Converter={StaticResource Vis}}">
@@ -90,15 +91,15 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource Text.Headline}" Text="Extra copies of identical files" />
+                        <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T 'Extra copies of identical files'}" />
                         <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding SummaryText}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource Text.Caption}" Text="Auto-select" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T Auto-select}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox Width="170" ItemsSource="{Binding RuleOptions}" SelectedIndex="{Binding RuleIndex}" Margin="0,0,8,0"
-                                  ToolTip="Which copy to keep in every group" />
-                        <Button Style="{StaticResource Button.Secondary}" Content="Select again" Command="{Binding SelectByRuleCommand}" Margin="0,0,8,0" />
-                        <Button Style="{StaticResource Button.Secondary}" Content="Select none" Command="{Binding ClearSelectionCommand}" />
+                                  ToolTip="{l:T 'Which copy to keep in every group'}" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Select again'}" Command="{Binding SelectByRuleCommand}" Margin="0,0,8,0" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Select none'}" Command="{Binding ClearSelectionCommand}" />
                     </StackPanel>
                 </Grid>
                 <StackPanel Grid.Row="1" Margin="28,0,28,10">
@@ -108,7 +109,7 @@
                     <Border Style="{StaticResource Callout}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" TextTrimming="None"
-                                       Text="Hard links to one file count once. Files kept only in the cloud (OneDrive placeholders), AppData and dependency folders such as node_modules are not compared." />
+                                       Text="{l:T 'Hard links to one file count once. Files kept only in the cloud (OneDrive placeholders), AppData and dependency folders such as node_modules are not compared.'}" />
                             <CheckBox Margin="0,6,0,0" Content="{Binding ProjectGroupsText}" IsChecked="{Binding ShowProjectGroups}"
                                       Visibility="{Binding ProjectOnlyCount, Converter={StaticResource Vis}}" />
                         </StackPanel>
@@ -129,13 +130,13 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox IsThreeState="False" IsChecked="{Binding IsChecked, Mode=TwoWay}" VerticalAlignment="Center" ToolTip="Select extra copies by the auto-select rule" />
+                                    <CheckBox IsThreeState="False" IsChecked="{Binding IsChecked, Mode=TwoWay}" VerticalAlignment="Center" ToolTip="{l:T 'Select extra copies by the auto-select rule'}" />
                                     <StackPanel Grid.Column="1" Margin="10,0,8,0">
                                         <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Name}" />
                                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding CountText}" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="2" Style="{StaticResource Text.Secondary}" Text="{Binding Wasted, Converter={StaticResource Bytes}}" VerticalAlignment="Center"
-                                               ToolTip="Extra space: all copies but one" />
+                                               ToolTip="{l:T 'Extra space: all copies but one'}" />
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -151,7 +152,7 @@
                                 <TextBlock Style="{StaticResource Text.Headline}" Text="{Binding SelectedGroup.Name}" />
                                 <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding SelectedGroup.CountText}" />
                                 <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None"
-                                           Text="Tick the copies to remove. The one left unticked stays where it is." />
+                                           Text="{l:T 'Tick the copies to remove. The one left unticked stays where it is.'}" />
                             </StackPanel>
                             <ListBox Grid.Row="1" Style="{StaticResource PlainList}" ItemsSource="{Binding SelectedGroup.Copies}" Margin="8,0,8,8"
                                      MouseDoubleClick="Copies_DoubleClick">
@@ -160,9 +161,9 @@
                                         <Grid Background="Transparent" ToolTip="{Binding Path}">
                                             <Grid.ContextMenu>
                                                 <ContextMenu>
-                                                    <MenuItem Header="Reveal in Explorer" Command="{Binding DataContext.RevealCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
-                                                    <MenuItem Header="Open" Command="{Binding DataContext.OpenCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
-                                                    <MenuItem Header="Copy path" Command="{Binding DataContext.CopyPathCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
+                                                    <MenuItem Header="{l:T 'Reveal in Explorer'}" Command="{Binding DataContext.RevealCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
+                                                    <MenuItem Header="{l:T Open}" Command="{Binding DataContext.OpenCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
+                                                    <MenuItem Header="{l:T 'Copy path'}" Command="{Binding DataContext.CopyPathCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
                                                 </ContextMenu>
                                             </Grid.ContextMenu>
                                             <Grid.ColumnDefinitions>
@@ -178,20 +179,20 @@
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Name}" />
                                                     <Border Style="{StaticResource Tag}" Background="{DynamicResource RiskSafeSoft}" Visibility="{Binding IsKept, Converter={StaticResource Vis}}">
-                                                        <TextBlock Style="{StaticResource Text.Caption}" Text="Kept" FontSize="11" Foreground="{DynamicResource RiskSafe}" />
+                                                        <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T Kept}" FontSize="11" Foreground="{DynamicResource RiskSafe}" />
                                                     </Border>
                                                     <Border Style="{StaticResource Tag}" Visibility="{Binding InProject, Converter={StaticResource Vis}}"
-                                                            ToolTip="This copy is inside a git, hg or svn working copy or a PostgreSQL data folder. It is never selected for you: removing it could break the project.">
-                                                        <TextBlock Style="{StaticResource Text.Caption}" Text="Project folder" FontSize="11" />
+                                                            ToolTip="{l:T 'This copy is inside a git, hg or svn working copy or a PostgreSQL data folder. It is never selected for you: removing it could break the project.'}">
+                                                        <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T 'Project folder'}" FontSize="11" />
                                                     </Border>
                                                     <Border Style="{StaticResource Tag}" Visibility="{Binding ProtectedReason, Converter={StaticResource Vis}}" ToolTip="{Binding ProtectedReason}">
-                                                        <TextBlock Style="{StaticResource Text.Caption}" Text="Protected" FontSize="11" />
+                                                        <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T Protected}" FontSize="11" />
                                                     </Border>
                                                 </StackPanel>
                                                 <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding Folder}" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="3" Style="{StaticResource Text.Secondary}" VerticalAlignment="Center"
-                                                       Text="{Binding Modified, Converter={StaticResource Rel}}" ToolTip="Modified" />
+                                                       Text="{Binding Modified, Converter={StaticResource Rel}}" ToolTip="{l:T Modified}" />
                                             <TextBlock Grid.Column="4" Style="{StaticResource Text.BodyMedium}" Text="{Binding Size, Converter={StaticResource Bytes}}" VerticalAlignment="Center" TextAlignment="Right" />
                                         </Grid>
                                     </DataTemplate>
@@ -214,7 +215,7 @@
                         <Button Grid.Column="1" Style="{StaticResource Button.Primary}" Command="{Binding RemoveCommand}" Padding="20,8">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE74D;" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Move extra copies to Recycle Bin" />
+                                <TextBlock Text="{l:T 'Move extra copies to Recycle Bin'}" />
                             </StackPanel>
                         </Button>
                     </Grid>
@@ -227,15 +228,15 @@
             <c:EmptyState Glyph="&#xEB9F;" Title="{Binding EmptyTitle}" Message="{Binding EmptyMessage}"
                           Visibility="{Binding IsEmptyVisible, Converter={StaticResource Vis}}">
                 <c:EmptyState.Action>
-                    <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="Find similar photos" Padding="22,8" />
+                    <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="{l:T 'Find similar photos'}" Padding="22,8" />
                 </c:EmptyState.Action>
             </c:EmptyState>
 
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="420" Visibility="{Binding IsScanningVisible, Converter={StaticResource Vis}}">
-                <TextBlock Style="{StaticResource Text.Headline}" Text="Looking for similar photos…" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T 'Looking for similar photos…'}" HorizontalAlignment="Center" />
                 <ProgressBar Margin="0,14,0,0" IsIndeterminate="{Binding ProgressIndeterminate}" Maximum="1" Value="{Binding ProgressValue}" />
                 <TextBlock Style="{StaticResource Text.Caption}" Margin="0,10,0,0" TextAlignment="Center" Text="{Binding ProgressText}" Height="20" />
-                <Button Style="{StaticResource Button.Secondary}" Content="Cancel" Command="{Binding DataContext.CancelCommand, ElementName=Root}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                <Button Style="{StaticResource Button.Secondary}" Content="{l:T Cancel}" Command="{Binding DataContext.CancelCommand, ElementName=Root}" HorizontalAlignment="Center" Margin="0,8,0,0" />
             </StackPanel>
 
             <Grid Visibility="{Binding IsResultsVisible, Converter={StaticResource Vis}}">
@@ -250,13 +251,13 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource Text.Headline}" Text="Similar photos" />
+                        <TextBlock Style="{StaticResource Text.Headline}" Text="{l:T 'Similar photos'}" />
                         <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding SummaryText}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource Text.Caption}" Text="Look alike" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T 'Look alike'}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox Width="160" ItemsSource="{Binding LevelOptions}" SelectedIndex="{Binding LevelIndex}"
-                                  ToolTip="How alike photos must look to be grouped. Changing it does not analyse again." />
+                                  ToolTip="{l:T 'How alike photos must look to be grouped. Changing it does not analyse again.'}" />
                     </StackPanel>
                 </Grid>
                 <Grid Grid.Row="1" Margin="20,0,20,0">
@@ -296,9 +297,9 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Text.Headline}" Text="{Binding SelectedGroup.Title}" />
-                                    <TextBlock Style="{StaticResource Text.Caption}" Text="Best is the sharpest at full size. A smaller export is never the best." />
+                                    <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" TextTrimming="None" Margin="0,0,10,0" Text="{l:T 'Best is the sharpest at full size. A smaller export is never the best.'}" />
                                 </StackPanel>
-                                <Button Grid.Column="1" Style="{StaticResource Button.Secondary}" Content="Select all but best" Command="{Binding SelectedGroup.SelectAllButBestCommand}" VerticalAlignment="Top" />
+                                <Button Grid.Column="1" Style="{StaticResource Button.Secondary}" Content="{l:T 'Select all but best'}" Command="{Binding SelectedGroup.SelectAllButBestCommand}" VerticalAlignment="Top" />
                             </Grid>
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="10,0,6,10">
                                 <ItemsControl ItemsSource="{Binding SelectedGroup.Photos}">
@@ -312,8 +313,8 @@
                                             <Border Width="200" Margin="6" Padding="6" CornerRadius="12" Background="{DynamicResource SurfaceRaised}" ToolTip="{Binding Path}">
                                                 <Border.ContextMenu>
                                                     <ContextMenu>
-                                                        <MenuItem Header="Reveal in Explorer" Command="{Binding DataContext.Photos.RevealCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
-                                                        <MenuItem Header="Open" Command="{Binding DataContext.Photos.OpenCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
+                                                        <MenuItem Header="{l:T 'Reveal in Explorer'}" Command="{Binding DataContext.Photos.RevealCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
+                                                        <MenuItem Header="{l:T Open}" Command="{Binding DataContext.Photos.OpenCommand, Source={x:Reference Root}}" CommandParameter="{Binding}" />
                                                     </ContextMenu>
                                                 </Border.ContextMenu>
                                                 <StackPanel>
@@ -324,12 +325,12 @@
                                                         <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsEnabled="{Binding CanSelect}" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Top" />
                                                         <Border CornerRadius="8" Padding="7,2" Margin="6" HorizontalAlignment="Right" VerticalAlignment="Top" Background="{DynamicResource AccentFill}"
                                                                 Visibility="{Binding IsBest, Converter={StaticResource Vis}}">
-                                                            <TextBlock Text="Best" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource OnAccent}" />
+                                                            <TextBlock Text="{l:T Best}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource OnAccent}" />
                                                         </Border>
                                                     </Grid>
                                                     <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Name}" Margin="2,6,2,0" />
                                                     <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Info}" Margin="2,0" />
-                                                    <TextBlock Style="{StaticResource Text.Caption}" Text="Protected" Margin="2,0" Visibility="{Binding ProtectedReason, Converter={StaticResource Vis}}" ToolTip="{Binding ProtectedReason}" />
+                                                    <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T Protected}" Margin="2,0" Visibility="{Binding ProtectedReason, Converter={StaticResource Vis}}" ToolTip="{Binding ProtectedReason}" />
                                                 </StackPanel>
                                             </Border>
                                         </DataTemplate>
@@ -350,11 +351,11 @@
                             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding DataContext.DryRunNote, ElementName=Root}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button Style="{StaticResource Button.Secondary}" Content="Select all but best" Command="{Binding SelectAllButBestEverywhereCommand}" Margin="0,0,10,0" />
+                            <Button Style="{StaticResource Button.Secondary}" Content="{l:T 'Select all but best'}" Command="{Binding SelectAllButBestEverywhereCommand}" Margin="0,0,10,0" />
                             <Button Style="{StaticResource Button.Primary}" Command="{Binding RemoveCommand}" Padding="20,8">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE74D;" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="Move to Recycle Bin" />
+                                    <TextBlock Text="{l:T 'Move to Recycle Bin'}" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>

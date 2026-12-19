@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using CleanAnalog.Core.FileSystem;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 
@@ -35,11 +36,11 @@ public sealed class IosBackupHandler(DirectorySizer sizer) : ISpecialRuleHandler
                     ModuleId = rule.Module,
                     CategoryId = rule.Id,
                     Risk = rule.Risk,
-                    Reason = rule.Reason,
+                    Reason = L.T(rule.Reason),
                     Mode = rule.Mode,
                     LastUsed = date ?? new DateTimeOffset(size.NewestWriteUtc, TimeSpan.Zero),
                     Root = root,
-                    Detail = date is { } d ? $"Backed up {d:d MMM yyyy}" : env.Pretty(dir),
+                    Detail = date is { } d ? L.F("Backed up {0:d MMM yyyy}", d) : env.Pretty(dir),
                 };
             }
         }
