@@ -13,4 +13,10 @@ public partial class LeftoversView : UserControl
     }
 
     void OpenApps_Click(object sender, RoutedEventArgs e) => AppServices.Current.Navigation.Go("uninstaller");
+
+    void OpenBroken_Click(object sender, RoutedEventArgs e)
+    {
+        CleanAnalog.App.Modules.Uninstaller.UninstallerViewModel.Shared.ShowBroken();
+        AppServices.Current.Navigation.Go("uninstaller");
+    }
 }

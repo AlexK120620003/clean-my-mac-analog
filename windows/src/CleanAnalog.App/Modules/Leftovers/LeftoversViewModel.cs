@@ -61,7 +61,7 @@ public sealed class LeftoversViewModel : ReviewViewModel
         {
             items.AddRange(broken);
             groups[OrphanScanner.BrokenEntriesKey] = new OrphanGroup(OrphanScanner.BrokenEntriesKey, "Broken uninstall entries",
-                "Listed in Settings as installed, but the uninstaller is gone. Shown for your information: remove them in Settings > Apps if Windows offers it.", false);
+                "Listed in Settings as installed, but the uninstaller is gone. Open them in Uninstaller and use Force removal to clear the entry with its files, registry keys, services and tasks.", false);
         }
         var inaccessible = scan.Result.Inaccessible.ToList();
         if (inv.StoreProblem != null) inaccessible.Add("Store apps (" + inv.StoreProblem.TrimEnd('.') + ")");
@@ -94,7 +94,7 @@ public sealed class LeftoversViewModel : ReviewViewModel
 
     protected override string? ProtectedReasonOf(ScanItem item)
     {
-        if (item.CategoryId == OrphanScanner.BrokenEntriesKey) return "A registry entry, listed for your information. It is not removed here.";
+        if (item.CategoryId == OrphanScanner.BrokenEntriesKey) return "A registry entry. Use Force removal in Uninstaller, which backs it up first.";
         var check = S.Policy.Check(item.Path, LeftoverScope.For([item], S.Env));
         return check.Allowed ? null : check.Reason ?? "Protected location";
     }

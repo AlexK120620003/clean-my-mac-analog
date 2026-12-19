@@ -13,7 +13,7 @@ namespace CleanAnalog.App.Modules.Uninstaller;
 /// </summary>
 public sealed class AppsDemoSeed : IDemoSeed
 {
-    const string Version = "1";
+    const string Version = "2";
     static readonly object Lock = new();
 
     public static void EnsureSeeded(PathEnvironment env)
@@ -89,6 +89,17 @@ public sealed class AppsDemoSeed : IDemoSeed
         Lnk(Path.Combine(common, "VideoLAN", "VLC media player.lnk"), Path.Combine(env.ProgramFiles, "VideoLAN", "VLC", "vlc.exe"), 640);
         Lnk(Path.Combine(common, "7-Zip", "7-Zip File Manager.lnk"), Path.Combine(env.ProgramFiles, "7-Zip", "7zFM.exe"), 700);
         Lnk(Path.Combine(common, "Zoom", "Zoom Workplace.lnk"), Path.Combine(env.ProgramFilesX86, "Zoom", "Zoom.exe"), 150);
+
+        // A program whose uninstaller is gone (Forced removal), and desktop shortcuts.
+        var psp = Path.Combine(env.ProgramFilesX86, "Corel", "PaintShop Trial");
+        W(Path.Combine(psp, "PaintShop.exe"), 24 * MB, 420);
+        W(Path.Combine(psp, "Languages", "en.dll"), 2 * MB, 420);
+        W(Path.Combine(psp, "PSPUpdater.exe"), 1 * MB, 420);
+        W(Path.Combine(env.RoamingAppData, "Corel", "PaintShop Trial", "prefs.xml"), 6 * KB, 410);
+        W(Path.Combine(env.ProgramFiles, "VideoLAN", "VLC", "axvlc.dll"), 1 * MB, 640);
+        Lnk(Path.Combine(env.Desktop, "PaintShop Trial.lnk"), Path.Combine(psp, "PaintShop.exe"), 420);
+        Lnk(Path.Combine(env.Desktop, "VLC media player.lnk"), Path.Combine(env.ProgramFiles, "VideoLAN", "VLC", "vlc.exe"), 640);
+        Lnk(Path.Combine(env.Desktop, "Zoom Workplace.lnk"), Path.Combine(env.ProgramFilesX86, "Zoom", "Zoom.exe"), 150);
 
         // Startup folders.
         Lnk(Path.Combine(StartupScanner.UserStartupFolder(env), "Obsidian Sync Helper.lnk"), Path.Combine(env.ProgramFiles, "Obsidian", "Obsidian.exe"), 100);

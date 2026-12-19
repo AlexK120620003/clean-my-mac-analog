@@ -40,6 +40,16 @@ public sealed class AppsPlatform
     public bool IsDemo { get; private init; }
     public required IRegistryReader Registry { get; init; }
     public required IRegistryWriter RegistryWriter { get; init; }
+    /// <summary>Key-level edits for trace removal (HKCU only in-process) and Undo.</summary>
+    public required IRegistryEditor RegistryEditor { get; init; }
+    /// <summary>Every service, for trace scans.</summary>
+    public required IServiceCatalog ServiceCatalog { get; init; }
+    /// <summary>Runs a setup program for Install and track, and waits for it.</summary>
+    public required IUninstallLauncher Installer { get; init; }
+    /// <summary>Moves a Program Files install folder to the Recycle Bin with administrator rights. Returns an error or null.</summary>
+    public required Func<string, CancellationToken, Task<string?>> RecycleProgramFolder { get; init; }
+    /// <summary>%VARS% in registry and service paths.</summary>
+    public required Func<string, string> Expand { get; init; }
     public required IStorePackages Store { get; init; }
     public required IShortcutResolver Shortcuts { get; init; }
     public required IUninstallLauncher Uninstaller { get; init; }
@@ -58,6 +68,19 @@ public sealed class AppsPlatform
         {
             Registry = reg,
             RegistryWriter = reg,
+            RegistryEditor = reg,
+            ServiceCatalog = new WmiServiceCatalog(),
+            Installer = new WindowsUninstallLauncher(),
+            RecycleProgramFolder = async (folder, ct) =>
+            {
+                try
+                {
+                    var r = await s.Elevated.RunAsync(PrivilegedCommand.RecycleProgramFolder(folder), ct);
+                    return r.ExitCode == 1223 ? "The administrator prompt was cancelled" : r.Ok ? null : $"Could not move it (exit code {r.ExitCode})";
+                }
+                catch (ArgumentException ex) { return ex.Message; }
+            },
+            Expand = Environment.ExpandEnvironmentVariables,
             Store = new WindowsStorePackages(),
             Shortcuts = new WindowsShortcutResolver(),
             Uninstaller = new WindowsUninstallLauncher(),
@@ -104,13 +127,18 @@ public sealed class AppsPlatform
             _demoRoot = env.SystemDrive,
             Registry = reg,
             RegistryWriter = reg,
+            RegistryEditor = reg,
+            ServiceCatalog = new AppsDemo.DemoServiceCatalog(services),
+            Installer = new AppsDemo.DemoInstaller(reg, env),
+            RecycleProgramFolder = (folder, ct) => Task.Run(() => AppsDemo.RecycleDemoFolder(folder, env), ct),
+            Expand = p => env.Expand(p) ?? p,
             Store = new AppsDemo.DemoStore(),
             Shortcuts = new AppsDemo.DemoShortcuts(),
             Uninstaller = new AppsDemo.DemoUninstaller(reg, env),
             Signatures = new AppsDemo.DemoSignatures(),
             Services = services,
             Commands = runner,
-            Elevated = new AppsDemo.DemoElevated(services),
+            Elevated = new AppsDemo.DemoElevated(services, reg, runner),
             Updater = new AppsDemo.DemoUpdater(runner),
             Tools = new UpdateTools("winget", "choco", null, "cmd.exe"),
         };

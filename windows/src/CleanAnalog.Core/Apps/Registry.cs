@@ -54,9 +54,11 @@ public static class RegistryExtensions
 /// An in-memory registry for tests and demo mode. HKCU ignores views (it is shared), HKLM
 /// keeps the 64-bit and 32-bit (WOW6432Node) views apart. Thread-safe.
 /// </summary>
-public sealed class MemoryRegistry : IRegistryReader, IRegistryWriter
+public sealed class MemoryRegistry : IRegistryReader, IRegistryWriter, IRegistryEditor
 {
     readonly object _lock = new();
+    // key id + "|" + value name -> type, when it is not the one the data implies (REG_EXPAND_SZ).
+    readonly Dictionary<string, RegKind> _kinds = new(StringComparer.OrdinalIgnoreCase);
     // key id -> (original path, values)
     readonly Dictionary<string, (string Path, Dictionary<string, object?> Values)> _keys = new(StringComparer.OrdinalIgnoreCase);
 
@@ -128,4 +130,33 @@ public sealed class MemoryRegistry : IRegistryReader, IRegistryWriter
             if (_keys.TryGetValue(Id(hive, view, path), out var k)) k.Values.Remove(name);
         }
     }
+
+    public bool KeyExists(RegHive hive, string path, RegView view = RegView.Default)
+    {
+        lock (_lock) return _keys.ContainsKey(Id(hive, view, path));
+    }
+
+    public IReadOnlyList<RegValue>? RawValues(RegHive hive, string path, RegView view = RegView.Default)
+    {
+        lock (_lock)
+        {
+            var id = Id(hive, view, path);
+            if (!_keys.TryGetValue(id, out var k)) return null;
+            return k.Values.Select(v => new RegValue(v.Key, _kinds.TryGetValue(id + "|" + v.Key, out var kind) ? kind : RegValue.KindOf(v.Value), v.Value)).ToList();
+        }
+    }
+
+    public void CreateKey(RegHive hive, string path, RegView view = RegView.Default) => Key(hive, path, view);
+
+    public void SetValue(RegHive hive, string path, RegValue value, RegView view = RegView.Default)
+    {
+        lock (_lock)
+        {
+            Key(hive, path, view, new Dictionary<string, object?> { [value.Name] = value.Data });
+            var id = Id(hive, view, path) + "|" + value.Name;
+            if (value.Kind != RegValue.KindOf(value.Data)) _kinds[id] = value.Kind; else _kinds.Remove(id);
+        }
+    }
+
+    public void DeleteKeyTree(RegHive hive, string path, RegView view = RegView.Default) => DeleteKey(hive, path, view);
 }
