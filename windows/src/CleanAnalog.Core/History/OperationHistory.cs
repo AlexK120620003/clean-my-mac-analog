@@ -141,6 +141,8 @@ public static class HistoryExport
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        // Files and console output, never HTML: keep Cyrillic and other non-Latin paths readable instead of \uXXXX.
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
     static readonly JsonSerializerOptions Indented = new(Line) { WriteIndented = true };
 

@@ -188,7 +188,9 @@
                                 <ColumnDefinition Width="190" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource Text.Caption}" Text="Name" />
-                            <TextBlock Grid.Column="1" Style="{StaticResource Text.Caption}" Text="CPU (one core = 100%)" TextAlignment="Right" />
+                            <!-- Spans into the Name column so the right-aligned header has room and is not cut off. -->
+                            <TextBlock Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource Text.Caption}" Text="CPU (one core = 100%)" TextAlignment="Right"
+                                       HorizontalAlignment="Right" TextTrimming="None" ToolTip="A fully busy core counts as 100%, so a process can show more than 100%" />
                             <TextBlock Grid.Column="2" Style="{StaticResource Text.Caption}" Text="Memory" TextAlignment="Right" />
                         </Grid>
                         <ItemsControl ItemsSource="{Binding Processes}">

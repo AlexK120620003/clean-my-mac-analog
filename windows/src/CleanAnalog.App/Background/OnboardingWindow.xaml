@@ -75,7 +75,8 @@
                 </StackPanel>
                 <StackPanel Style="{StaticResource Point}">
                     <TextBlock Style="{StaticResource PointIcon}" Text="&#xE9F5;" />
-                    <TextBlock Style="{StaticResource PointText}"><Bold>Dry run is on.</Bold> Until you turn it off in Settings, cleanups only report what they would do.</TextBlock>
+                    <!-- Filled in code from the real Dry run setting. -->
+                    <TextBlock x:Name="DryRunPoint" Style="{StaticResource PointText}" />
                 </StackPanel>
             </StackPanel>
 

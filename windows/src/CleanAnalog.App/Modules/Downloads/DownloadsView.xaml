@@ -3,11 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:common="clr-namespace:CleanAnalog.App.Modules.Common">
     <common:ReviewPage>
-        <common:ReviewPage.BottomActions>
-            <StackPanel Orientation="Horizontal">
-                <Button Style="{StaticResource Button.Secondary}" Content="Select installers of installed programs" Command="{Binding SelectInstalledInstallersCommand}" Margin="0,0,10,0" />
-                <Button Style="{StaticResource Button.Secondary}" Content="Select installers older than 30 days" Command="{Binding SelectOldInstallersCommand}" />
-            </StackPanel>
-        </common:ReviewPage.BottomActions>
+        <!-- The quick-select buttons sit above the list: in the bottom bar they pushed the dry-run note out of view. -->
+        <common:ReviewPage.Toolbar>
+            <WrapPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="Quick select:" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <Button Style="{StaticResource Button.Secondary}" Content="Installers of installed programs" Command="{Binding SelectInstalledInstallersCommand}" Margin="0,0,10,0" />
+                <Button Style="{StaticResource Button.Secondary}" Content="Installers older than 30 days" Command="{Binding SelectOldInstallersCommand}" />
+            </WrapPanel>
+        </common:ReviewPage.Toolbar>
     </common:ReviewPage>
 </UserControl>

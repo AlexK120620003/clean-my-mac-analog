@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Documents;
 using System.Windows.Shapes;
 using CleanAnalog.App.Services;
 using CleanAnalog.App.Theme;
@@ -26,7 +27,19 @@ public partial class OnboardingWindow : Window
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
         // Closing it with X also counts as seen: it should not come back at every start.
         Closed += (_, _) => Onboarding.MarkDone();
+        FillDryRunPoint();
         Show(0);
+    }
+
+    /// <summary>Says what the Dry run setting really is (it can be off when the welcome is shown again).</summary>
+    void FillDryRunPoint()
+    {
+        bool dry = AppServices.Current.Settings.DryRun;
+        DryRunPoint.Inlines.Clear();
+        DryRunPoint.Inlines.Add(new Bold(new Run(dry ? "Dry run is on." : "Dry run is off.")));
+        DryRunPoint.Inlines.Add(new Run(dry
+            ? " Until you turn it off in Settings, cleanups only report what they would do."
+            : " Cleanups remove what you confirm. Turn it on in Settings to see first what they would do."));
     }
 
     void Show(int step)
@@ -66,9 +79,15 @@ public partial class OnboardingWindow : Window
 /// <summary>Shows the welcome once; "Show onboarding again" in Settings can call <see cref="Show"/>.</summary>
 public static class Onboarding
 {
-    public static void Show()
+    /// <summary>First start: the welcome over the Overview.</summary>
+    public static void Show() => ShowCore("overview");
+
+    /// <summary>Settings > "Show again": the welcome over the screen the user is on (Settings stays open).</summary>
+    public static void ShowOverCurrent() => ShowCore(null);
+
+    static void ShowCore(string? moduleId)
     {
-        App.Instance.ShowMainWindow("overview");
+        App.Instance.ShowMainWindow(moduleId);
         var w = new OnboardingWindow { Owner = Application.Current.MainWindow };
         w.ShowDialog();
     }
@@ -90,7 +109,7 @@ public sealed class OnboardingStartupHook : IStartupHook
     public void OnStartup(StartupEventArgs e)
     {
         // Settings > "Show onboarding again".
-        Modules.Settings.SettingsHooks.ShowOnboardingRequested += Onboarding.Show;
+        Modules.Settings.SettingsHooks.ShowOnboardingRequested += Onboarding.ShowOverCurrent;
         var args = e.Args;
         bool quiet = args.Contains("--background") || args.Contains("--scheduled-cleanup") || args.Contains("--open");
         if (!args.Contains("--onboarding") && (quiet || AppServices.Current.Settings.OnboardingDone)) return;

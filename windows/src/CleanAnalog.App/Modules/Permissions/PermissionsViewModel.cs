@@ -34,7 +34,9 @@ public sealed class PermissionGroup
     public bool Sensitive { get; init; }
     public bool HasSettings => SettingsUri != null;
     public required IReadOnlyList<PermissionLine> Lines { get; init; }
-    public string CountText => $"{Lines.Count(l => l.Allowed)} of {Fmt.Count(Lines.Count, "app")} allowed";
+    /// <summary>What a line is: an app (grouped by permission) or a permission (grouped by app).</summary>
+    public string LineNoun { get; init; } = "app";
+    public string CountText => $"{Lines.Count(l => l.Allowed)} of {Fmt.Count(Lines.Count, LineNoun)} allowed";
 }
 
 /// <summary>App Permissions (spec 22): which apps may use the camera, microphone, location and more. Read-only; changes happen in Settings.</summary>
@@ -145,6 +147,7 @@ public sealed partial class PermissionsViewModel : ObservableObject
                     Title = f.AppName,
                     Subtitle = f.Desktop ? (f.Missing ? "Desktop app, no longer on this PC: " : "Desktop app: ") + f.ExePath : "Store app",
                     Glyph = f.Desktop ? "\uE7C4" : "\uE719",
+                    LineNoun = "permission",
                     Lines = g.OrderByDescending(e => e.InUse).ThenByDescending(e => e.Decision == ConsentDecision.Allowed).ThenBy(e => e.Capability.Title)
                         .Select(e => new PermissionLine
                         {

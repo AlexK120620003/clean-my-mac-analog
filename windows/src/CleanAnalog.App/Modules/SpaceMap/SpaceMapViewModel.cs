@@ -246,7 +246,7 @@ public sealed partial class SpaceMapViewModel : ObservableObject
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
             Title = dry ? $"Simulate moving {Fmt.Count(items.Count, "item")} to the Recycle Bin?" : $"Move {Fmt.Count(items.Count, "item")} to the Recycle Bin?",
-            Message = $"About {Fmt.Bytes(items.Sum(i => i.SizeBytes))}. You can put them back until you empty the Recycle Bin.",
+            Message = dry ? $"About {Fmt.Bytes(items.Sum(i => i.SizeBytes))} would go to the Recycle Bin." : $"About {Fmt.Bytes(items.Sum(i => i.SizeBytes))}. You can put them back until you empty the Recycle Bin.",
             Notes = notes,
             ConfirmText = dry ? "Run dry run" : "Move to Recycle Bin",
         });

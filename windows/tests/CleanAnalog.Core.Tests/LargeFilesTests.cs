@@ -1,4 +1,5 @@
 using CleanAnalog.Core.DiskMap;
+using CleanAnalog.Core.Drives;
 using CleanAnalog.Core.FileSystem;
 using CleanAnalog.Core.LargeFiles;
 using CleanAnalog.Core.Models;
@@ -63,6 +64,49 @@ public class LargeFilesTests
         Assert.Equal(FileKind.Document, FileKinds.Of(@"C:\x\a.pdf"));
         Assert.Equal(FileKind.Image, FileKinds.Of(@"C:\x\a.heic"));
         Assert.Equal(FileKind.Other, FileKinds.Of(@"C:\x\a.dat"));
+    }
+
+    [Fact]
+    public void GameLibraryNames()
+    {
+        // Launcher folders count anywhere.
+        Assert.True(GameLibraries.IsGameFolder(@"D:\SteamLibrary"));
+        Assert.True(GameLibraries.IsGameFolder(@"E:\Stuff\Epic Games"));
+        Assert.True(GameLibraries.IsGameFolder(@"D:\Launchers\GOG Galaxy"));
+        Assert.True(GameLibraries.IsGameFolder(@"F:\XboxGames"));
+        Assert.True(GameLibraries.IsGameFolder(@"D:\Riot Games"));
+        Assert.True(GameLibraries.IsGameFolder(@"D:\Battle.net"));
+        Assert.True(GameLibraries.IsGameFolder(@"D:\Steam\steamapps"));
+        // Plain names only at the top of a drive or of a given folder.
+        Assert.True(GameLibraries.IsGameFolder(@"D:\Games"));
+        Assert.True(GameLibraries.IsGameFolder(@"D:\games\"));
+        Assert.True(GameLibraries.IsGameFolder(@"C:\Users\u\Games", @"C:\Users\u"));
+        Assert.False(GameLibraries.IsGameFolder(@"D:\Downloads\Games"));
+        Assert.False(GameLibraries.IsGameFolder(@"D:\Movies"));
+        Assert.False(GameLibraries.IsGameFolder(@"D:\"));
+    }
+
+    [Fact]
+    public void GameLibrariesOnAnotherDriveAndInTheUserFolderAreNotOffered()
+    {
+        using var m = new TempMachine();
+        var root = Path.Combine(m.Root, "drive-D");
+        var drive = new DriveEntry { Name = "D:", Root = root, Total = 1_000_000_000_000, Free = 400_000_000_000, Kind = DriveKind.Fixed };
+        var film = m.File(Path.Combine(root, "Movies", "film.mkv"), 300_000);
+        m.File(Path.Combine(root, "Games", "Witcher 3", "content", "bundle.dat"), 300_000);
+        m.File(Path.Combine(root, "SteamLibrary", "steamapps", "common", "X", "data.pak"), 300_000);
+        m.File(Path.Combine(root, "Stuff", "Epic Games", "Fortnite", "pak.ucas"), 300_000);
+        var stuff = m.File(Path.Combine(root, "Stuff", "Games", "setup.iso"), 300_000);   // "Games" deeper down is an ordinary folder
+        var policy = new SafetyPolicy(m.Env);
+        var roots = DriveFolders.ScanRoots(drive, m.Env, policy);
+        var scanner = new LargeFileScanner(m.Env, policy, new AllocationEstimator(new RoundedAllocatedSize()));
+        var r = scanner.ScanDrive(drive, roots, new LargeFileOptions { MinBytes = 100_000 });
+        Assert.Equal(new[] { film, stuff }.OrderBy(x => x, StringComparer.Ordinal), r.Items.Select(i => i.Path).OrderBy(x => x, StringComparer.Ordinal));
+
+        m.File(Path.Combine(m.Env.UserProfile, "Games", "Old Game", "data.bin"), 300_000);
+        var doc = m.File(Path.Combine(m.Env.Documents, "talk.mp4"), 300_000);
+        var home = scanner.Scan(new LargeFileOptions { MinBytes = 100_000 });
+        Assert.Equal(doc, Assert.Single(home.Items).Path);
     }
 
     [Fact]
