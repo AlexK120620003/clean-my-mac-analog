@@ -1,4 +1,5 @@
 using CleanAnalog.App.Services;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.ScreenCleaning;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -51,8 +52,8 @@ public sealed partial class ScreenCleaningViewModel : ObservableObject
     }
 
     public string ExitText => LockMouse
-        ? "The mouse is locked too. To stop early, hold Esc for 2 seconds."
-        : "To stop early, hold Esc for 2 seconds or click Finish.";
+        ? L.T("The mouse is locked too. To stop early, hold Esc for 2 seconds.")
+        : L.T("To stop early, hold Esc for 2 seconds or click Finish.");
     partial void OnLastResultChanged(string? value) => OnPropertyChanged(nameof(HasResult));
     public bool HasResult => LastResult != null;
 
@@ -69,7 +70,7 @@ public sealed partial class ScreenCleaningViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            LastResult = "Screen Cleaning stopped: " + ex.Message;
+            LastResult = L.F("Screen Cleaning stopped: {0}", ex.Message);
         }
         finally { IsRunning = false; }
     }

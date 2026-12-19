@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Services;
 
 namespace CleanAnalog.Core.Maintenance;
@@ -28,13 +29,17 @@ public sealed record MaintenanceTask(
 /// <summary>One command a task runs.</summary>
 public abstract record MaintenanceStep
 {
+    /// <summary>English: it is journaled.</summary>
     public abstract string Display { get; }
+    /// <summary>What the screen shows, in the UI language.</summary>
+    public virtual string DisplayUi => Display;
 }
 
 /// <summary>Runs elevated through UAC, only from the fixed <see cref="PrivilegedCommand"/> list.</summary>
 public sealed record ElevatedStep(PrivilegedCommand Command) : MaintenanceStep
 {
     public override string Display => Command.Display + "   (as administrator)";
+    public override string DisplayUi => Command.Display + "   " + L.T("(as administrator)");
 }
 
 /// <summary>Runs with normal rights. <see cref="Detached"/>: start and do not wait (Explorer).</summary>
@@ -149,10 +154,10 @@ public static class MaintenanceAdvisor
     /// <summary>Card text for Smart Scan.</summary>
     public static string Summary(IReadOnlySet<MaintenanceTaskId> recommended, int? restorePoints)
     {
-        if (recommended.Count == 0) return "No task is recommended right now.";
+        if (recommended.Count == 0) return L.T("No task is recommended right now.");
         if (recommended.Contains(MaintenanceTaskId.RestorePoints))
-            return $"Disk space is tight. {restorePoints} restore points are kept; the oldest can go.";
-        return "Disk space is tight. Cleaning up Windows components often frees gigabytes.";
+            return L.F("Disk space is tight. {0} restore points are kept; the oldest can go.", restorePoints);
+        return L.T("Disk space is tight. Cleaning up Windows components often frees gigabytes.");
     }
 }
 
@@ -223,7 +228,7 @@ public sealed class MaintenanceExecutor(IMaintenanceRunner runner, OperationJour
         if (dryRun)
         {
             Journal(task, true, 0, 0, commands, []);
-            return new MaintenanceOutcome(MaintenanceOutcomeKind.DryRun, commands, "Dry run, nothing executed.");
+            return new MaintenanceOutcome(MaintenanceOutcomeKind.DryRun, commands, L.T("Dry run, nothing executed."));
         }
 
         var output = new System.Text.StringBuilder();
@@ -234,19 +239,21 @@ public sealed class MaintenanceExecutor(IMaintenanceRunner runner, OperationJour
             if (r.ExitCode == UacCancelled && step is ElevatedStep)
             {
                 Journal(task, false, 0, 1, commands, [new OperationError(step.Display, "Cancelled")]);
-                return new MaintenanceOutcome(MaintenanceOutcomeKind.Cancelled, commands, "Cancelled.", output.ToString());
+                return new MaintenanceOutcome(MaintenanceOutcomeKind.Cancelled, commands, L.T("Cancelled."), output.ToString());
             }
             // taskkill reports 128 when Explorer was not running; that is fine for a restart.
             var tolerated = step is PlainStep p && Path.GetFileName(p.FileName).Equals("taskkill.exe", StringComparison.OrdinalIgnoreCase);
             if (!r.Ok && !tolerated)
             {
+                // The journal keeps English; the message is in the UI language.
                 var why = r.TimedOut ? "Timed out." : !string.IsNullOrWhiteSpace(r.StdErr) ? r.StdErr.Trim() : $"Exit code {r.ExitCode}.";
+                var whyUi = r.TimedOut ? L.T("Timed out.") : !string.IsNullOrWhiteSpace(r.StdErr) ? r.StdErr.Trim() : L.F("Exit code {0}.", r.ExitCode);
                 Journal(task, false, 0, 1, commands, [new OperationError(step.Display, why)]);
-                return new MaintenanceOutcome(MaintenanceOutcomeKind.Failed, commands, "Failed: " + why, output.ToString());
+                return new MaintenanceOutcome(MaintenanceOutcomeKind.Failed, commands, L.F("Failed: {0}", whyUi), output.ToString());
             }
         }
         Journal(task, false, 1, 0, commands, []);
-        return new MaintenanceOutcome(MaintenanceOutcomeKind.Done, commands, "Done.", output.ToString());
+        return new MaintenanceOutcome(MaintenanceOutcomeKind.Done, commands, L.T("Done."), output.ToString());
     }
 
     void Journal(MaintenanceTask task, bool dry, int ok, int failed, List<string> commands, List<OperationError> errors) =>

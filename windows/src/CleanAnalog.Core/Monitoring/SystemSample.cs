@@ -1,4 +1,5 @@
 using CleanAnalog.Core.Health;
+using CleanAnalog.Core.Localization;
 
 namespace CleanAnalog.Core.Monitoring;
 
@@ -51,12 +52,12 @@ public sealed record BatterySample
     {
         get
         {
-            if (!Present) return "No battery";
-            if (Charging) return "Charging";
-            if (OnAc) return Percent >= 95 ? "Charged" : "Plugged in, not charging";
+            if (!Present) return L.T("No battery");
+            if (Charging) return L.T("Charging");
+            if (OnAc) return Percent >= 95 ? L.T("Charged") : L.T("Plugged in, not charging");
             return Remaining is { } r && r.TotalMinutes >= 1
-                ? $"On battery, {(int)r.TotalHours} h {r.Minutes} min left"
-                : "On battery";
+                ? L.F("On battery, {0} h {1} min left", (int)r.TotalHours, r.Minutes)
+                : L.T("On battery");
         }
     }
 }

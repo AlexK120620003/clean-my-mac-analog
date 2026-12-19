@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.ScreenCleaning;
 using CleanAnalog.Platform.ScreenCleaning;
 using Microsoft.Win32;
@@ -79,7 +80,7 @@ public sealed class CleaningOverlay
         var hint = new TextBlock
         {
             FontSize = 13, Foreground = Faint, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0),
-            Text = _lockMouse ? "Hold Esc for 2 seconds to stop." : "Hold Esc for 2 seconds or click Finish to stop.",
+            Text = _lockMouse ? L.T("Hold Esc for 2 seconds to stop.") : L.T("Hold Esc for 2 seconds or click Finish to stop."),
         };
         var ring = new Ellipse { Width = 10, Height = 10, Fill = Dim, Opacity = 0, Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
         var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 48) };
@@ -90,7 +91,7 @@ public sealed class CleaningOverlay
         {
             var finish = new Button
             {
-                Content = "Finish", Margin = new Thickness(0, 16, 0, 0), Padding = new Thickness(22, 6, 22, 6),
+                Content = L.T("Finish"), Margin = new Thickness(0, 16, 0, 0), Padding = new Thickness(22, 6, 22, 6),
                 HorizontalAlignment = HorizontalAlignment.Center, Foreground = Dim, Background = Brushes.Transparent, BorderBrush = Faint, Cursor = System.Windows.Input.Cursors.Hand,
             };
             finish.Click += (_, _) => Finish(ScreenCleaningEndReason.FinishButton);
@@ -101,7 +102,7 @@ public sealed class CleaningOverlay
         var w = new Window
         {
             WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true,
-            Background = Black, Content = new Grid { Children = { panel } }, Title = "Screen Cleaning",
+            Background = Black, Content = new Grid { Children = { panel } }, Title = L.T("Screen Cleaning"),
             Cursor = _lockMouse ? System.Windows.Input.Cursors.None : null,
             Left = 0, Top = 0, Width = 100, Height = 100, ShowActivated = true,
         };
@@ -136,8 +137,8 @@ public sealed class CleaningOverlay
             count.Text = text;
             ring.Opacity = hold > 0 ? 1 : 0;
             ring.Width = ring.Height = 10 + 30 * hold;
-            if (hold > 0) hint.Text = "Keep holding…";
-            else hint.Text = _lockMouse ? "Hold Esc for 2 seconds to stop." : "Hold Esc for 2 seconds or click Finish to stop.";
+            if (hold > 0) hint.Text = L.T("Keep holding…");
+            else hint.Text = _lockMouse ? L.T("Hold Esc for 2 seconds to stop.") : L.T("Hold Esc for 2 seconds or click Finish to stop.");
         }
         // Keep the overlay on top if another window pushed in front.
         if (_windows.Count > 0 && !_windows.Any(w => w.IsActive)) _windows[0].Activate();

@@ -6,6 +6,7 @@ using CleanAnalog.App.Services;
 using CleanAnalog.Core.Browsers;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Privacy;
@@ -27,12 +28,12 @@ public sealed partial class PrivacyViewModel : PartsReviewViewModel
     public static PrivacyViewModel Shared { get; } = new();
 
     public override string ModuleId => PrivacyScanner.ModuleId;
-    public override string Title => "Privacy";
-    public override string Subtitle => "Browsing traces, recent items and the clipboard. Browsers must be closed.";
-    public override string EmptyMessage => "Finds history, cookies, cache and form entries of each browser and profile, Windows' recent items lists and the clipboard history. Only the cache is selected for you.";
+    public override string Title => L.T("Privacy");
+    public override string Subtitle => L.T("Browsing traces, recent items and the clipboard. Browsers must be closed.");
+    public override string EmptyMessage => L.T("Finds history, cookies, cache and form entries of each browser and profile, Windows' recent items lists and the clipboard history. Only the cache is selected for you.");
     public override string EmptyGlyph => "\uE72E";
-    public override string NothingFoundText => "No browsing traces or recent items found.";
-    public override string ActionLabel => "Clear";
+    public override string NothingFoundText => L.T("No browsing traces or recent items found.");
+    public override string ActionLabel => L.T("Clear");
 
     PrivacyPlan? _plan;
     readonly HashSet<ScanItem> _keep = [];
@@ -70,13 +71,13 @@ public sealed partial class PrivacyViewModel : PartsReviewViewModel
             var b = BrowserCatalog.ById(key[8..]);
             var name = b?.Name ?? key[8..];
             var running = _plan?.RunningBrowsers.Contains(key[8..]) == true;
-            return (name, running ? $"{name} is open. Quit it to clear its data; files in use cannot be cleared safely." :
-                $"Data {name} keeps about the sites you visit. Cookies keep you signed in, so clearing them signs you out.", "\uE774");
+            return (name, running ? L.F("{0} is open. Quit it to clear its data; files in use cannot be cleared safely.", name) :
+                L.F("Data {0} keeps about the sites you visit. Cookies keep you signed in, so clearing them signs you out.", name), "\uE774");
         }
         return key switch
         {
-            "recent" => ("Recent Items", "Lists of files and folders you opened, kept by File Explorer, Start and the taskbar. The files themselves stay.", "\uE81C"),
-            "clipboard" => ("Clipboard", "What you copied. Clipboard history keeps the last 25 items until you restart.", "\uE77F"),
+            "recent" => (L.T("Recent Items"), L.T("Lists of files and folders you opened, kept by File Explorer, Start and the taskbar. The files themselves stay."), "\uE81C"),
+            "clipboard" => (L.T("Clipboard"), L.T("What you copied. Clipboard history keeps the last 25 items until you restart."), "\uE77F"),
             _ => (key, "", "\uE72E"),
         };
     }
@@ -84,12 +85,12 @@ public sealed partial class PrivacyViewModel : PartsReviewViewModel
     protected override IEnumerable<ReviewGroup> OrderGroups(IEnumerable<ReviewGroup> groups) =>
         groups.OrderBy(g => g.Key.StartsWith("browser:") ? 0 : g.Key == "recent" ? 1 : 2).ThenByDescending(g => g.Size);
 
-    protected override string GroupNameOf(ScanItem item) => item.Tag is { Length: > 8 } t ? t[8..] : "the browser";
+    protected override string GroupNameOf(ScanItem item) => item.Tag is { Length: > 8 } t ? t[8..] : L.T("the browser");
 
     protected override string? IrreversibleNoteOf(ScanItem item) => item.Tag switch
     {
-        PrivacyPlan.DbTag => "History and form entries are deleted from the browser's database for good.",
-        PrivacyPlan.ClipboardTag => "Clipboard history is cleared for good.",
+        PrivacyPlan.DbTag => L.T("History and form entries are deleted from the browser's database for good."),
+        PrivacyPlan.ClipboardTag => L.T("Clipboard history is cleared for good."),
         _ => null,
     };
 
@@ -102,25 +103,27 @@ public sealed partial class PrivacyViewModel : PartsReviewViewModel
         _doneDb = _doneRegistry = _doneClipboard = 0;
         var rest = new List<ScanItem>();
         var done = new List<string>();
+        var doneEnglish = new List<string>();
+        _failedNames.Clear();
         var errors = new List<OperationError>();
         foreach (var item in items)
         {
             if (_plan?.DbEdits.TryGetValue(item.Id, out var edit) == true)
             {
                 var err = dryRun ? null : await Task.Run(() => Editor.Execute(edit.DbPath, edit.Statements));
-                if (Record(item, err, done, errors)) _doneDb++;
+                if (Record(item, err, done, doneEnglish, errors)) _doneDb++;
             }
             else if (_plan?.RegistryKeys.TryGetValue(item.Id, out var key) == true)
             {
                 var backup = Path.Combine(S.ModuleDataDir(ModuleId), "backups", $"{DateTime.Now:yyyyMMdd-HHmmss}-{Path.GetFileName(key)}.reg");
                 if (!dryRun) Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
                 var err = dryRun ? null : await Task.Run(() => Registry.Clear(key, backup));
-                if (Record(item, err, done, errors)) _doneRegistry++;
+                if (Record(item, err, done, doneEnglish, errors)) _doneRegistry++;
             }
             else if (item.Tag == PrivacyPlan.ClipboardTag)
             {
                 var err = dryRun ? null : Clipboard.Clear();
-                if (Record(item, err, done, errors)) _doneClipboard++;
+                if (Record(item, err, done, doneEnglish, errors)) _doneClipboard++;
             }
             else rest.AddRange(ExpandParts([item]));
         }
@@ -129,23 +132,29 @@ public sealed partial class PrivacyViewModel : PartsReviewViewModel
             S.Journal.Append(new OperationRecord
             {
                 Module = ModuleId, Mode = "action", DryRun = dryRun, Succeeded = done.Count, Failed = errors.Count,
-                Title = "Privacy · Clear · " + string.Join(", ", done.Concat(errors.Select(e => e.Path))), Errors = errors,
+                Title = "Privacy · Clear · " + string.Join(", ", doneEnglish.Concat(errors.Select(e => e.Path))), Errors = errors,
             });
             if (rest.Count == 0)
             {
-                if (dryRun) S.Toasts.Show($"Dry run: {Fmt.Count(done.Count, "item")} would be cleared. Nothing changed.", "Turn off dry run", () => S.Navigation.Go("settings"));
-                else if (errors.Count == 0) S.Toasts.Show($"Cleared {string.Join(", ", done)}.");
-                else S.Toasts.Error($"Could not clear {errors[0].Path}: {errors[0].Message}");
+                if (dryRun) S.Toasts.Show(L.F("Dry run: {0} would be cleared. Nothing changed.", Fmt.Count(done.Count, "item")), L.T("Turn off dry run"), () => S.Navigation.Go("settings"));
+                else if (errors.Count == 0) S.Toasts.Show(L.F("Cleared {0}.", string.Join(", ", done)));
+                else S.Toasts.Error(L.F("Could not clear {0}: {1}", _failedNames[0], errors[0].Message));
             }
-            else if (errors.Count > 0 && !dryRun) S.Toasts.Error($"Could not clear {errors[0].Path}: {errors[0].Message}");
+            else if (errors.Count > 0 && !dryRun) S.Toasts.Error(L.F("Could not clear {0}: {1}", _failedNames[0], errors[0].Message));
         }
         return rest;
     }
 
-    bool Record(ScanItem item, string? err, List<string> done, List<OperationError> errors)
+    /// <summary>English row name for the journal (row names on screen are in the UI language).</summary>
+    string English(ScanItem item) => _plan?.EnglishNames.TryGetValue(item.Id, out var n) == true ? n : item.Name;
+
+    /// <summary>Names of the rows that failed, as shown on screen (the journal keeps English).</summary>
+    readonly List<string> _failedNames = [];
+
+    bool Record(ScanItem item, string? err, List<string> done, List<string> doneEnglish, List<OperationError> errors)
     {
-        if (err == null) { done.Add(item.Name); return true; }
-        errors.Add(new OperationError(item.Name, err)); _keep.Add(item);
+        if (err == null) { done.Add(item.Name); doneEnglish.Add(English(item)); return true; }
+        errors.Add(new OperationError(English(item), err)); _failedNames.Add(item.Name); _keep.Add(item);
         return false;
     }
 
@@ -162,12 +171,27 @@ public sealed partial class PrivacyViewModel : PartsReviewViewModel
         var dry = report.DryRun;
         var notes = new List<string>();
         var forGood = new List<string>();
-        if (_doneDb > 0) forGood.Add("History and form data");
-        if (_doneClipboard > 0) forGood.Add(forGood.Count == 0 ? "Clipboard history" : "clipboard history");
-        if (forGood.Count > 0)
-            notes.Add($"{string.Join(" and ", forGood)} {(dry ? "would be" : "were")} cleared for good" + (!dry && report.CanUndo ? "; files can be undone." : "."));
+        bool db = _doneDb > 0, clip = _doneClipboard > 0;
+        if (db || clip)
+        {
+            // Whole sentences per case, so each language can phrase them properly.
+            var what = db && clip ? "both" : db ? "db" : "clip";
+            var undo = !dry && report.CanUndo;
+            notes.Add((what, dry, undo) switch
+            {
+                ("both", true, _) => L.T("History and form data and clipboard history would be cleared for good."),
+                ("both", false, true) => L.T("History and form data and clipboard history were cleared for good; files can be undone."),
+                ("both", false, false) => L.T("History and form data and clipboard history were cleared for good."),
+                ("db", true, _) => L.T("History and form data would be cleared for good."),
+                ("db", false, true) => L.T("History and form data were cleared for good; files can be undone."),
+                ("db", false, false) => L.T("History and form data were cleared for good."),
+                (_, true, _) => L.T("Clipboard history would be cleared for good."),
+                (_, false, true) => L.T("Clipboard history was cleared for good; files can be undone."),
+                _ => L.T("Clipboard history was cleared for good."),
+            });
+        }
         if (_doneRegistry > 0)
-            notes.Add(dry ? "Recent items lists would be cleared, with a backup." : "Recent items lists were cleared; a backup is saved.");
+            notes.Add(dry ? L.T("Recent items lists would be cleared, with a backup.") : L.T("Recent items lists were cleared; a backup is saved."));
         return notes.Count == 0 ? null : string.Join(" ", notes);
     }
 
@@ -182,7 +206,9 @@ public sealed partial class PrivacyViewModel : PartsReviewViewModel
     {
         var running = _plan?.RunningBrowsers.Select(id => BrowserCatalog.ById(id)?.Name ?? id).ToList() ?? [];
         if (running.Count > 0)
-            InaccessibleText = $"{string.Join(" and ", running)} {(running.Count == 1 ? "is" : "are")} open. Quit {(running.Count == 1 ? "it" : "them")} and rescan to clear {(running.Count == 1 ? "its" : "their")} data.";
+            InaccessibleText = running.Count == 1
+                ? L.F("{0} is open. Quit it and rescan to clear its data.", running[0])
+                : L.F("{0} are open. Quit them and rescan to clear their data.", string.Join($" {L.T("and")} ", running));
         S.Badges.Set(ModuleId, null);
     }
 }
@@ -191,7 +217,7 @@ public sealed partial class WifiRow(WifiProfile p) : ObservableObject
 {
     public WifiProfile Profile { get; } = p;
     public string Name => Profile.Name;
-    public string Status => Profile.Connected ? "Connected now" : Profile.GroupPolicy ? "Set by your organization" : "Saved";
+    public string Status => Profile.Connected ? L.T("Connected now") : Profile.GroupPolicy ? L.T("Set by your organization") : L.T("Saved");
     public bool CanForget => !Profile.GroupPolicy;
     [ObservableProperty] bool _busy;
 }
@@ -213,12 +239,12 @@ public sealed partial class WifiPanel : ObservableObject
         {
             var list = S.IsDemo ? PrivacyDemo.Wifi : await new NetshWifi(S.Commands).ListAsync();
             Networks.ReplaceWith((list ?? []).OrderByDescending(p => p.Connected).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(p => new WifiRow(p)));
-            Message = list == null ? "Wi-Fi is not available on this PC (no adapter, or the WLAN service is off)."
-                : list.Count == 0 ? "No saved Wi-Fi networks."
-                : $"{Fmt.Count(list.Count, "saved network")}. Windows joins these automatically when they are in range. Forget the ones you no longer use, such as hotels and cafés.";
+            Message = list == null ? L.T("Wi-Fi is not available on this PC (no adapter, or the WLAN service is off).")
+                : list.Count == 0 ? L.T("No saved Wi-Fi networks.")
+                : L.F("{0}. Windows joins these automatically when they are in range. Forget the ones you no longer use, such as hotels and cafés.", Fmt.Count(list.Count, "saved network"));
             Loaded = true;
         }
-        catch (Exception ex) { Message = "Could not list Wi-Fi networks: " + ex.Message; }
+        catch (Exception ex) { Message = L.F("Could not list Wi-Fi networks: {0}", ex.Message); }
         finally { Loading = false; }
     }
 
@@ -229,15 +255,15 @@ public sealed partial class WifiPanel : ObservableObject
         var dry = S.Settings.DryRun;
         PrivilegedCommand cmd;
         try { cmd = WifiParser.ForgetCommand(row.Name); }
-        catch (ArgumentException) { S.Toasts.Error($"\"{row.Name}\" has characters that cannot be passed safely. Forget it in Settings > Network > Wi-Fi."); return; }
+        catch (ArgumentException) { S.Toasts.Error(L.F("\"{0}\" has characters that cannot be passed safely. Forget it in Settings > Network > Wi-Fi.", row.Name)); return; }
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = dry ? $"Simulate forgetting {row.Name}?" : $"Forget {row.Name}?",
-            Message = "Windows stops joining this network and deletes its saved password. You can join it again by entering the password." +
-                      (row.Profile.Connected ? " You are connected to it now, so you will be disconnected." : ""),
-            Notes = dry ? ["Dry run is on, so nothing will change.", "Would run as administrator: " + cmd.Display]
-                        : ["Windows asks for administrator permission.", "Runs: " + cmd.Display],
-            ConfirmText = dry ? "Run dry run" : "Forget network",
+            Title = dry ? L.F("Simulate forgetting {0}?", row.Name) : L.F("Forget {0}?", row.Name),
+            Message = L.T("Windows stops joining this network and deletes its saved password. You can join it again by entering the password.") +
+                      (row.Profile.Connected ? " " + L.T("You are connected to it now, so you will be disconnected.") : ""),
+            Notes = dry ? [L.T("Dry run is on, so nothing will change."), L.F("Would run as administrator: {0}", cmd.Display)]
+                        : [L.T("Windows asks for administrator permission."), L.F("Runs: {0}", cmd.Display)],
+            ConfirmText = dry ? L.T("Run dry run") : L.T("Forget network"),
             Destructive = !dry,
         });
         if (!ok) return;
@@ -259,12 +285,12 @@ public sealed partial class WifiPanel : ObservableObject
             Module = "privacy", Mode = "action", DryRun = dry, Succeeded = error == null ? 1 : 0, Failed = error == null ? 0 : 1,
             Title = $"Privacy · Forget Wi-Fi · {row.Name}", Errors = error == null ? [] : [new OperationError(row.Name, error)],
         });
-        if (dry) { S.Toasts.Show($"Dry run: {row.Name} would be forgotten. Nothing changed.", "Turn off dry run", () => S.Navigation.Go("settings")); return; }
-        if (error != null) { S.Toasts.Error($"Could not forget {row.Name}: {error}"); return; }
+        if (dry) { S.Toasts.Show(L.F("Dry run: {0} would be forgotten. Nothing changed.", row.Name), L.T("Turn off dry run"), () => S.Navigation.Go("settings")); return; }
+        if (error != null) { S.Toasts.Error(L.F("Could not forget {0}: {1}", row.Name, error == "Timed out." ? L.T(error) : error)); return; }
         Networks.Remove(row);
-        Message = Networks.Count == 0 ? "No saved Wi-Fi networks."
-            : $"{Fmt.Count(Networks.Count, "saved network")}. Windows joins these automatically when they are in range. Forget the ones you no longer use, such as hotels and cafés.";
-        S.Toasts.Show($"Forgot {row.Name}.");
+        Message = Networks.Count == 0 ? L.T("No saved Wi-Fi networks.")
+            : L.F("{0}. Windows joins these automatically when they are in range. Forget the ones you no longer use, such as hotels and cafés.", Fmt.Count(Networks.Count, "saved network"));
+        S.Toasts.Show(L.F("Forgot {0}.", row.Name));
     }
 
     [RelayCommand] void OpenSettings() => ShellActions.OpenSettings("ms-settings:network-wifisettings");
@@ -284,10 +310,11 @@ public sealed class PrivacySmartScan : ISmartScanSource
         Ui.Post(() => { PrivacyViewModel.Shared.Use(plan); PrivacyViewModel.Shared.LoadResult(plan.Result); });
         var items = plan.Result.Items;
         var browsers = items.Select(i => i.CategoryId).Where(c => c.StartsWith("browser:")).Distinct().Count();
-        var histories = items.Count(i => i.Name.StartsWith("History") || i.Name.StartsWith("Cookies"));
-        string summary = items.Count == 0 ? "No browsing traces found."
-            : $"History and cookies in {Fmt.Count(browsers, "browser")}, {Fmt.Count(items.Count(i => i.CategoryId == "recent"), "recent items list")}." +
-              (plan.RunningBrowsers.Count > 0 ? " Some browsers are open." : "");
+        // Row names are in the UI language: compare with the same translation.
+        var histories = items.Count(i => i.Name.StartsWith(L.T("History")) || i.Name.StartsWith(L.T("Cookies")));
+        string summary = items.Count == 0 ? L.T("No browsing traces found.")
+            : L.F("History and cookies in {0}, {1}.", Fmt.Count(browsers, "browser"), Fmt.Count(items.Count(i => i.CategoryId == "recent"), "recent items list")) +
+              (plan.RunningBrowsers.Count > 0 ? " " + L.T("Some browsers are open.") : "");
         return (SmartScanFinding?)new SmartScanFinding(ModuleId, "Privacy", summary, plan.Result.TotalBytes, items.Count, [], histories > 0);
     }, ct);
 }

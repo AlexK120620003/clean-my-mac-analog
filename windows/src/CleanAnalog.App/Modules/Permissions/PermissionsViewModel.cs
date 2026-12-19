@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CleanAnalog.App.Modules.Common;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Permissions;
 using CleanAnalog.Platform.Permissions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,10 +15,10 @@ public sealed class PermissionLine
     public required string Title { get; init; }
     public string? Sub { get; init; }
     public required ConsentDecision Decision { get; init; }
-    public string DecisionText => ConsentStore.DecisionLabel(Decision);
+    public string DecisionText => L.T(ConsentStore.DecisionLabel(Decision));
     public bool Allowed => Decision == ConsentDecision.Allowed;
     public DateTimeOffset? LastUsed { get; init; }
-    public string LastUsedText => InUse ? "In use now" : LastUsed is { } d ? "Last used " + Fmt.Relative(d).ToLowerInvariant() : "Not used yet";
+    public string LastUsedText => InUse ? L.T("In use now") : LastUsed is { } d ? L.F("Last used {0}", Fmt.Relative(d).ToLower(L.Culture)) : L.T("Not used yet");
     public bool InUse { get; init; }
     public bool Missing { get; init; }
     public required string SettingsUri { get; init; }
@@ -32,11 +33,13 @@ public sealed class PermissionGroup
     public string? SettingsUri { get; init; }
     public string? SettingsLabel { get; init; }
     public bool Sensitive { get; init; }
+    /// <summary>Capability id when grouped by permission (for ordering; titles are translated).</summary>
+    public string? CapabilityId { get; init; }
     public bool HasSettings => SettingsUri != null;
     public required IReadOnlyList<PermissionLine> Lines { get; init; }
     /// <summary>What a line is: an app (grouped by permission) or a permission (grouped by app).</summary>
     public string LineNoun { get; init; } = "app";
-    public string CountText => $"{Lines.Count(l => l.Allowed)} of {Fmt.Count(Lines.Count, LineNoun)} allowed";
+    public string CountText => L.F("{0} of {1} allowed", Lines.Count(l => l.Allowed), Fmt.Count(Lines.Count, LineNoun));
 }
 
 /// <summary>App Permissions (spec 22): which apps may use the camera, microphone, location and more. Read-only; changes happen in Settings.</summary>
@@ -82,18 +85,18 @@ public sealed partial class PermissionsViewModel : ObservableObject
             _snapshot = await Task.Run(() => ConsentStore.Build(reader.Read(), exists));
             var e = _snapshot.Entries;
             var sensitiveAllowed = e.Where(x => x.Capability.Sensitive && x.Decision == ConsentDecision.Allowed).Select(x => x.AppKey).Distinct().Count();
-            var inUse = e.Where(x => x.InUse).Select(x => x.Capability.Title).Distinct().ToList();
-            Summary = $"{Fmt.Count(sensitiveAllowed, "app")} may use the camera, microphone, location or other sensitive data." +
-                      (inUse.Count > 0 ? $" In use now: {string.Join(", ", inUse)}." : "") +
-                      (e.Any(x => x.Missing) ? " Some entries belong to apps that are no longer on this PC." : "");
-            StatusText = $"Read {Fmt.Ago(DateTimeOffset.Now)}" + (S.IsDemo ? " · demo data" : "");
+            var inUse = e.Where(x => x.InUse).Select(x => L.T(x.Capability.Title)).Distinct().ToList();
+            Summary = L.F("{0} may use the camera, microphone, location or other sensitive data.", Fmt.Count(sensitiveAllowed, "app")) +
+                      (inUse.Count > 0 ? " " + L.F("In use now: {0}.", string.Join(", ", inUse)) : "") +
+                      (e.Any(x => x.Missing) ? " " + L.T("Some entries belong to apps that are no longer on this PC.") : "");
+            StatusText = L.F("Read {0}", Fmt.Ago(DateTimeOffset.Now)) + (S.IsDemo ? " · " + L.T("demo data") : "");
             State = ScreenState.Results;
             Refresh();
         }
         catch (Exception ex)
         {
             State = _snapshot == null ? ScreenState.NotScanned : ScreenState.Results;
-            S.Toasts.Error("Could not read app permissions: " + ex.Message);
+            S.Toasts.Error(L.F("Could not read app permissions: {0}", ex.Message));
         }
     }
 
@@ -103,7 +106,8 @@ public sealed partial class PermissionsViewModel : ObservableObject
         IEnumerable<AppPermission> list = _snapshot.Entries;
         if (OnlyAllowed) list = list.Where(e => e.Decision == ConsentDecision.Allowed);
         if (!string.IsNullOrWhiteSpace(Filter))
-            list = list.Where(e => e.AppName.Contains(Filter, StringComparison.OrdinalIgnoreCase) || e.Capability.Title.Contains(Filter, StringComparison.OrdinalIgnoreCase));
+            list = list.Where(e => e.AppName.Contains(Filter, StringComparison.OrdinalIgnoreCase) || e.Capability.Title.Contains(Filter, StringComparison.OrdinalIgnoreCase)
+                                  || L.T(e.Capability.Title).Contains(Filter, StringComparison.OrdinalIgnoreCase));
         var entries = list.ToList();
         Groups.ReplaceWith(ByApp ? GroupByApp(entries) : GroupByPermission(entries));
         OnPropertyChanged(nameof(NothingMatches));
@@ -118,23 +122,23 @@ public sealed partial class PermissionsViewModel : ObservableObject
                 var cap = g.First().Capability;
                 string? sub = null;
                 if (switches.TryGetValue(cap.Id, out var sw))
-                    sub = sw.Global == ConsentDecision.Denied ? "Turned off for all apps on this PC."
-                        : sw.DesktopApps == ConsentDecision.Denied ? "On for Store apps; off for desktop apps."
-                        : "On for this PC. Each app below has its own switch.";
+                    sub = sw.Global == ConsentDecision.Denied ? L.T("Turned off for all apps on this PC.")
+                        : sw.DesktopApps == ConsentDecision.Denied ? L.T("On for Store apps; off for desktop apps.")
+                        : L.T("On for this PC. Each app below has its own switch.");
                 return new PermissionGroup
                 {
-                    Title = cap.Title, Subtitle = sub, SettingsUri = cap.SettingsUri, SettingsLabel = $"Open {cap.Title} in Settings",
-                    Glyph = Glyph(cap.Id), Sensitive = cap.Sensitive,
+                    Title = L.T(cap.Title), Subtitle = sub, SettingsUri = cap.SettingsUri, SettingsLabel = L.F("Open {0} in Settings", L.T(cap.Title)),
+                    Glyph = Glyph(cap.Id), Sensitive = cap.Sensitive, CapabilityId = cap.Id,
                     Lines = g.OrderByDescending(e => e.InUse).ThenByDescending(e => e.Decision == ConsentDecision.Allowed).ThenByDescending(e => e.LastUsed).ThenBy(e => e.AppName)
                         .Select(e => new PermissionLine
                         {
-                            Title = e.AppName, Sub = e.Desktop ? (e.Missing ? "Desktop app, no longer on this PC" : "Desktop app") : "Store app",
+                            Title = e.AppName, Sub = e.Desktop ? (e.Missing ? L.T("Desktop app, no longer on this PC") : L.T("Desktop app")) : L.T("Store app"),
                             Decision = e.Decision, LastUsed = e.LastUsed, InUse = e.InUse, Missing = e.Missing, SettingsUri = cap.SettingsUri, ExePath = e.ExePath,
                         }).ToList(),
                 };
             })
             .OrderByDescending(g => g.Sensitive)
-            .ThenBy(g => Order(g.Title));
+            .ThenBy(g => Order(g.CapabilityId));
     }
 
     static IEnumerable<PermissionGroup> GroupByApp(List<AppPermission> entries) =>
@@ -145,21 +149,21 @@ public sealed partial class PermissionsViewModel : ObservableObject
                 return new PermissionGroup
                 {
                     Title = f.AppName,
-                    Subtitle = f.Desktop ? (f.Missing ? "Desktop app, no longer on this PC: " : "Desktop app: ") + f.ExePath : "Store app",
+                    Subtitle = f.Desktop ? (f.Missing ? L.F("Desktop app, no longer on this PC: {0}", f.ExePath) : L.F("Desktop app: {0}", f.ExePath)) : L.T("Store app"),
                     Glyph = f.Desktop ? "\uE7C4" : "\uE719",
                     LineNoun = "permission",
-                    Lines = g.OrderByDescending(e => e.InUse).ThenByDescending(e => e.Decision == ConsentDecision.Allowed).ThenBy(e => e.Capability.Title)
+                    Lines = g.OrderByDescending(e => e.InUse).ThenByDescending(e => e.Decision == ConsentDecision.Allowed).ThenBy(e => L.T(e.Capability.Title), StringComparer.CurrentCultureIgnoreCase)
                         .Select(e => new PermissionLine
                         {
-                            Title = e.Capability.Title, Decision = e.Decision, LastUsed = e.LastUsed, InUse = e.InUse, Missing = e.Missing, SettingsUri = e.Capability.SettingsUri,
+                            Title = L.T(e.Capability.Title), Decision = e.Decision, LastUsed = e.LastUsed, InUse = e.InUse, Missing = e.Missing, SettingsUri = e.Capability.SettingsUri,
                         }).ToList(),
                 };
             })
             .OrderByDescending(g => g.Lines.Any(l => l.InUse)).ThenByDescending(g => g.Lines.Count(l => l.Allowed)).ThenBy(g => g.Title, StringComparer.OrdinalIgnoreCase);
 
-    static int Order(string title)
+    static int Order(string? capabilityId)
     {
-        var i = ConsentStore.Capabilities.ToList().FindIndex(c => c.Title == title);
+        var i = ConsentStore.Capabilities.ToList().FindIndex(c => string.Equals(c.Id, capabilityId, StringComparison.OrdinalIgnoreCase));
         return i < 0 ? 999 : i;
     }
 
