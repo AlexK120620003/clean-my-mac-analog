@@ -145,8 +145,33 @@ public sealed class BadgeStore : ObservableObject
 
 public static class ShellActions
 {
+    // Demo mode shows made-up data: nothing here may open, show or copy anything on the real PC.
+    // Only paths inside the demo sandbox (DataDir\Demo) can still be revealed or opened.
+    static bool DemoBlocks(string? path, string action)
+    {
+        var s = AppServices.Current;
+        if (s == null || !s.IsDemo) return false;
+        if (path != null && InDemoSandbox(s, path)) return false;
+        s.Toasts.Show($"Demo: would {action}. Nothing on this PC was touched.");
+        return true;
+    }
+
+    static bool InDemoSandbox(AppServices s, string path)
+    {
+        try
+        {
+            if (!Path.IsPathFullyQualified(path)) return false;
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(s.DataDir, "Demo"))) + Path.DirectorySeparatorChar;
+            return Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
+    }
+
+    static string Short(string text) => text.Length > 70 ? text[..67] + "…" : text;
+
     public static void Reveal(string path)
     {
+        if (DemoBlocks(path, $"show {Short(path)} in Explorer")) return;
         try
         {
             if (File.Exists(path) || Directory.Exists(path))
@@ -159,14 +184,20 @@ public static class ShellActions
 
     public static void Open(string pathOrUrl)
     {
+        if (DemoBlocks(pathOrUrl, $"open {Short(pathOrUrl)}")) return;
         try { Process.Start(new ProcessStartInfo(pathOrUrl) { UseShellExecute = true }); } catch { }
     }
 
     /// <summary>Opens a Settings page: "ms-settings:privacy-webcam".</summary>
-    public static void OpenSettings(string uri) => Open(uri);
+    public static void OpenSettings(string uri)
+    {
+        if (DemoBlocks(null, $"open {Short(uri)}")) return;
+        Open(uri);
+    }
 
     public static void CopyText(string text)
     {
+        if (DemoBlocks(null, $"copy “{Short(text)}”")) return;
         try { Clipboard.SetText(text); AppServices.Current.Toasts.Show("Copied."); } catch { }
     }
 }

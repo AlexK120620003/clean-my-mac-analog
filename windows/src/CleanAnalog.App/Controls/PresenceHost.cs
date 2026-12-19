@@ -37,6 +37,15 @@ public sealed class PresenceHost : ContentControl
 
     UIElement? Card => Surface ?? Content as UIElement;
 
+    // The content binds to the value ("Message"), never to the host's own DataContext (the service).
+    // A local DataContext stops it inheriting the service while nothing is shown, which
+    // otherwise logs binding errors at every start.
+    protected override void OnContentChanged(object oldContent, object newContent)
+    {
+        base.OnContentChanged(oldContent, newContent);
+        if (newContent is FrameworkElement fe) fe.DataContext = Value;
+    }
+
     void OnValueChanged(object? old, object? now)
     {
         var child = Content as FrameworkElement;

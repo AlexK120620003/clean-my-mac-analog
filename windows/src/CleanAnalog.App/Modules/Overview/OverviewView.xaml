@@ -6,7 +6,6 @@
              xmlns:o="clr-namespace:CleanAnalog.App.Modules.Overview">
     <UserControl.Resources>
         <t:VisibleConverter x:Key="Vis" />
-        <t:ResourceBrushConverter x:Key="Brush" />
         <t:FractionWidthConverter x:Key="FracW" />
 
         <Style x:Key="StatLabel" TargetType="TextBlock" BasedOn="{StaticResource Text.Caption}">
@@ -150,7 +149,7 @@
                                     </StackPanel>
                                 </Grid>
                                 <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Style="{StaticResource Text.Headline}" FontSize="18" Text="{Binding Grade}" Foreground="{Binding GradeBrush, Converter={StaticResource Brush}}" />
+                                    <TextBlock Style="{StaticResource Text.Headline}" FontSize="18" Text="{Binding Grade}" t:Res.Foreground="{Binding GradeBrush}" />
                                     <TextBlock Style="{StaticResource Text.Caption}" Text="out of 100" />
                                 </StackPanel>
                             </Grid>
@@ -233,7 +232,7 @@
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <Ellipse Width="9" Height="9" Fill="{Binding BrushKey, Converter={StaticResource Brush}}" VerticalAlignment="Center"
+                                                    <Ellipse Width="9" Height="9" t:Res.Fill="{Binding BrushKey}" VerticalAlignment="Center"
                                                              Stroke="{DynamicResource SeparatorStrong}" StrokeThickness="0.5" />
                                                     <TextBlock Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding Title}" Margin="8,0,8,0" />
                                                     <TextBlock Grid.Column="2" Style="{StaticResource Text.Secondary}" Text="{Binding SizeText}" />
@@ -265,7 +264,7 @@
                                                 </StackPanel>
                                                 <Grid Grid.Column="2" x:Name="Track" Height="6" VerticalAlignment="Center">
                                                     <Border Background="{DynamicResource FillTrack}" CornerRadius="3" />
-                                                    <Border Background="{Binding BrushKey, Converter={StaticResource Brush}}" CornerRadius="3" HorizontalAlignment="Left">
+                                                    <Border t:Res.Background="{Binding BrushKey}" CornerRadius="3" HorizontalAlignment="Left">
                                                         <Border.Width>
                                                             <MultiBinding Converter="{StaticResource FracW}">
                                                                 <Binding Path="UsedFraction" />
@@ -303,7 +302,7 @@
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource StatLabel}" Text="Memory pressure" />
                                     <StackPanel Orientation="Horizontal">
-                                        <Ellipse Width="8" Height="8" Fill="{Binding MemoryBrush, Converter={StaticResource Brush}}" VerticalAlignment="Center" Margin="0,2,6,0" />
+                                        <Ellipse Width="8" Height="8" t:Res.Fill="{Binding MemoryBrush}" VerticalAlignment="Center" Margin="0,2,6,0" />
                                         <TextBlock Style="{StaticResource Text.Headline}" Text="{Binding MemoryValue}" />
                                     </StackPanel>
                                     <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding MemoryDetail}" TextWrapping="Wrap" TextTrimming="None" />
@@ -311,7 +310,7 @@
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Style="{StaticResource StatLabel}" Text="{Binding FreeLabel}" />
                                     <StackPanel Orientation="Horizontal">
-                                        <Ellipse Width="8" Height="8" Fill="{Binding FreeBrush, Converter={StaticResource Brush}}" VerticalAlignment="Center" Margin="0,2,6,0" />
+                                        <Ellipse Width="8" Height="8" t:Res.Fill="{Binding FreeBrush}" VerticalAlignment="Center" Margin="0,2,6,0" />
                                         <TextBlock Style="{StaticResource Text.Headline}" Text="{Binding FreeValue}" />
                                     </StackPanel>
                                     <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding FreeDetail}" />

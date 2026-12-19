@@ -55,19 +55,20 @@ public sealed class InvertBoolConverter : IValueConverter
 }
 
 /// <summary>Risk → brush key. Parameter "soft" gives the tinted background.</summary>
-public sealed class RiskBrushConverter : IValueConverter
+/// <remarks>Returns the key, not the brush: bind it through <see cref="Res"/> (t:Res.Foreground) so the
+/// colour follows a live light/dark switch.</remarks>
+public sealed class RiskKeyConverter : IValueConverter
 {
     public object? Convert(object value, Type t, object p, CultureInfo c)
     {
         if (value is not Risk r) return null;
         var soft = p as string == "soft";
-        var key = r switch
+        return r switch
         {
             Risk.Safe => soft ? "RiskSafeSoft" : "RiskSafe",
             Risk.Review => soft ? "RiskReviewSoft" : "RiskReview",
             _ => soft ? "RiskCautionSoft" : "RiskCaution",
         };
-        return Application.Current.TryFindResource(key) as Brush;
     }
     public object ConvertBack(object v, Type t, object p, CultureInfo c) => Binding.DoNothing;
 }
@@ -94,14 +95,6 @@ public sealed class RiskLabelConverter : IValueConverter
 public sealed class GlyphConverter : IValueConverter
 {
     public object Convert(object value, Type t, object p, CultureInfo c) => Icons.For(value as string);
-    public object ConvertBack(object v, Type t, object p, CultureInfo c) => Binding.DoNothing;
-}
-
-/// <summary>Brush resource key string → brush.</summary>
-public sealed class ResourceBrushConverter : IValueConverter
-{
-    public object? Convert(object value, Type t, object p, CultureInfo c) =>
-        value is string key ? Application.Current.TryFindResource(key) as Brush : null;
     public object ConvertBack(object v, Type t, object p, CultureInfo c) => Binding.DoNothing;
 }
 

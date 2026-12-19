@@ -6,7 +6,6 @@
              xmlns:m="clr-namespace:CleanAnalog.App.Modules.Monitor">
     <UserControl.Resources>
         <t:VisibleConverter x:Key="Vis" />
-        <t:ResourceBrushConverter x:Key="Brush" />
         <t:InvertBoolConverter x:Key="Not" />
 
         <Style x:Key="CardTitle" TargetType="StackPanel">
@@ -74,7 +73,7 @@
                             </StackPanel>
                             <Border HorizontalAlignment="Right" CornerRadius="10" Padding="8,2" Background="{DynamicResource FillTrack}">
                                 <StackPanel Orientation="Horizontal">
-                                    <Ellipse Width="7" Height="7" Fill="{Binding MemBrush, Converter={StaticResource Brush}}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <Ellipse Width="7" Height="7" t:Res.Fill="{Binding MemBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                     <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding MemPressure, StringFormat='Pressure: {0}'}" />
                                 </StackPanel>
                             </Border>

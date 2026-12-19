@@ -10,7 +10,6 @@
         FontFamily="{StaticResource UiFont}" TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
     <Window.Resources>
         <t:VisibleConverter x:Key="Vis" />
-        <t:ResourceBrushConverter x:Key="Brush" />
 
         <Style x:Key="RowButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
@@ -45,7 +44,7 @@
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Detail}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse Width="7" Height="7" Fill="{Binding DotBrush, Converter={StaticResource Brush}}" Margin="0,1,7,0" VerticalAlignment="Center" />
+                        <Ellipse Width="7" Height="7" t:Res.Fill="{Binding DotBrush}" Margin="0,1,7,0" VerticalAlignment="Center" />
                         <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Value}" />
                         <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE76C;" FontSize="9" Margin="8,1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}" />
                     </StackPanel>
@@ -60,7 +59,7 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="13" />
                             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Title}" Margin="6,0,0,0" VerticalAlignment="Center" />
-                            <Ellipse Width="6" Height="6" Fill="{Binding DotBrush, Converter={StaticResource Brush}}" Margin="6,1,0,0" VerticalAlignment="Center" />
+                            <Ellipse Width="6" Height="6" t:Res.Fill="{Binding DotBrush}" Margin="6,1,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource Text.Headline}" Margin="0,6,0,0" Text="{Binding Value}" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Detail}" />
@@ -105,7 +104,7 @@
                     </Grid>
                     <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Text.Headline}" FontSize="17" Text="{Binding Grade}" Foreground="{Binding GradeBrush, Converter={StaticResource Brush}}" />
+                            <TextBlock Style="{StaticResource Text.Headline}" FontSize="17" Text="{Binding Grade}" t:Res.Foreground="{Binding GradeBrush}" />
                             <TextBlock Style="{StaticResource Text.Caption}" Text="health" Margin="6,0,0,1" VerticalAlignment="Bottom" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding FactorsText}" TextWrapping="Wrap" TextTrimming="None" Margin="0,2,0,0" />
@@ -157,7 +156,7 @@
                                         <ColumnDefinition Width="16" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Ellipse Width="8" Height="8" Fill="{Binding Brush, Converter={StaticResource Brush}}" VerticalAlignment="Top" Margin="0,5,0,0" />
+                                    <Ellipse Width="8" Height="8" t:Res.Fill="{Binding Brush}" VerticalAlignment="Top" Margin="0,5,0,0" />
                                     <StackPanel Grid.Column="1">
                                         <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Title}" />
                                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Detail}" TextWrapping="Wrap" TextTrimming="None" />

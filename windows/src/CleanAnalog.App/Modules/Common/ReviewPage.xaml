@@ -10,7 +10,6 @@
         <t:BytesConverter x:Key="Bytes" />
         <t:RelativeDateConverter x:Key="Rel" />
         <t:VisibleConverter x:Key="Vis" />
-        <t:RiskBrushConverter x:Key="RiskBrush" />
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
