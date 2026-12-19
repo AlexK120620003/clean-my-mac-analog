@@ -7,5 +7,7 @@ public partial class OverviewView : UserControl
     public OverviewView()
     {
         InitializeComponent();
+        DataContext = OverviewViewModel.Shared;
+        IsVisibleChanged += (_, e) => { if (e.NewValue is true) OverviewViewModel.Shared.Activated(); };
     }
 }

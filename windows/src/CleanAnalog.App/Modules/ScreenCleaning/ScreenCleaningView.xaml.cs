@@ -7,5 +7,6 @@ public partial class ScreenCleaningView : UserControl
     public ScreenCleaningView()
     {
         InitializeComponent();
+        DataContext = ScreenCleaningViewModel.Shared;
     }
 }
