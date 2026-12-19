@@ -1,7 +1,19 @@
 <UserControl x:Class="CleanAnalog.App.Modules.Leftovers.LeftoversView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:common="clr-namespace:CleanAnalog.App.Modules.Common">
-    <!-- Placeholder: replace with the real screen. -->
-    <common:PlaceholderPage Title="Leftovers" />
+             xmlns:common="clr-namespace:CleanAnalog.App.Modules.Common"
+             xmlns:local="clr-namespace:CleanAnalog.App.Modules.Leftovers">
+    <common:ReviewPage>
+        <common:ReviewPage.Toolbar>
+            <Border Style="{StaticResource Callout}" Background="{DynamicResource RiskReviewSoft}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" Foreground="{DynamicResource RiskReview}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                    <TextBlock Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" TextTrimming="None" Text="{x:Static local:LeftoversViewModel.Caution}" />
+                </StackPanel>
+            </Border>
+        </common:ReviewPage.Toolbar>
+        <common:ReviewPage.BottomActions>
+            <Button Style="{StaticResource Button.Link}" Content="Open Installed apps" Click="OpenApps_Click" VerticalAlignment="Center" />
+        </common:ReviewPage.BottomActions>
+    </common:ReviewPage>
 </UserControl>
