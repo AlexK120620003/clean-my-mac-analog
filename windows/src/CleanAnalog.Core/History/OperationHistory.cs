@@ -107,7 +107,7 @@ public static class OperationHistory
     /// <summary>"Dry run", "Recycle Bin", "Deleted", "Gmail" or "Action".</summary>
     public static string Destination(OperationRecord r)
     {
-        if (r.DryRun) return L.T("Dry run");
+        if (r.DryRun) return L.T("Dry run", "tag");
         if (r.Module == "email") return "Gmail";
         return L.T(r.Mode switch { "trash" => "Recycle Bin", "delete" => "Deleted", _ => "Action" });
     }

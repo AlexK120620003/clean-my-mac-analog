@@ -11,6 +11,7 @@
     "cleanup rule": "правило очистки|правила очистки|правил очистки"
   },
   "texts": {
+    "tag|Dry run": "Пробный",
     // ----- module titles (every screen) -----
     "Smart Scan": "Умная проверка",
     "System Junk": "Системный мусор",

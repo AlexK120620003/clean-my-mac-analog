@@ -221,7 +221,7 @@
                                                     <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                                                                VerticalAlignment="Center" ToolTip="{Binding Summary}" />
                                                     <Border Grid.Column="1" Style="{StaticResource Tag}" Background="{DynamicResource AccentSoft}" Visibility="{Binding IsDryRun, Converter={StaticResource Vis}}">
-                                                        <TextBlock Style="{StaticResource TagText}" Text="{l:T 'Dry run'}" Foreground="{DynamicResource AccentText}" />
+                                                        <TextBlock Style="{StaticResource TagText}" Text="{l:T 'Dry run', Context=tag}" Foreground="{DynamicResource AccentText}" />
                                                     </Border>
                                                     <Border Grid.Column="2" Style="{StaticResource Tag}" Background="{DynamicResource RiskReviewSoft}" Visibility="{Binding IsDelete, Converter={StaticResource Vis}}">
                                                         <TextBlock Style="{StaticResource TagText}" Text="{l:T 'Deleted'}" Foreground="{DynamicResource RiskReview}" />

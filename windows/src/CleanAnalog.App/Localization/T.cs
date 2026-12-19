@@ -22,19 +22,22 @@ public sealed class TExtension : MarkupExtension
     [ConstructorArgument("text")]
     public string Text { get; set; } = "";
 
+    /// <summary>Optional context for words with two meanings: looks up "context|text" first (see L.T(text, context)).</summary>
+    public string? Context { get; set; }
+
     public override object ProvideValue(IServiceProvider sp)
     {
         var target = sp.GetService(typeof(IProvideValueTarget)) as IProvideValueTarget;
         bool canBind = target?.TargetProperty is DependencyProperty
             || target?.TargetObject is Setter
             || target?.TargetObject?.GetType().FullName == "System.Windows.SharedDp"; // inside a template
-        if (!canBind) return L.T(Text);
+        if (!canBind) return Context == null ? L.T(Text) : L.T(Text, Context);
         var binding = new Binding(nameof(LocSource.Version))
         {
             Source = LocSource.Instance,
             Mode = BindingMode.OneWay,
             Converter = TextConverter.Instance,
-            ConverterParameter = Text,
+            ConverterParameter = Context == null ? Text : new[] { Text, Context },
         };
         return binding.ProvideValue(sp);
     }
@@ -42,7 +45,7 @@ public sealed class TExtension : MarkupExtension
     sealed class TextConverter : IValueConverter
     {
         public static readonly TextConverter Instance = new();
-        public object Convert(object value, Type t, object p, CultureInfo c) => L.T(p as string ?? "");
+        public object Convert(object value, Type t, object p, CultureInfo c) => p is string[] { Length: 2 } a ? L.T(a[0], a[1]) : L.T(p as string ?? "");
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => Binding.DoNothing;
     }
 }
