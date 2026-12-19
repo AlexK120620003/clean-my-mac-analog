@@ -109,6 +109,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         Appearance = new ChoiceGroup(v => Change(() => Set.Appearance = (Appearance)v))
             .Add("System", Core.Settings.Appearance.System).Add("Light", Core.Settings.Appearance.Light).Add("Dark", Core.Settings.Appearance.Dark);
+        Animations = new ChoiceGroup(v => { if (!_loading) Theme.Motion.Mode = (Theme.MotionMode)v; })
+            .Add("Match Windows", Theme.MotionMode.System).Add("Always", Theme.MotionMode.On).Add("Off", Theme.MotionMode.Off);
         Navigation = new ChoiceGroup(v => Change(() => Set.Navigation = (NavigationStyle)v))
             .Add("Sidebar", NavigationStyle.Sidebar, "\uE700").Add("Tabs", NavigationStyle.Tabs, "\uE8A9").Add("Dock", NavigationStyle.Dock, "\uE8FC");
         TrayStyle = new ChoiceGroup(v => Change(() => Set.TrayStyle = (TrayStyle)v))
@@ -137,6 +139,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // ----- choices -----
     public ChoiceGroup Appearance { get; }
+    /// <summary>Animations: follow Windows' "Animation effects", always on, or off (stored in module state).</summary>
+    public ChoiceGroup Animations { get; }
     public ChoiceGroup Navigation { get; }
     public ChoiceGroup TrayStyle { get; }
     public ChoiceGroup DiskHistoryStyle { get; }
@@ -333,6 +337,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         try
         {
             Appearance.Show(Set.Appearance);
+            Animations.Show(Theme.Motion.Mode);
             Navigation.Show(Set.Navigation);
             TrayStyle.Show(Set.TrayStyle);
             DiskHistoryStyle.Show(Set.DiskHistoryStyle);

@@ -113,6 +113,16 @@
                         <Border Style="{StaticResource Line}" />
                         <Grid Margin="0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE945;" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Animations" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="Match Windows follows Settings &gt; Accessibility &gt; Animation effects. Hover effects change after a restart." />
+                            </StackPanel>
+                            <ContentPresenter Grid.Column="2" Content="{Binding Animations}" ContentTemplate="{StaticResource Segments}" VerticalAlignment="Center" />
+                        </Grid>
+                        <Border Style="{StaticResource Line}" />
+                        <Grid Margin="0,10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE8A9;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Style="{StaticResource RowTitle}" Text="Navigation" />
