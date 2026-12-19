@@ -135,6 +135,29 @@ public sealed record PrivilegedCommand
             "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('" + CheckProgramFolder(folder) +
             "', 'OnlyErrorDialogs', 'SendToRecycleBin')");
 
+    // ----- Uninstaller: CleanAnalog's own helper (Install Tracker v2, deletion at restart) -----
+
+    /// <summary>
+    /// Starts Install Tracker v2 (event tracing of a setup). Only CleanAnalog.Tracer.exe next to
+    /// CleanAnalog.exe, writing a .jsonl log inside CleanAnalog's data folder; it stops on the named
+    /// event, when the setup's processes end, or when <paramref name="appPid"/> exits.
+    /// </summary>
+    public static PrivilegedCommand StartInstallTracer(string tracerExe, string outputFile, string stopEventName, string userSid, int appPid) =>
+        new("install-tracer", Apps.HelperArgs.CheckExe(tracerExe, AppContext.BaseDirectory), "trace",
+            "--out", Apps.HelperArgs.CheckDataFile(outputFile, Apps.HelperArgs.DefaultDataDir, ".jsonl"),
+            "--stop", Apps.HelperArgs.CheckEventName(stopEventName), "--sid", Apps.HelperArgs.CheckSid(userSid),
+            "--app-pid", Apps.HelperArgs.CheckPid(appPid).ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>Schedules the files in a list CleanAnalog wrote for deletion at the next restart (MoveFileEx). Permanent.</summary>
+    public static PrivilegedCommand ScheduleDeleteAtRestart(string helperExe, string listFile) =>
+        new("reboot-delete-add", Apps.HelperArgs.CheckExe(helperExe, AppContext.BaseDirectory), "pending-add",
+            "--list", Apps.HelperArgs.CheckDataFile(listFile, Apps.HelperArgs.DefaultDataDir, ".json"));
+
+    /// <summary>Removes only those entries from PendingFileRenameOperations again.</summary>
+    public static PrivilegedCommand CancelDeleteAtRestart(string helperExe, string listFile) =>
+        new("reboot-delete-cancel", Apps.HelperArgs.CheckExe(helperExe, AppContext.BaseDirectory), "pending-remove",
+            "--list", Apps.HelperArgs.CheckDataFile(listFile, Apps.HelperArgs.DefaultDataDir, ".json"));
+
     /// <summary>A file CleanAnalog wrote: fully qualified, the right extension, no quotes.</summary>
     static string CheckFile(string p, string ext)
     {

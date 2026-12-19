@@ -127,6 +127,19 @@
                         <Button Grid.Column="1" Style="{StaticResource Button.Danger}" Content="Uninstall all…" Command="{Binding BatchUninstallCommand}" Padding="14,6" />
                     </Grid>
                 </Border>
+                <Border Style="{StaticResource Callout}" Margin="28,0,28,10" Background="{DynamicResource RiskReviewSoft}" Visibility="{Binding HasPendingRestart, Converter={StaticResource Vis}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE777;" Foreground="{DynamicResource RiskReview}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding PendingRestartText}" TextWrapping="Wrap" TextTrimming="None" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource Button.Secondary}" Content="Cancel deletion…" Command="{Binding CancelRestartDeletesCommand}" Padding="14,6" Margin="12,0,0,0" />
+                    </Grid>
+                </Border>
             </StackPanel>
 
             <Grid Grid.Row="2" Margin="20,0,20,0">

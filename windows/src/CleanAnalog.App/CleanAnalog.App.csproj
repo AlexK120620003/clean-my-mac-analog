@@ -13,6 +13,8 @@
   <ItemGroup>
     <ProjectReference Include="..\CleanAnalog.Core\CleanAnalog.Core.csproj" />
     <ProjectReference Include="..\CleanAnalog.Platform\CleanAnalog.Platform.csproj" />
+    <!-- The elevated helper (Install Tracker v2, deletion at restart) must sit next to CleanAnalog.exe. -->
+    <ProjectReference Include="..\CleanAnalog.Tracer\CleanAnalog.Tracer.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />

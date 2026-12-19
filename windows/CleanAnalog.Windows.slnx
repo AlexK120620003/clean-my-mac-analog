@@ -3,6 +3,7 @@
     <Project Path="src/CleanAnalog.App/CleanAnalog.App.csproj" />
     <Project Path="src/CleanAnalog.Core/CleanAnalog.Core.csproj" />
     <Project Path="src/CleanAnalog.Platform/CleanAnalog.Platform.csproj" />
+    <Project Path="src/CleanAnalog.Tracer/CleanAnalog.Tracer.csproj" />
     <Project Path="src/cleanctl/cleanctl.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -381,6 +381,10 @@ public static class AppsDemo
                 case "firewall-remove" when Quoted(script, "Name") is { } id:
                     reg.DeleteValue(RegHive.LocalMachine, FirewallRule.RulesPath, id, RegView.Registry64);
                     return new CommandResult(0, "", "");
+                case "reboot-delete-add" when command.Args.Count >= 3:
+                    return AppsDemoTracing.RebootDeletes(reg, command.Args[2], add: true);
+                case "reboot-delete-cancel" when command.Args.Count >= 3:
+                    return AppsDemoTracing.RebootDeletes(reg, command.Args[2], add: false);
                 case "firewall-add":
                 {
                     var program = Quoted(script, "Program");
@@ -429,6 +433,9 @@ public static class AppsDemo
             });
             reg.Key(RegHive.CurrentUser, @"Software\NotepadNext\NotepadNext", values: new Dictionary<string, object?> { ["Theme"] = "Light" });
             reg.Key(RegHive.CurrentUser, @"Software\Classes\NotepadNext.txt\shell\open\command", values: new Dictionary<string, object?> { [""] = $"\"{exe}\" \"%1\"" });
+            // Values in keys that already existed (Install Tracker v2 records them one by one).
+            reg.Key(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Run", values: new Dictionary<string, object?> { ["NotepadNextTray"] = $"\"{exe}\" --tray" });
+            reg.Key(RegHive.CurrentUser, @"Software\Classes\.txt\OpenWithProgids", values: new Dictionary<string, object?> { ["NotepadNext.txt"] = "" });
             return (0, null);
         }
     }

@@ -63,6 +63,12 @@ public sealed class TraceActions
     public required Func<SafetyPolicy> Policy { get; init; }
     /// <summary>Where backups go: one subfolder per removal.</summary>
     public required string BackupRoot { get; init; }
+    /// <summary>
+    /// Optional read-only check: true when a file (or a file inside a folder) is open in another
+    /// program. Such items are not moved half-way; they are reported as in use, so they can be
+    /// closed or removed at the next restart.
+    /// </summary>
+    public Func<string, bool>? InUse { get; init; }
 }
 
 /// <summary>
@@ -74,7 +80,11 @@ public sealed class TraceActions
 public sealed class TraceRemover(TraceActions a)
 {
     public const string ModuleId = "uninstaller";
+    /// <summary>The error of an item that is open in another program (the same text SafeRemover uses).</summary>
+    public const string InUseMessage = "In use by another program";
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public static bool IsInUse(TraceOutcome o) => !o.Done && o.Error != null && o.Error.StartsWith(InUseMessage, StringComparison.Ordinal);
 
     public async Task<TraceRemovalReport> RemoveAsync(IReadOnlyList<AppTrace> traces, bool dryRun, string title, CancellationToken ct = default)
     {
@@ -85,8 +95,9 @@ public sealed class TraceRemover(TraceActions a)
             if (t.IsProtected) outcomes.Add(new(t, false, "Protected: " + t.ProtectedReason));
             else todo.Add(t);
         }
-        // Keys below another selected key go with it.
-        todo = todo.Where(t => t.Key == null || !todo.Any(o => o != t && o.Key != null && !o.Key.Equals(t.Key) && o.Key.Contains(t.Key))).ToList();
+        // Keys below another selected key go with it, and so do values inside a selected key.
+        todo = todo.Where(t => t.Key == null || !todo.Any(o => o != t && o.Kind == TraceKind.RegistryKey && o.Key != null
+            && (t.Kind == TraceKind.RegistryValue ? o.Key.Contains(t.Key) : !o.Key.Equals(t.Key) && o.Key.Contains(t.Key)))).ToList();
 
         if (dryRun)
         {
@@ -105,7 +116,15 @@ public sealed class TraceRemover(TraceActions a)
         foreach (var t in todo.Where(t => t.Kind == TraceKind.ScheduledTask)) outcomes.Add(await TaskTrace(t, manifest, folder, ct));
         foreach (var t in todo.Where(t => t.Kind == TraceKind.FirewallRule)) outcomes.Add(await Firewall(t, manifest, ct));
         outcomes.AddRange(await Registry(todo.Where(t => t.Kind == TraceKind.RegistryKey && t.Key != null).ToList(), manifest, folder, ct));
-        var (fileOutcomes, reports) = await Files(todo.Where(t => t.IsFile && t.Item != null).ToList(), title, ct);
+        outcomes.AddRange(await Values(todo.Where(t => t.Kind == TraceKind.RegistryValue && t.Key != null && t.ValueName != null).ToList(), manifest, folder, ct));
+        var files = todo.Where(t => t.IsFile && t.Item != null).ToList();
+        if (a.InUse is { } inUse)
+        {
+            var busy = files.Where(t => { try { return inUse(t.Target); } catch { return false; } }).ToList();
+            outcomes.AddRange(busy.Select(t => new TraceOutcome(t, false, InUseMessage)));
+            files = files.Except(busy).ToList();
+        }
+        var (fileOutcomes, reports) = await Files(files, title, ct);
         outcomes.AddRange(fileOutcomes);
 
         if (manifest.Steps.Count > 0) File.WriteAllText(Path.Combine(folder, "undo.json"), JsonSerializer.Serialize(manifest, Json));
@@ -229,6 +248,80 @@ public sealed class TraceRemover(TraceActions a)
                 }
                 if (group.Any(t => a.Registry.RawValues(t.Key!.Hive, t.Key.Path, t.Key.View) == null))
                     m.Steps.Add(new UndoStep { Kind = "reg-machine", Target = "HKLM", File = backup });
+            }
+        }
+        return outcomes;
+    }
+
+    bool HasValue(AppTrace t) =>
+        a.Registry.RawValues(t.Key!.Hive, t.Key.Path, t.Key.View)?.Any(v => v.Name.Equals(t.ValueName, StringComparison.OrdinalIgnoreCase)) == true;
+
+    /// <summary>
+    /// Single values in keys that stay (Install Tracker v2): only those values are exported to a
+    /// .reg backup, then deleted (HKCU in-process, HKLM with one elevated <c>reg import</c> of
+    /// <c>"name"=-</c> lines). Undo re-imports the backup.
+    /// </summary>
+    async Task<IReadOnlyList<TraceOutcome>> Values(IReadOnlyList<AppTrace> values, UndoManifest m, string folder, CancellationToken ct)
+    {
+        var outcomes = new List<TraceOutcome>();
+        var ok = new List<AppTrace>();
+        foreach (var t in values)
+        {
+            if (RegistryValueProtection.Check(t.Key!, t.ValueName!) is { } why) outcomes.Add(new(t, false, "Protected: " + why));
+            else if (!HasValue(t)) outcomes.Add(new(t, false, "No longer exists"));
+            else ok.Add(t);
+        }
+        foreach (var hive in new[] { RegHive.CurrentUser, RegHive.LocalMachine })
+        {
+            ct.ThrowIfCancellationRequested();
+            var group = ok.Where(t => t.Key!.Hive == hive).ToList();
+            if (group.Count == 0) continue;
+            var tag = hive == RegHive.CurrentUser ? "user" : "machine";
+            var backup = Path.Combine(folder, $"values-{tag}.reg");
+            var refs = group.Select(t => (t.Key!, t.ValueName!)).ToList();
+            try
+            {
+                var text = RegFile.ExportValues(a.Registry, refs);
+                if (text == null) { outcomes.AddRange(group.Select(t => new TraceOutcome(t, false, "No longer exists"))); continue; }
+                RegFile.Save(backup, text);
+            }
+            catch (Exception ex)
+            {
+                outcomes.AddRange(group.Select(t => new TraceOutcome(t, false, "Could not back it up, so it was kept: " + ex.Message)));
+                continue;
+            }
+            if (hive == RegHive.CurrentUser)
+            {
+                var done = 0;
+                foreach (var t in group)
+                {
+                    try
+                    {
+                        a.Registry.DeleteValue(t.Key!.Hive, t.Key.Path, t.ValueName!, t.Key.View);
+                        var gone = !HasValue(t);
+                        outcomes.Add(new(t, gone, gone ? null : "Still there"));
+                        if (gone) done++;
+                    }
+                    catch (Exception ex) { outcomes.Add(new(t, false, ex.Message)); }
+                }
+                if (done > 0) m.Steps.Add(new UndoStep { Kind = "reg-user", Target = "HKCU values", File = backup });
+            }
+            else
+            {
+                var script = Path.Combine(folder, "remove-values-machine.reg");
+                RegFile.Save(script, RegFile.DeleteValuesScript(refs));
+                CommandResult r;
+                try { r = await a.Elevated.RunAsync(PrivilegedCommand.RegImport(script), ct); }
+                catch (ArgumentException ex) { r = new CommandResult(-1, "", ex.Message); }
+                var err = Err(r, "Removing the values");
+                var any = false;
+                foreach (var t in group)
+                {
+                    var gone = !HasValue(t);
+                    any |= gone;
+                    outcomes.Add(new(t, gone, gone ? null : err ?? "Still there"));
+                }
+                if (any) m.Steps.Add(new UndoStep { Kind = "reg-machine", Target = "HKLM values", File = backup });
             }
         }
         return outcomes;

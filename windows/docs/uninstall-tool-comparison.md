@@ -76,11 +76,30 @@ Each trace has a reason and a confidence level (High, Medium or Low). Only High 
 - **Undo** re-imports the .reg files, recreates services, tasks and firewall rules, and restores files from the Recycle Bin. The steps are kept in `undo.json` next to the backups.
 - Every action is journaled. Dry run (on by default) reports everything and changes nothing.
 
-**Install Tracker (`Core/Apps/InstallTracker.cs`)**
-- It needs no driver. It records the names of the top-level folders, Software and Classes keys, Uninstall and App Paths entries, services, tasks, firewall rules, shortcuts and desktop items. It takes one snapshot before the setup runs and one after the user confirms the setup is done.
-- The diff keeps only the topmost new item and drops noise: Temp, Microsoft folders, Package Cache, CleanAnalog's own data, and protected keys.
-- It is saved per new Uninstall entry in `modules\uninstaller\tracked\`. Uninstalling that program later lists every tracked item as High confidence, even when its name does not match.
+**Install Tracker v2 (`Core/Apps/InstallTrace.cs`, `InstallRecord.cs`, `src/CleanAnalog.Tracer/`)**
+- It needs no driver. It uses Windows event tracing (ETW), the same kernel events Process Monitor reads: Microsoft-Windows-Kernel-Process (process start and stop), Microsoft-Windows-Kernel-File (new files and folders, files replaced on open, deletes, renames) and Microsoft-Windows-Kernel-Registry (keys created and deleted, values set and deleted).
+- Event tracing needs administrator rights, so a small helper, `CleanAnalog.Tracer.exe`, sits next to `CleanAnalog.exe`. It starts with one UAC prompt per tracked install through the closed command `PrivilegedCommand.StartInstallTracer`. The command only runs the helper next to the app, and the log must be a `.jsonl` file inside `%LOCALAPPDATA%\CleanAnalog`. The helper checks its arguments again.
+- The helper writes one JSON line per event to `modules\uninstaller\traces\` and translates kernel names (`\Device\HarddiskVolume3\…`, `\REGISTRY\USER\<sid>\…`) into `C:\…` and `HKCU\…`. It stops when CleanAnalog sets a named stop event, 15 seconds after the setup's last process ends, when CleanAnalog exits, or after 4 hours.
+- **Process tree.** Only changes made by the setup the user started, and by every process it starts at any depth, count.
+- **Windows Installer heuristic.** MSI work is done by the Windows Installer service (`msiexec.exe /V`), which is not a child of the setup. So changes by any `msiexec.exe` process, including ones running before tracing began and their children, count only while a setup process runs and for 15 seconds after the last one ends. An unrelated MSI install at the same moment would be recorded too. The confirmation asks the user to close other setups first.
+- **Noise filter.** Items created and deleted again, Temp, Prefetch, caches, crash dumps, logs, Package Cache, Windows Installer's own data, Explorer state, AppCompat, tracing keys and CleanAnalog's own data are dropped. Only the topmost new folder or key is kept.
+- **Values in existing keys.** For each value set in a key that already existed, Windows reports whether the value existed before. A new value is recorded by key and name, for example `HKCU\…\Run › VendorTray`. Uninstall then removes just that value and leaves the key. A changed value is only reported. Values in keys Windows relies on (Winlogon, Image File Execution Options, Policies, Shell Folders, Installer and servicing data) are never removed.
+- **Services, tasks and firewall rules** are written by Windows services, not by the setup. They come from a quick before-and-after list of services, tasks, rules and Uninstall entries.
+- If the user declines the UAC prompt or the helper cannot start, the older before-and-after snapshot tracker (`InstallTracker.cs`) runs instead.
+- The record is saved per new Uninstall entry in `modules\uninstaller\tracked\`. Uninstalling that program later lists every tracked item as High confidence.
 
+**Closing the running program (`Core/Apps/RunningPrograms.cs`)**
+- Before uninstall, Force removal and batch uninstall, CleanAnalog lists processes whose program file is inside the install folder.
+- It shows them, asks, and asks each window to close (like clicking X). If some do not close, it asks again before ending them.
+- It never touches CleanAnalog itself, critical processes, Windows processes, services (they stop when their service is removed), or processes in another user's session.
+- Each process is checked again just before it is ended, so a reused process id is never touched. Dry run only reports.
+
+**Locked files at restart (`Core/Apps/RebootDeletes.cs`)**
+- Files that are in use are not moved half-way. They are reported as in use.
+- CleanAnalog can then offer to delete them early in the next restart, with `MoveFileEx(…, MOVEFILE_DELAY_UNTIL_REBOOT)` through the helper (closed command `ScheduleDeleteAtRestart`, one UAC prompt).
+- This is permanent. It skips the Recycle Bin and cannot be undone, so it has its own confirmation that lists the items and says so.
+- Only file traces the scan already found with high confidence, or that the Install Tracker recorded, qualify. They must not be protected, and SafetyPolicy must allow each item and every file and folder inside it as a permanent removal. Links (junctions, symlinks) are refused. Dry run only reports.
+- CleanAnalog keeps its own list (`modules\uninstaller\pending-restart.json`). The Uninstaller shows "N items will be removed after restart" with **Cancel deletion**. Cancelling runs `CancelDeleteAtRestart`, which takes only CleanAnalog's own delete entries out of `PendingFileRenameOperations` and leaves every other entry alone. After a restart the list is compared with what is left, and the result is journaled.
 **Force removal (`Core/Apps/ForcedUninstall.cs`)**
 - It plans removal for a program whose uninstaller is missing, failed, or that the user chooses. Store apps, Windows components and shared Microsoft runtimes are refused.
 - Warnings cover MSI programs, an unknown folder, and an uninstaller that still works.
@@ -90,36 +109,41 @@ Each trace has a reason and a confidence level (High, Medium or Low). Only High 
 
 ## Comparison
 
-| Area | Uninstall Tool | CleanAnalog before | CleanAnalog after this change |
+| Area | Uninstall Tool | CleanAnalog before | CleanAnalog now |
 |---|---|---|---|
 | Runs the program's own uninstaller | Yes | Yes | Yes |
 | Leftover files and folders | Yes | Yes (AppData, ProgramData, Start menu) | Yes, plus the install folder and shortcuts that point in |
-| Registry leftovers | Yes | No | Yes: Software keys, Uninstall entry, App Paths, ProgIDs, CLSIDs, context-menu handlers |
+| Registry leftovers | Yes | Software keys, Uninstall entry, App Paths, ProgIDs, CLSIDs, context-menu handlers | The same, plus single values a tracked setup added to existing keys |
 | Services, scheduled tasks, firewall rules | Not clearly shown | No | Yes |
 | Why each item matched | Partly (tree) | Yes, files only | Yes, every item, with a confidence level |
 | Protected keys and items | Not documented | Files only (safety policy) | Hard list for the registry, services, tasks and rules, checked twice |
 | Registry backup before deleting | None found | n/a | A .reg export for every key |
 | Undo | Recycle Bin for files | Recycle Bin for files | Files, registry, services, tasks and firewall rules |
-| Install Tracker | Kernel driver, live log | No | Before-and-after snapshot, no driver |
-| Revert a failed install | Yes | No | No (the diff is shown, nothing is reverted) |
+| Install Tracker | Kernel driver, live log | Before-and-after snapshot | Live event tracing (ETW) of the setup's process tree, no driver; snapshot fallback without admin rights |
+| Revert a failed install | Yes | No | No (the record is shown, nothing is reverted) |
 | Forced uninstall | Yes, with a risk checkbox | No | Yes, with a plan and warnings |
 | Batch uninstall | Yes | No | Yes |
-| Ends running processes | Yes | No | No |
-| Deletes locked files at restart | Yes | No | No (the item is reported as not removed) |
+| Ends running processes | Yes | No | Yes: asks, closes windows politely, then ends what is left only if the user agrees again |
+| Deletes locked files at restart | Yes | No | Yes, for high-confidence or tracked files only, with a separate "permanent" confirmation and Cancel before restart |
 | Dry run | No | Yes | Yes (on by default) |
-| Admin rights | Scheduled task skips UAC | Per task UAC | Per task UAC, one prompt for all HKLM keys |
+| Admin rights | Scheduled task skips UAC | Per task UAC | Per task UAC: one for tracing, one for all HKLM keys or values, one for restart deletion |
 
 ## Limits and honest stubs
 
-- **Install Tracker sees names only, not every change.**
-  - It sees items created at the top levels it lists. Values added to existing keys, files added inside existing folders, and changes to shared keys are not tracked.
-  - Anything else that runs during setup is recorded too. The confirmation tells the user to close other setups first.
-  - There is no "revert a failed install".
-- **No process termination and no delete-at-restart.** A locked file is reported as not removed.
-- **Several UAC prompts.** All HKLM keys share one prompt. Each service, task, firewall rule and Program Files folder asks once.
+- **Install Tracker v2 is event tracing, not a driver.**
+  - Under heavy load Windows can drop events. The helper counts lost events, and the result says when the record may be incomplete.
+  - A rename event does not carry the new name. When a file created during the install is renamed, the helper looks for the one new entry in the same folder. If that is not clear, the new name is not recorded. Renames of files that existed before are only reported.
+  - Files that existed and were replaced are reported as changed, never removed. Their old content is not saved, so there is no "revert a failed install".
+  - The Windows Installer heuristic can record work from another MSI install that runs at the same time. Changes the installer service makes more than 15 seconds after the setup ends are not recorded.
+  - Only fixed and removable drives with a letter are traced. Network shares, other users' hives and app hives are ignored.
+  - 64-bit Windows only. On other systems, and when the user declines UAC, the snapshot tracker runs. It sees only new top-level folders and keys, not values added to existing keys.
+  - It was built and unit-tested on synthetic events. The real helper was not run on this PC during development.
+- **Closing programs.** Ending a process runs without administrator rights, so an elevated process may refuse with "Access is denied". It is reported, and its files can be deleted at restart. Services are never ended this way; they stop when the service is removed.
+- **Deletion at restart is permanent** and cannot be undone. After the restart it can only be reported. Folders are scheduled file by file (at most 5,000 entries in all). Another program may remove the entries before the restart; the list then shows them as not removed.
+- **Several UAC prompts.** All HKLM keys share one prompt, and so do all HKLM values. Tracing and restart deletion ask once each. Each service, task, firewall rule and Program Files folder asks once.
 - **Firewall rule undo** recreates the name, direction, action, program, protocol and local ports. Other properties (profiles, remote addresses, interface types) are not restored.
 - **Service undo** recreates the binary path, start type and display name. The account, dependencies and recovery options are not restored.
 - **Program Files folder undo** is "Show in Recycle Bin", because restoring it needs administrator rights.
 - **Store apps** are not force-removed. Use Settings for them.
 - **Matching is heuristic.** Medium and Low items are never preselected, and protected items can never be selected.
-- **Not tested on real services or keys.** Tests use an in-memory registry and fake elevated runners. Demo mode uses a fake registry, services, tasks and installer.
+- **Not tested on real services, keys or processes.** Tests use an in-memory registry, fake elevated runners, fake processes and synthetic trace events. Demo mode uses a fake registry, services, tasks, processes, installer and trace log.

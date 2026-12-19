@@ -59,6 +59,16 @@ public sealed class AppsPlatform
     public required IElevatedRunner Elevated { get; init; }
     public required IPackageUpdater Updater { get; init; }
     public required UpdateTools Tools { get; init; }
+    /// <summary>Install Tracker v2: event tracing through the elevated helper (demo: a pretend log).</summary>
+    public required IInstallTracer Tracer { get; init; }
+    /// <summary>Starts a setup and gives its process id, for tracing.</summary>
+    public required ITrackedLauncher TrackedInstaller { get; init; }
+    /// <summary>Running processes, for closing a program before it is removed.</summary>
+    public required IProcessControl Processes { get; init; }
+    /// <summary>Read-only: is a file (or one inside a folder) open in another program?</summary>
+    public required Func<string, bool> InUse { get; init; }
+    /// <summary>Deletion at restart, scheduled and cancelled through the elevated helper.</summary>
+    public required RebootDeleteRegistrar RebootDeletes { get; init; }
 
     static AppsPlatform CreateReal()
     {
@@ -90,6 +100,11 @@ public sealed class AppsPlatform
             Elevated = s.Elevated,
             Updater = new ConsoleUpdater(),
             Tools = RealTools(),
+            Tracer = new EtwInstallTracer(s.Elevated, HelperArgs.DefaultExe),
+            TrackedInstaller = new WindowsTrackedLauncher(),
+            Processes = new WindowsProcessControl(),
+            InUse = WindowsLockProbe.InUse,
+            RebootDeletes = new RebootDeleteRegistrar(s.Elevated, reg, HelperArgs.DefaultExe, Path.Combine(s.ModuleDataDir("uninstaller"), "work")),
         };
     }
 
@@ -121,6 +136,10 @@ public sealed class AppsPlatform
         var reg = AppsDemo.BuildRegistry(env);
         var services = new AppsDemo.DemoServices(env);
         var runner = new AppsDemo.DemoRunner(env);
+        var installer = new AppsDemo.DemoInstaller(reg, env);
+        var tracer = new AppsDemoTracing.DemoTracer(env);
+        var processes = new AppsDemoTracing.DemoProcessControl(env);
+        var elevated = new AppsDemo.DemoElevated(services, reg, runner);
         return new AppsPlatform
         {
             IsDemo = true,
@@ -129,7 +148,7 @@ public sealed class AppsPlatform
             RegistryWriter = reg,
             RegistryEditor = reg,
             ServiceCatalog = new AppsDemo.DemoServiceCatalog(services),
-            Installer = new AppsDemo.DemoInstaller(reg, env),
+            Installer = installer,
             RecycleProgramFolder = (folder, ct) => Task.Run(() => AppsDemo.RecycleDemoFolder(folder, env), ct),
             Expand = p => env.Expand(p) ?? p,
             Store = new AppsDemo.DemoStore(),
@@ -138,9 +157,14 @@ public sealed class AppsPlatform
             Signatures = new AppsDemo.DemoSignatures(),
             Services = services,
             Commands = runner,
-            Elevated = new AppsDemo.DemoElevated(services, reg, runner),
+            Elevated = elevated,
             Updater = new AppsDemo.DemoUpdater(runner),
             Tools = new UpdateTools("winget", "choco", null, "cmd.exe"),
+            Tracer = tracer,
+            TrackedInstaller = new AppsDemoTracing.DemoTrackedLauncher(installer, tracer),
+            Processes = processes,
+            InUse = processes.InUse,
+            RebootDeletes = new RebootDeleteRegistrar(elevated, reg, HelperArgs.DefaultExe, Path.Combine(AppServices.Current.ModuleDataDir("uninstaller"), "work")),
         };
     }
 }
