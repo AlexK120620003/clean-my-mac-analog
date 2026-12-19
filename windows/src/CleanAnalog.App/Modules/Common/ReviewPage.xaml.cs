@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using CleanAnalog.App.Theme;
 
 namespace CleanAnalog.App.Modules.Common;
 
@@ -37,9 +38,10 @@ public partial class ReviewPage : UserControl
     void UpdateState()
     {
         if (DataContext is not ReviewViewModel vm) return;
-        Empty.Visibility = vm.State == ScreenState.NotScanned || (vm.State == ScreenState.Results && !vm.HasResults) ? Visibility.Visible : Visibility.Collapsed;
-        Scanning.Visibility = vm.State == ScreenState.Scanning ? Visibility.Visible : Visibility.Collapsed;
-        Results.Visibility = vm.State == ScreenState.Results && vm.HasResults ? Visibility.Visible : Visibility.Collapsed;
+        // Cross-fade between states (instant on first show and when Windows animations are off).
+        Motion.Show(Empty, vm.State == ScreenState.NotScanned || (vm.State == ScreenState.Results && !vm.HasResults));
+        Motion.Show(Scanning, vm.State == ScreenState.Scanning);
+        Motion.Show(Results, vm.State == ScreenState.Results && vm.HasResults, ShowStyle.Rise);
         if (vm.State == ScreenState.Results && !vm.HasResults)
         {
             Empty.Title = vm.NothingFoundText;

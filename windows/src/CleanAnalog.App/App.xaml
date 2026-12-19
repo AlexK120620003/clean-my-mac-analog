@@ -7,6 +7,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <!-- Index 0 is replaced by ThemeManager with Colors.Light or Colors.Dark. -->
                 <ResourceDictionary Source="Theme/Colors.Light.xaml" />
+                <ResourceDictionary Source="Theme/Motion.xaml" />
                 <ResourceDictionary Source="Theme/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

@@ -230,7 +230,7 @@
                                         </Button>
 
                                         <!-- Details -->
-                                        <Border x:Name="Details" Visibility="Collapsed" Background="{DynamicResource SurfaceRaised}" Padding="60,10,16,12">
+                                        <Border x:Name="Details" t:Motion.ShowStyle="Expand" t:Motion.Shown="{Binding IsExpanded}" Background="{DynamicResource SurfaceRaised}" Padding="60,10,16,12">
                                             <StackPanel>
                                                 <TextBlock Style="{StaticResource Text.Caption}" Text="This operation has no recorded paths." Visibility="{Binding NoDetails, Converter={StaticResource Vis}}" />
                                                 <ItemsControl ItemsSource="{Binding Errors}">
@@ -283,7 +283,6 @@
                                     </StackPanel>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                                            <Setter TargetName="Details" Property="Visibility" Value="Visible" />
                                             <Setter TargetName="Chevron" Property="Text" Value="&#xE70D;" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding StatusBrush}" Value="RiskCaution">
