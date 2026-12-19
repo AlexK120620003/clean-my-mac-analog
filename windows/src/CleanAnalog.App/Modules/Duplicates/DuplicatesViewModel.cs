@@ -10,7 +10,6 @@ using CleanAnalog.Core.Duplicates;
 using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Safety;
 using CleanAnalog.Core.Format;
-using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Removal;
 using CommunityToolkit.Mvvm.ComponentModel;
