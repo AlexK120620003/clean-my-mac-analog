@@ -10,7 +10,6 @@ using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Settings;
 using CleanAnalog.Core.DiskMap;
 using CleanAnalog.Core.Format;
-using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Removal;
 using CleanAnalog.Core.Safety;
