@@ -130,7 +130,7 @@ public sealed partial class PhotoGroup : ObservableObject
         var policy = AppServices.Current.Policy;
         for (int i = 0; i < photos.Count; i++)
         {
-            var d = policy.Check(photos[i].Path, LargeFilesViewModel.UserScope);
+            var d = policy.Check(photos[i].Path, owner.Scope);
             Photos.Add(new PhotoItem(photos[i], this, i == best, d.Allowed ? null : d.Reason));
         }
         Best = Photos[best];
@@ -176,6 +176,9 @@ public sealed partial class SimilarPhotosViewModel : ObservableObject
     AppServices S => AppServices.Current;
 
     public SimilarPhotosViewModel(DuplicatesViewModel owner) { _owner = owner; }
+
+    /// <summary>What removal may touch: the same as Duplicates (user folder plus searched drive folders).</summary>
+    internal CleanAnalog.Core.Safety.RemovalScope Scope => _owner.Scope;
 
     [ObservableProperty] ScreenState _state = ScreenState.NotScanned;
     [ObservableProperty] string _progressText = "";
@@ -226,6 +229,7 @@ public sealed partial class SimilarPhotosViewModel : ObservableObject
         RemoveCommand.NotifyCanExecuteChanged();
     }
 
+    [RelayCommand]
     public async Task ScanAsync()
     {
         _cts?.Cancel();
@@ -240,10 +244,16 @@ public sealed partial class SimilarPhotosViewModel : ObservableObject
             ProgressText = p.Text;
             if (p.Fraction is { } f) { ProgressIndeterminate = false; ProgressValue = f; }
         });
-        var root = _owner.RootPath;
+        var area = _owner.SearchArea();
         try
         {
-            _signatures = await Task.Run(() => Analyse(root, progress, ct), ct);
+            var (signatures, driveRoots) = await Task.Run(() =>
+            {
+                var plan = DuplicatesViewModel.Plan(area);
+                return (Analyse(plan.Walk, progress, ct), plan.DriveRoots);
+            }, ct);
+            _owner.AddDriveRoots(driveRoots);
+            _signatures = signatures;
             Scanned = DateTimeOffset.Now;
             Regroup();
             State = ScreenState.Results;
@@ -252,13 +262,11 @@ public sealed partial class SimilarPhotosViewModel : ObservableObject
         catch (Exception ex) { State = previous; S.Toasts.Error("Scan failed: " + ex.Message); }
     }
 
-    static List<PhotoSignature> Analyse(string root, IProgress<(string, double?)> progress, CancellationToken ct)
+    static List<PhotoSignature> Analyse(IReadOnlyList<string> roots, IProgress<(string, double?)> progress, CancellationToken ct)
     {
-        var s = AppServices.Current;
         DiskKit.EnsureDemo(new DuplicatesDemoSeed(), "duplicates");
-        var walker = new DuplicateWalker(s.Env, s.Settings.Exclusions, DiskKit.Alloc(root));
         var walkProgress = new Progress<ScanProgress>(p => progress.Report(($"Finding photos, {p.ItemsFound:N0} so far", null)));
-        var (files, _) = walker.Walk(root, new DuplicateWalkOptions { MinBytes = 50 * 1024, Extensions = ImageHash.Extensions }, walkProgress, ct);
+        var (files, _) = DuplicatesViewModel.WalkAll(roots, new DuplicateWalkOptions { MinBytes = 50 * 1024, Extensions = ImageHash.Extensions }, walkProgress, ct);
         var bag = new ConcurrentBag<PhotoSignature>();
         int done = 0;
         Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, f =>

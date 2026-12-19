@@ -3,12 +3,16 @@ using System.IO;
 using CleanAnalog.App.Modules.Common;
 using CleanAnalog.App.Modules.DiskHistory;
 using CleanAnalog.App.Modules.LargeFiles;
+using CleanAnalog.App.Modules.Overview;
 using CleanAnalog.App.Services;
+using CleanAnalog.Core.Drives;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Settings;
 using CleanAnalog.Core.DiskMap;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Removal;
+using CleanAnalog.Core.Safety;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -19,6 +23,14 @@ public sealed record BasketItem(DiskNode Node, string Path, long Size, bool IsDi
 {
     public string Name => System.IO.Path.GetFileName(Path.TrimEnd('\\'));
     public string Folder => AppServices.Current.Env.Pretty(System.IO.Path.GetDirectoryName(Path) ?? "");
+}
+
+/// <summary>A drive button on the Space Map: its title, how full it is, and its place in the target list.</summary>
+public sealed record DriveChoice(DriveEntry Drive, int Index)
+{
+    public string Title => Drive.Title;
+    public string Detail => Drive.Total > 0 ? L.F("{0} free out of {1}", Fmt.Bytes(Drive.Free), Fmt.Bytes(Drive.Total)) : "";
+    public double UsedFraction => Drive.UsedFraction;
 }
 
 /// <summary>
@@ -34,7 +46,9 @@ public sealed partial class SpaceMapViewModel : ObservableObject
 
     SpaceMapViewModel()
     {
-        S.EnvironmentChanged += () => Ui.Post(() => { _cts?.Cancel(); Tree = null; Current = null; Basket.Clear(); LoadCache(); });
+        S.EnvironmentChanged += () => Ui.Post(() => { _cts?.Cancel(); Tree = null; Current = null; Basket.Clear(); _driveRoots.Clear(); RefreshDrives(); LoadCache(); });
+        L.Changed += () => Ui.Post(RefreshDrives);
+        RefreshDrives();
         // Settings apply at once: the Dry run note, and nothing excluded stays in the basket.
         S.SettingsChanged += () =>
         {
@@ -44,32 +58,95 @@ public sealed partial class SpaceMapViewModel : ObservableObject
         LoadCache();
     }
 
-    // ----- what to map -----
-    public IReadOnlyList<string> TargetOptions { get; } = ["User folder", "System drive", "Choose folder…"];
+    // ----- what to map: the user folder, any drive, or a chosen folder -----
+    /// <summary>"User folder", then every drive ("Local Disk (C:)", "Data (D:)", USB drives), then "Choose folder…".</summary>
+    [ObservableProperty] IReadOnlyList<string> _targetOptions = [];
+    /// <summary>The drives in <see cref="TargetOptions"/>, as one-click buttons on the empty screen.</summary>
+    [ObservableProperty] IReadOnlyList<DriveChoice> _driveChoices = [];
     [ObservableProperty] int _targetIndex;
+    IReadOnlyList<DriveEntry> _drives = [];
     string? _customFolder;
+    bool _listing;
+    readonly Dictionary<string, IReadOnlyList<string>> _driveRoots = new(StringComparer.OrdinalIgnoreCase);
+
+    int ChooseIndex => _drives.Count + 1;
+    DriveEntry? TargetDrive => TargetIndex >= 1 && TargetIndex <= _drives.Count ? _drives[TargetIndex - 1] : null;
+
+    /// <summary>Lists the drives again (a USB drive may have come or gone), keeping what is chosen.</summary>
+    public void RefreshDrives()
+    {
+        var before = RootPath;
+        var keepDrive = TargetDrive?.Name;
+        var keepFolder = TargetIndex == ChooseIndex && _customFolder != null;
+        List<DriveEntry> list;
+        try { list = DriveFilter.Local(AppDrives.Source.List(), includeRemovable: true); } catch { list = []; }
+        _listing = true;
+        try
+        {
+            _drives = list;
+            TargetOptions = [L.T("User folder"), .. list.Select(d => d.Title), L.T("Choose folder…")];
+            DriveChoices = list.Select((d, i) => new DriveChoice(d, i + 1)).ToList();
+            var at = keepDrive == null ? -1 : list.FindIndex(d => string.Equals(d.Name, keepDrive, StringComparison.OrdinalIgnoreCase));
+            TargetIndex = keepFolder ? ChooseIndex : at >= 0 ? at + 1 : 0;
+        }
+        finally { _listing = false; }
+        if (!string.Equals(before, RootPath, StringComparison.OrdinalIgnoreCase)) Retarget();
+    }
 
     partial void OnTargetIndexChanged(int oldValue, int newValue)
     {
-        if (newValue == 2)
+        if (_listing || newValue < 0) return;
+        if (newValue == ChooseIndex)
         {
-            var f = S.Dialogs.ChooseFolder("Choose a folder to map", _customFolder ?? S.Env.UserProfile);
+            var f = S.Dialogs.ChooseFolder(L.T("Choose a folder to map"), _customFolder ?? S.Env.UserProfile);
             if (f == null) { TargetIndex = oldValue; return; }
             _customFolder = f;
         }
+        Retarget();
+    }
+
+    void Retarget()
+    {
         _cts?.Cancel();
         Tree = null; Current = null;
         LoadCache();
     }
 
-    public string RootPath => TargetIndex switch
+    /// <summary>One click on a drive button: map that drive (the saved map if there is one, otherwise scan).</summary>
+    [RelayCommand]
+    async Task MapDriveAsync(DriveChoice? choice)
     {
-        1 => S.IsDemo ? S.Env.SystemDrive : Path.GetPathRoot(S.Env.Windows) ?? "C:\\",
-        2 => _customFolder ?? S.Env.UserProfile,
-        _ => S.Env.UserProfile,
-    };
+        if (choice == null || choice.Index > _drives.Count) return;
+        TargetIndex = choice.Index;
+        if (Tree == null) await ScanAsync();
+    }
 
-    string CacheFile => Path.Combine(S.ModuleDataDir(Id), TargetIndex switch { 1 => "drive.bin", 2 => "folder.bin", _ => "home.bin" });
+    public string RootPath => TargetDrive is { } d ? d.Root
+        : TargetIndex == ChooseIndex && _customFolder != null ? _customFolder
+        : S.Env.UserProfile;
+
+    // The system drive keeps its old cache name, so a map saved by an older build still loads.
+    string CacheFile => Path.Combine(S.ModuleDataDir(Id), TargetDrive is { } d ? (d.IsSystem ? "drive.bin" : $"drive-{d.Name.TrimEnd(':')}.bin")
+        : TargetIndex == ChooseIndex ? "folder.bin" : "home.bin");
+
+    /// <summary>
+    /// What the basket may remove: the user folder, plus the top folders of the non-system fixed
+    /// drive being mapped (as Large Files does). Removable drives get none: no Recycle Bin.
+    /// </summary>
+    RemovalScope Scope
+    {
+        get
+        {
+            var d = DriveFilter.Of(_drives, RootPath);
+            if (d is not { Kind: DriveKind.Fixed, IsSystem: false } || d.Contains(S.Env.UserProfile)) return LargeFilesViewModel.UserScope;
+            if (!_driveRoots.TryGetValue(d.Name, out var roots))
+            {
+                try { roots = DriveFolders.ScanRoots(d, S.Env, S.Policy).Where(S.Policy.IsUsableUserFileRoot).ToList(); } catch { roots = []; }
+                _driveRoots[d.Name] = roots;
+            }
+            return LargeFilesViewModel.UserScope with { UserFileRoots = roots };
+        }
+    }
 
     void LoadCache()
     {
@@ -106,7 +183,7 @@ public sealed partial class SpaceMapViewModel : ObservableObject
     public string InaccessibleText => Tree is { Inaccessible.Count: > 0 } t
         ? $"{Fmt.Count(t.Inaccessible.Count, "folder")} could not be read (hatched blocks), for example {S.Env.Pretty(t.Inaccessible[0])}. Run as administrator to see inside."
         : "";
-    public string CurrentTitle => Current == null ? "" : Current.IsRoot ? S.Env.Pretty(Current.Name) : Current.Name;
+    public string CurrentTitle => Current == null ? "" : Current.IsRoot ? (TargetDrive?.Title ?? S.Env.Pretty(Current.Name)) : Current.Name;
     public string CurrentInfo => Current == null ? "" : $"{Fmt.Bytes(Current.Size)} · {Fmt.Count(Current.Files, "file")}";
     public long BasketBytes => Basket.Sum(b => b.Size);
     public string BasketText => Basket.Count == 0 ? "Basket is empty. Right-click a block to add it." : $"{Fmt.Count(Basket.Count, "item")}, {Fmt.Bytes(BasketBytes)}";
@@ -139,10 +216,7 @@ public sealed partial class SpaceMapViewModel : ObservableObject
         var root = RootPath;
         var hadTree = Tree != null;
         long? expected = Tree?.TotalSize;
-        if (expected == null && TargetIndex == 1 && !S.IsDemo)
-        {
-            try { var d = new DriveInfo(root); expected = d.TotalSize - d.AvailableFreeSpace; } catch { }
-        }
+        if (expected == null && TargetDrive is { Used: > 0 } drive && !S.IsDemo) expected = drive.Used;
         State = ScreenState.Scanning;
         ProgressIndeterminate = expected == null;
         ProgressValue = 0;
@@ -210,7 +284,7 @@ public sealed partial class SpaceMapViewModel : ObservableObject
         if (node.Kind == DiskNodeKind.SmallFiles) return "Merged small files are not one item. Open the folder in Explorer instead";
         if (node.Kind == DiskNodeKind.NoAccess) return "No access";
         if (node.IsRoot) return "The folder being mapped";
-        var d = S.Policy.Check(node.FullPath, LargeFilesViewModel.UserScope);
+        var d = S.Policy.Check(node.FullPath, Scope);
         return d.Allowed ? null : d.Reason;
     }
 
@@ -254,7 +328,7 @@ public sealed partial class SpaceMapViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var report = await S.Remover.RemoveAsync(items, new RemoveRequest { ModuleId = Id, Scope = LargeFilesViewModel.UserScope, DryRun = dry });
+            var report = await S.Remover.RemoveAsync(items, new RemoveRequest { ModuleId = Id, Scope = Scope, DryRun = dry });
             var bytes = Fmt.Bytes(report.EstimatedBytes);
             var extra = report.Failed.Count > 0 ? $", {report.Failed.Count} could not be moved ({report.Failed[0].Message.TrimEnd('.')})" : "";
             if (report.DryRun)

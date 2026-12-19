@@ -1,10 +1,14 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.IO;
 using CleanAnalog.App.Modules.Common;
 using CleanAnalog.App.Modules.LargeFiles;
+using CleanAnalog.App.Modules.Overview;
 using CleanAnalog.App.Modules.SpaceMap;
 using CleanAnalog.App.Services;
+using CleanAnalog.Core.Drives;
 using CleanAnalog.Core.Duplicates;
+using CleanAnalog.Core.Localization;
+using CleanAnalog.Core.Safety;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Removal;
@@ -64,7 +68,7 @@ public sealed partial class DupGroup : ObservableObject
         var policy = AppServices.Current.Policy;
         foreach (var f in group.Files)
         {
-            var d = policy.Check(f.Path, LargeFilesViewModel.UserScope);
+            var d = policy.Check(f.Path, owner.Scope);
             Copies.Add(new DupCopy(f, this, d.Allowed ? null : d.Reason));
         }
     }
@@ -129,7 +133,9 @@ public sealed partial class DuplicatesViewModel : ObservableObject
     DuplicatesViewModel()
     {
         Photos = new SimilarPhotosViewModel(this);
-        S.EnvironmentChanged += () => Ui.Post(() => { _cts?.Cancel(); _all = []; Groups.Clear(); State = ScreenState.NotScanned; Root = null; Photos.Reset(); SelectionChanged(); });
+        S.EnvironmentChanged += () => Ui.Post(() => { _cts?.Cancel(); _all = []; Groups.Clear(); State = ScreenState.NotScanned; Root = null; _driveRoots.Clear(); DriveIndex = 0; RefreshDrives(); Photos.Reset(); SelectionChanged(); });
+        L.Changed += () => Ui.Post(RefreshDrives);
+        RefreshDrives();
         S.SettingsChanged += () => OnPropertyChanged(nameof(DryRunNote));
     }
 
@@ -142,8 +148,8 @@ public sealed partial class DuplicatesViewModel : ObservableObject
     // ----- folder -----
     [ObservableProperty] string? _root;
     public string RootPath => Root ?? S.Env.UserProfile;
-    public string RootText => Root == null ? "User folder" : S.Env.Pretty(Root);
-    partial void OnRootChanged(string? value) { OnPropertyChanged(nameof(RootText)); OnPropertyChanged(nameof(RootPath)); OnPropertyChanged(nameof(HasCustomRoot)); }
+    public string RootText => AreaText();
+    partial void OnRootChanged(string? value) { OnPropertyChanged(nameof(RootText)); OnPropertyChanged(nameof(RootPath)); OnPropertyChanged(nameof(HasCustomRoot)); OnPropertyChanged(nameof(ShowDrivePicker)); OnPropertyChanged(nameof(FolderButtonText)); }
     public bool HasCustomRoot => Root != null;
 
     [RelayCommand]
@@ -151,15 +157,100 @@ public sealed partial class DuplicatesViewModel : ObservableObject
     {
         var f = S.Dialogs.ChooseFolder("Choose a folder to search", RootPath);
         if (f == null) return;
-        if (!Core.Paths.PathUtil.IsSameOrInside(f, S.Env.UserProfile))
+        if (!Core.Paths.PathUtil.IsSameOrInside(f, S.Env.UserProfile) && DriveFilter.Of(_otherDrives, f) == null)
         {
-            S.Toasts.Show("Choose a folder inside your user folder.");
+            S.Toasts.Show(L.T("Choose a folder inside your user folder or on another drive."));
             return;
         }
         Root = Core.Paths.PathUtil.PathEquals(f, S.Env.UserProfile) ? null : f;
     }
 
-    [RelayCommand] void UseHomeFolder() => Root = null;
+    [RelayCommand] void UseHomeFolder() { Root = null; DriveIndex = 0; }
+
+    // ----- drives: the user folder, the user folder and every other drive, or one other drive -----
+    /// <summary>"User folder", "All drives" (the user folder and every other drive), then each other fixed drive ("Data (D:)").</summary>
+    [ObservableProperty] IReadOnlyList<string> _driveOptions = [];
+    [ObservableProperty] int _driveIndex;
+    List<DriveEntry> _otherDrives = [];
+    bool _listingDrives;
+    /// <summary>Top folders of other drives searched so far: removal may use them (Recycle Bin only).</summary>
+    readonly HashSet<string> _driveRoots = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Only shown when the PC has another fixed drive and no folder is chosen.</summary>
+    public bool ShowDrivePicker => _otherDrives.Count > 0 && Root == null;
+    public string DrivePickerTip => L.T("Where to look: your user folder, other drives, or both");
+    partial void OnDriveIndexChanged(int value)
+    {
+        if (!_listingDrives && value >= 0) Root = null;
+        OnPropertyChanged(nameof(RootText));
+    }
+
+    /// <summary>Lists the other fixed drives again, keeping the choice. UI thread.</summary>
+    public void RefreshDrives()
+    {
+        var keep = DriveIndex >= 2 && DriveIndex - 2 < _otherDrives.Count ? _otherDrives[DriveIndex - 2].Name : null;
+        var all = DriveIndex == 1;
+        List<DriveEntry> list;
+        try { list = AppDrives.Fixed().Where(d => !d.IsSystem && !d.Contains(S.Env.UserProfile)).ToList(); } catch { list = []; }
+        _listingDrives = true;
+        try
+        {
+            _otherDrives = list;
+            DriveOptions = [L.T("User folder"), L.T("All drives"), .. list.Select(d => d.Title)];
+            var at = keep == null ? -1 : list.FindIndex(d => string.Equals(d.Name, keep, StringComparison.OrdinalIgnoreCase));
+            DriveIndex = at >= 0 ? at + 2 : all && list.Count > 0 ? 1 : 0;
+        }
+        finally { _listingDrives = false; }
+        OnPropertyChanged(nameof(ShowDrivePicker));
+    }
+
+    /// <summary>What a search covers: the chosen folder, or the user folder and/or the chosen drives.</summary>
+    internal (string? Folder, List<DriveEntry> Drives, bool Home) SearchArea()
+    {
+        if (Root != null) return (Root, DriveFilter.Of(_otherDrives, Root) is { } d ? [d] : [], false);
+        return DriveIndex switch
+        {
+            1 => (null, _otherDrives.ToList(), true),
+            >= 2 when DriveIndex - 2 < _otherDrives.Count => (null, [_otherDrives[DriveIndex - 2]], false),
+            _ => (null, [], true),
+        };
+    }
+
+    /// <summary>
+    /// The folders to walk for an area, and the top folders of its drives that removal may use.
+    /// Drives are searched like Large Files does: their top folders, without Windows, app, game
+    /// library and Recycle Bin folders. Lists folders, so call it off the UI thread.
+    /// </summary>
+    internal static (List<string> Walk, List<string> DriveRoots) Plan((string? Folder, List<DriveEntry> Drives, bool Home) area)
+    {
+        var s = AppServices.Current;
+        var driveRoots = area.Drives.SelectMany(d => DriveFolders.ScanRoots(d, s.Env, s.Policy).Where(s.Policy.IsUsableUserFileRoot)).ToList();
+        var walk = new List<string>();
+        if (area.Folder != null) walk.Add(area.Folder);
+        else
+        {
+            if (area.Home) walk.Add(s.Env.UserProfile);
+            walk.AddRange(driveRoots);
+        }
+        return (walk, driveRoots);
+    }
+
+    internal void AddDriveRoots(IEnumerable<string> roots) { foreach (var r in roots) _driveRoots.Add(r); }
+
+    /// <summary>The user folder, plus the top folders of other drives searched so far. Recycle Bin only.</summary>
+    internal RemovalScope Scope => LargeFilesViewModel.UserScope with { UserFileRoots = _driveRoots.ToList() };
+
+    /// <summary>The chosen area in words ("User folder", "Data (D:)", a folder), for the status line and the empty screen.</summary>
+    string AreaText()
+    {
+        var (folder, drives, home) = SearchArea();
+        if (folder != null) return S.Env.Pretty(folder);
+        if (home && drives.Count > 0) return L.T("All drives");
+        if (!home && drives.Count == 1) return drives[0].Title;
+        return L.T("User folder");
+    }
+
+    /// <summary>The folder button: "Choose folder…" until a folder is chosen.</summary>
+    public string FolderButtonText => Root == null ? L.T("Choose folder…") : S.Env.Pretty(Root);
 
     // ----- state -----
     [ObservableProperty] ScreenState _state = ScreenState.NotScanned;
@@ -250,7 +341,7 @@ public sealed partial class DuplicatesViewModel : ObservableObject
 
     internal void AutoSelectGroup(DupGroup g) => g.SetSelection(DuplicateSelection.AutoSelect([g.Group], _rule, S.Env, IsRemovable));
 
-    bool IsRemovable(DuplicateFile f) => S.Policy.Check(f.Path, LargeFilesViewModel.UserScope).Allowed;
+    bool IsRemovable(DuplicateFile f) => S.Policy.Check(f.Path, Scope).Allowed;
 
     [RelayCommand] void SelectByRule() => AutoSelectAll();
     [RelayCommand] void ClearSelection() { foreach (var g in Groups) g.SetSelection(new HashSet<string>()); }
@@ -274,8 +365,14 @@ public sealed partial class DuplicatesViewModel : ObservableObject
         });
         try
         {
-            var root = RootPath;
-            var (groups, inaccessible) = await Task.Run(() => RunScan(root, progress, ct), ct);
+            var area = SearchArea();
+            var (groups, inaccessible, driveRoots) = await Task.Run(() =>
+            {
+                var plan = Plan(area);
+                var (g, i) = RunScan(plan.Walk, progress, ct);
+                return (g, i, plan.DriveRoots);
+            }, ct);
+            AddDriveRoots(driveRoots);
             ApplyResult(groups, inaccessible);
         }
         catch (OperationCanceledException) { State = previous; }
@@ -283,15 +380,35 @@ public sealed partial class DuplicatesViewModel : ObservableObject
     }
 
     /// <summary>The scan itself (also used by Smart Scan). Reads files, changes nothing.</summary>
-    internal static (List<DuplicateGroup> Groups, List<string> Inaccessible) RunScan(string root, IProgress<ScanProgress>? progress, CancellationToken ct, long minBytes = 100 * 1024)
+    internal static (List<DuplicateGroup> Groups, List<string> Inaccessible) RunScan(string root, IProgress<ScanProgress>? progress, CancellationToken ct, long minBytes = 100 * 1024) =>
+        RunScan([root], progress, ct, minBytes);
+
+    /// <summary>Several folders (the user folder and other drives) compared as one set: a copy on D: of a file in Documents counts.</summary>
+    internal static (List<DuplicateGroup> Groups, List<string> Inaccessible) RunScan(IReadOnlyList<string> roots, IProgress<ScanProgress>? progress, CancellationToken ct, long minBytes = 100 * 1024)
     {
         var s = AppServices.Current;
         DiskKit.EnsureDemo(new DuplicatesDemoSeed(), "duplicates");
-        var walker = new DuplicateWalker(s.Env, s.Settings.Exclusions, DiskKit.Alloc(root));
-        var (files, inaccessible) = walker.Walk(root, new DuplicateWalkOptions { MinBytes = minBytes }, progress, ct);
+        var (files, inaccessible) = WalkAll(roots, new DuplicateWalkOptions { MinBytes = minBytes }, progress, ct);
         var projects = new ProjectDetector(s.Env.UserProfile);
         var result = new DuplicateFinder(DiskKit.Ids).Find(files, projects.IsInProject, progress, ct);
         return (result.Groups.ToList(), inaccessible.Concat(result.Unreadable).ToList());
+    }
+
+    /// <summary>Walks each folder with the size-on-disk estimate of its own drive; a file reached twice counts once.</summary>
+    internal static (List<DuplicateCandidate> Files, List<string> Inaccessible) WalkAll(IReadOnlyList<string> roots, DuplicateWalkOptions options, IProgress<ScanProgress>? progress, CancellationToken ct)
+    {
+        var s = AppServices.Current;
+        var files = new List<DuplicateCandidate>();
+        var inaccessible = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in roots)
+        {
+            ct.ThrowIfCancellationRequested();
+            var (f, i) = new DuplicateWalker(s.Env, s.Settings.Exclusions, DiskKit.Alloc(root)).Walk(root, options, progress, ct);
+            files.AddRange(f.Where(c => seen.Add(c.Path)));
+            inaccessible.AddRange(i);
+        }
+        return (files, inaccessible);
     }
 
     /// <summary>Shows a result (from a scan here or from Smart Scan). UI thread.</summary>
@@ -372,7 +489,7 @@ public sealed partial class DuplicatesViewModel : ObservableObject
             var report = await S.Remover.RemoveAsync(items, new RemoveRequest
             {
                 ModuleId = moduleId,
-                Scope = LargeFilesViewModel.UserScope,
+                Scope = Scope,
                 DryRun = dry,
                 DeleteRebuildablePermanently = false,
             });
@@ -417,7 +534,7 @@ public sealed class DuplicatesSmartScan : ISmartScanSource
         Ui.Post(() =>
         {
             var vm = DuplicatesViewModel.Shared;
-            if (vm.State != ScreenState.Results && vm.Root == null) vm.ApplyResult(groups, inaccessible);
+            if (vm.State != ScreenState.Results && vm.Root == null && vm.DriveIndex == 0) vm.ApplyResult(groups, inaccessible);
         });
         var visible = groups.Where(g => !g.OnlyInProjects).ToList();
         long wasted = visible.Sum(g => g.WastedBytes);

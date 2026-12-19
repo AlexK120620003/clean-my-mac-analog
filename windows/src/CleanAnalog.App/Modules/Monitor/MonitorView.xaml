@@ -174,8 +174,8 @@
                             </StackPanel>
                             <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Right">
                                 <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource Segment}" Content="CPU" GroupName="ProcSort" IsChecked="{Binding SortByCpu}" />
-                                    <RadioButton Style="{StaticResource Segment}" Content="Memory" GroupName="ProcSort" IsChecked="{Binding SortByCpu, Converter={StaticResource Not}}" />
+                                    <RadioButton Style="{StaticResource Segment}" Content="CPU" IsChecked="{Binding SortByCpu}" />
+                                    <RadioButton Style="{StaticResource Segment}" Content="Memory" IsChecked="{Binding SortByCpu, Converter={StaticResource Not}}" />
                                 </StackPanel>
                             </Border>
                         </Grid>

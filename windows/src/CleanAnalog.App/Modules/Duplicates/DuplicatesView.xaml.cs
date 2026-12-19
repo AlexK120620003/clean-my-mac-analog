@@ -9,6 +9,8 @@ public partial class DuplicatesView : UserControl
     {
         InitializeComponent();
         DataContext = DuplicatesViewModel.Shared;
+        // A drive may have come or gone since the screen was last open.
+        IsVisibleChanged += (_, e) => { if (e.NewValue is true) DuplicatesViewModel.Shared.RefreshDrives(); };
     }
 
     void Copies_DoubleClick(object sender, MouseButtonEventArgs e)
