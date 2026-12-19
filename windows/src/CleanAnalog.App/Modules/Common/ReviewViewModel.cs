@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CleanAnalog.App.Services;
+using CleanAnalog.Core.Settings;
 using CleanAnalog.App.Theme;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Models;
@@ -113,7 +114,30 @@ public abstract partial class ReviewViewModel : ObservableObject
     protected ReviewViewModel()
     {
         S.EnvironmentChanged += () => Ui.Post(Reset);
-        S.SettingsChanged += () => OnPropertyChanged(nameof(DryRunNote));
+        _exclusions = ExclusionList.Signature(S.Settings.Exclusions);
+        S.SettingsChanged += OnSettingsChanged;
+    }
+
+    string _exclusions;
+
+    /// <summary>Settings apply at once: the Dry run note, and results inside a new exclusion leave the list.</summary>
+    void OnSettingsChanged()
+    {
+        OnPropertyChanged(nameof(DryRunNote));
+        var now = ExclusionList.Signature(S.Settings.Exclusions);
+        if (now == _exclusions) return;
+        _exclusions = now;
+        if (State == ScreenState.Results && LastResult != null) OnExclusionsChanged();
+    }
+
+    /// <summary>True when Settings > Exclusions covers the path now.</summary>
+    protected bool IsExcluded(string path) => ExclusionList.Contains(S.Settings.Exclusions, path);
+
+    /// <summary>Drops results that are now excluded. Folders taken out of the exclusions come back with the next scan.</summary>
+    protected virtual void OnExclusionsChanged()
+    {
+        if (LastResult is { } r && r.Items.Any(i => IsExcluded(i.Path)))
+            Apply(r with { Items = r.Items.Where(i => !IsExcluded(i.Path)).ToList() });
     }
 
     // ----- what a module provides -----

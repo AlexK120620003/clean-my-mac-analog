@@ -37,9 +37,37 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
 
     LargeFilesViewModel()
     {
-        S.EnvironmentChanged += () => _full = null;
+        S.EnvironmentChanged += () => { _full = null; _scannedThresholdMB = null; ThresholdNote = ""; };
+        _threshold = S.Settings.LargeFileThresholdMB;
+        S.SettingsChanged += OnThresholdSetting;
         ListDrives();
     }
+
+    // ----- Settings > Large file threshold, live -----
+    int _threshold;
+    /// <summary>The threshold the results on screen were scanned with.</summary>
+    int? _scannedThresholdMB;
+    [ObservableProperty] string _thresholdNote = "";
+    public bool HasThresholdNote => ThresholdNote.Length > 0;
+    partial void OnThresholdNoteChanged(string value) => OnPropertyChanged(nameof(HasThresholdNote));
+
+    void OnThresholdSetting()
+    {
+        var now = S.Settings.LargeFileThresholdMB;
+        if (now == _threshold) return;
+        _threshold = now;
+        // The size filter starts at the threshold; a higher one filters what is on screen right away.
+        OnPropertyChanged(nameof(SizeOptions));
+        SizeIndex = 0;
+        Refilter();
+        UpdateThresholdNote();
+    }
+
+    void UpdateThresholdNote() => ThresholdNote = _full != null && _scannedThresholdMB is { } scanned && _threshold < scanned
+        ? $"The large file threshold is now {SizeLabel(_threshold)}. Scan again to find files from {SizeLabel(_threshold)} to {SizeLabel(scanned)}."
+        : "";
+
+    static string SizeLabel(int mb) => mb >= 1000 && mb % 1000 == 0 ? $"{mb / 1000} GB" : $"{mb} MB";
 
     /// <summary>Fills the drive chooser before the first scan.</summary>
     void ListDrives()
@@ -88,14 +116,16 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
             i.SizeBytes >= minBytes
             && (drive == null || string.Equals(DriveNameOf(i.Path), drive, StringComparison.OrdinalIgnoreCase))
             && (days == 0 || (i.LastUsed is { } d && d <= cutoff)) // files without a date are not "old"
-            && (kind == null || i.CategoryId == kind.ToString())).ToList();
+            && (kind == null || i.CategoryId == kind.ToString())
+            && !IsExcluded(i.Path)).ToList();
         return full with { Items = items };
     }
 
     protected override Task<ScanResult> ScanCoreAsync(IProgress<ScanProgress> progress, CancellationToken ct)
     {
+        var threshold = S.Settings.LargeFileThresholdMB;
         var scan = RunScan(progress, ct);
-        Ui.Post(() => SetDrives(scan));
+        Ui.Post(() => { SetDrives(scan); _scannedThresholdMB = threshold; UpdateThresholdNote(); });
         _full = scan.Result;
         _drives = scan.Drives;
         _roots = scan.Roots;
@@ -159,6 +189,8 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
     internal void LoadFull(LargeFilesScan scan)
     {
         _full = scan.Result;
+        _scannedThresholdMB = S.Settings.LargeFileThresholdMB;
+        UpdateThresholdNote();
         _drives = scan.Drives;
         _roots = scan.Roots;
         SetDrives(scan);
@@ -230,9 +262,14 @@ public sealed partial class LargeFilesViewModel : ReviewViewModel
         return base.AfterRemovalAsync(removed);
     }
 
+    /// <summary>Filters the full scan (not only what is shown), so a filter change cannot bring excluded files back.</summary>
+    protected override void OnExclusionsChanged() => Refilter();
+
     protected override void Reset()
     {
         _full = null;
+        _scannedThresholdMB = null;
+        ThresholdNote = "";
         _drives = [];
         _roots = [];
         DriveIndex = 0;

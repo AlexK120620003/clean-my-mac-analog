@@ -128,7 +128,7 @@
                     <Button Style="{StaticResource Button.Primary}" Command="{Binding Scan.ScanCommand}" Content="Smart Scan" Padding="14,5" MinHeight="28" />
                     <Button Style="{StaticResource Button.Secondary}" Command="{Binding Scan.RunSafeActionsCommand}" Content="Run safe actions" Padding="14,5" MinHeight="28" Margin="8,0,0,0" />
                 </StackPanel>
-                <TextBlock Style="{StaticResource Text.Caption}" Margin="0,6,0,0" Text="Safe junk only. Dry run applies." />
+                <TextBlock Style="{StaticResource Text.Caption}" Margin="0,6,0,0" Text="{Binding SafeActionsNote}" TextWrapping="Wrap" />
             </StackPanel>
 
             <Border Height="1" Background="{DynamicResource Separator}" Visibility="{Binding IsCompact, Converter={StaticResource Vis}, ConverterParameter=invert}" />

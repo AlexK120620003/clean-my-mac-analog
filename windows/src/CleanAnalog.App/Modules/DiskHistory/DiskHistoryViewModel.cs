@@ -57,7 +57,11 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
 
     DiskHistoryViewModel()
     {
-        _styleIndex = int.TryParse(S.GetState("diskHistory.style"), out var st) && st is >= 0 and <= 2 ? st : (int)S.Settings.DiskHistoryStyle;
+        // Settings > Disk History is the one place the style lives; the page switcher writes it too.
+        // (An older build kept the page's choice in module state, which then hid the setting: drop it.)
+        if (S.GetState("diskHistory.style") != null) S.SetState("diskHistory.style", null);
+        _styleIndex = StyleFromSettings;
+        S.SettingsChanged += () => StyleIndex = StyleFromSettings;
         _periodIndex = int.TryParse(S.GetState("diskHistory.period"), out var pe) && pe is >= 0 and <= 2 ? pe : 1;
         _driveOptions = [SystemDriveName];
         _wantedDrive = S.GetState("diskHistory.drive");
@@ -69,9 +73,14 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
     [ObservableProperty] int _periodIndex;
     [ObservableProperty] int _styleIndex;
     partial void OnPeriodIndexChanged(int value) { S.SetState("diskHistory.period", value.ToString()); SelectedEvent = null; _ = LoadAsync(); }
+    int StyleFromSettings => Math.Clamp((int)S.Settings.DiskHistoryStyle, 0, 2);
     partial void OnStyleIndexChanged(int value)
     {
-        S.SetState("diskHistory.style", value.ToString());
+        if (value is >= 0 and <= 2 && value != (int)S.Settings.DiskHistoryStyle)
+        {
+            S.Settings.DiskHistoryStyle = (Core.Settings.DiskHistoryStyle)value;
+            S.SaveSettings();
+        }
         OnPropertyChanged(nameof(IsChronicle)); OnPropertyChanged(nameof(IsChart)); OnPropertyChanged(nameof(IsWaterfall));
     }
     // ----- drive switcher: the system drive has the full story, other drives free space only -----

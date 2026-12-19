@@ -58,12 +58,16 @@ public sealed partial class TrayViewModel : ObservableObject
         OnPropertyChanged(nameof(IsTiles)); OnPropertyChanged(nameof(IsCompact)); OnPropertyChanged(nameof(IsTide)); OnPropertyChanged(nameof(ShowRows));
     }
 
+    /// <summary>Under "Run safe actions": follows Settings > Dry run live.</summary>
+    public string SafeActionsNote => S.Settings.DryRun ? "Safe junk only. Dry run is on: nothing changes." : "Safe junk only. Items go to the Recycle Bin.";
+
     public string ScanAge => Scan.IsScanning ? Scan.ProgressText
         : Scan.LastSnapshot is { } s ? $"Last scan {Fmt.Ago(s.FinishedAt)}" : "Not scanned yet";
 
     public void Refresh()
     {
         Style = S.Settings.TrayStyle;
+        OnPropertyChanged(nameof(SafeActionsNote));
         var h = HealthMonitor.Shared;
         var score = h.Score;
         Score = score.Value;

@@ -4,6 +4,7 @@ using CleanAnalog.App.Modules.Common;
 using CleanAnalog.App.Modules.DiskHistory;
 using CleanAnalog.App.Modules.LargeFiles;
 using CleanAnalog.App.Services;
+using CleanAnalog.Core.Settings;
 using CleanAnalog.Core.DiskMap;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Models;
@@ -34,6 +35,12 @@ public sealed partial class SpaceMapViewModel : ObservableObject
     SpaceMapViewModel()
     {
         S.EnvironmentChanged += () => Ui.Post(() => { _cts?.Cancel(); Tree = null; Current = null; Basket.Clear(); LoadCache(); });
+        // Settings apply at once: the Dry run note, and nothing excluded stays in the basket.
+        S.SettingsChanged += () =>
+        {
+            foreach (var b in Basket.Where(b => ExclusionList.Contains(S.Settings.Exclusions, b.Path)).ToList()) Basket.Remove(b);
+            Notify();
+        };
         LoadCache();
     }
 

@@ -22,8 +22,16 @@ public sealed class AppServices
     public static AppServices Current { get; private set; } = null!;
 
     public SettingsStore SettingsStore { get; }
-    public AppSettings Settings { get; private set; }
-    /// <summary>Raised after <see cref="SaveSettings"/>.</summary>
+    /// <summary>
+    /// The one live settings object. It is never replaced: reloads copy into it. Read values when you
+    /// need them (do not keep copies) and refresh computed text on <see cref="SettingsChanged"/>.
+    /// </summary>
+    public AppSettings Settings { get; }
+    /// <summary>
+    /// Raised on the UI thread after any setting changes: a change in Settings, <see cref="SaveSettings"/>
+    /// anywhere, or another CleanAnalog process saving settings.json. Modules raise PropertyChanged for
+    /// whatever they show that depends on settings.
+    /// </summary>
     public event Action? SettingsChanged;
     /// <summary>Raised after demo mode switches and services are rebuilt. Modules should drop results.</summary>
     public event Action? EnvironmentChanged;
@@ -57,6 +65,8 @@ public sealed class AppServices
     /// <summary>True when started with --demo: demo data, and settings are never written to disk.</summary>
     public bool SessionOnly { get; }
 
+    readonly SettingsFileWatcher? _settingsWatcher;
+
     public AppServices(bool demoSession = false)
     {
         Current = this;
@@ -74,6 +84,9 @@ public sealed class AppServices
         Volume = new WindowsVolumeInfo();
         Rules = RuleSet.LoadBuiltIn();
         BuildEnvironment(real, bin);
+        // Another CleanAnalog process (a scheduled cleanup run, an older copy) may save settings.json:
+        // pick that up instead of overwriting it later. --demo sessions never read or write the file again.
+        if (!demoSession) _settingsWatcher = new SettingsFileWatcher(SettingsStore.FilePath, () => Ui.Post(ReloadSettings));
     }
 
     void BuildEnvironment(PathEnvironment real, WindowsRecycleBin realBin)
@@ -97,10 +110,36 @@ public sealed class AppServices
         Remover = new SafeRemover(RecycleBin, new FileDeleter(), Volume, Journal, () => Policy);
     }
 
+    /// <summary>Saves the settings (not in a --demo session) and raises <see cref="SettingsChanged"/>.</summary>
     public void SaveSettings()
     {
         if (!SessionOnly) SettingsStore.Save(Settings);
-        SettingsChanged?.Invoke();
+        NotifySettingsChanged();
+    }
+
+    /// <summary>Raises <see cref="SettingsChanged"/> on the UI thread. Every handler runs even if one fails.</summary>
+    public void NotifySettingsChanged()
+    {
+        var d = System.Windows.Application.Current?.Dispatcher;
+        if (d != null && !d.CheckAccess()) { d.BeginInvoke(NotifySettingsChanged); return; }
+        foreach (var h in SettingsChanged?.GetInvocationList() ?? [])
+        {
+            try { ((Action)h)(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[settings] " + ex); }
+        }
+    }
+
+    /// <summary>Applies what another process saved to settings.json. Call on the UI thread.</summary>
+    public void ReloadSettings()
+    {
+        if (SessionOnly) return;
+        var demo = Settings.DemoData;
+        bool changed;
+        try { changed = SettingsStore.Reload(Settings); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("[settings] reload: " + ex); return; }
+        if (!changed) return;
+        if (demo != Settings.DemoData) RebuildEnvironment();
+        NotifySettingsChanged();
     }
 
     /// <summary>Switches demo mode on or off and rebuilds the environment.</summary>
@@ -108,7 +147,13 @@ public sealed class AppServices
     {
         if (Settings.DemoData == on) return;
         Settings.DemoData = on;
-        SaveSettings();
+        if (!SessionOnly) SettingsStore.Save(Settings);
+        RebuildEnvironment();
+        NotifySettingsChanged();
+    }
+
+    void RebuildEnvironment()
+    {
         BuildEnvironment(PlatformPaths.Real(), (WindowsRecycleBin)BinEmptier);
         Badges.Clear();
         EnvironmentChanged?.Invoke();
@@ -120,7 +165,8 @@ public sealed class AppServices
     public void SetState(string key, string? value)
     {
         if (value == null) Settings.ModuleState.Remove(key); else Settings.ModuleState[key] = value;
-        if (!SessionOnly) SettingsStore.Save(Settings);
+        // A save that merged in another process's changes is a settings change too.
+        if (!SessionOnly && SettingsStore.Save(Settings)) NotifySettingsChanged();
     }
 
     /// <summary>Per-module data folder under %LOCALAPPDATA%\CleanAnalog (or the demo folder).</summary>

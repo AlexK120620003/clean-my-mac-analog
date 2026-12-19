@@ -52,6 +52,7 @@ public sealed class TrayIcon : IDisposable
             };
             _icon.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) TogglePopup(); };
             HealthMonitor.Shared.Updated += UpdateTooltip;
+            Modules.Settings.AppIconManager.IconChanged += RefreshIcon;
             UpdateTooltip();
         }
         catch (Exception ex)
@@ -64,17 +65,38 @@ public sealed class TrayIcon : IDisposable
     void Remove()
     {
         HealthMonitor.Shared.Updated -= UpdateTooltip;
+        Modules.Settings.AppIconManager.IconChanged -= RefreshIcon;
         _popup?.Close();
         _popup = null;
         if (_icon != null) { _icon.Visible = false; _icon.Dispose(); _icon = null; }
     }
 
+    /// <summary>The same drawing as the window icon: Settings > App icon, light or dark with the theme.</summary>
     static System.Drawing.Icon LoadIcon()
     {
-        var res = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/AppIcon.ico"));
-        using var s = res!.Stream;
         var size = WinForms.SystemInformation.SmallIconSize;
+        try
+        {
+            var res = Application.GetResourceStream(Modules.Settings.AppIconManager.CurrentIconUri);
+            if (res != null) { using var cs = res.Stream; return new System.Drawing.Icon(cs, size); }
+        }
+        catch { /* fall back to the built-in icon */ }
+        var fallback = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/AppIcon.ico"));
+        using var s = fallback!.Stream;
         return new System.Drawing.Icon(s, size);
+    }
+
+    /// <summary>Swaps the tray drawing when App icon or light/dark changes.</summary>
+    void RefreshIcon()
+    {
+        if (_icon == null) return;
+        try
+        {
+            var old = _icon.Icon;
+            _icon.Icon = LoadIcon();
+            old?.Dispose();
+        }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
     }
 
     void UpdateTooltip()

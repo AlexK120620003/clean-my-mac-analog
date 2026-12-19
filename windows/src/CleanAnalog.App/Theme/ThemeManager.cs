@@ -18,7 +18,8 @@ public static class ThemeManager
     {
         SystemEvents.UserPreferenceChanged += (_, e) =>
         {
-            if (e.Category == UserPreferenceCategory.General && _appearance == Appearance.System)
+            // Windows light/dark switch arrives as General (ImmersiveColorSet); Color covers accent/high-contrast changes.
+            if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color && _appearance == Appearance.System)
                 Application.Current.Dispatcher.Invoke(() => Apply(Appearance.System));
         };
         Apply(appearance);
@@ -28,13 +29,16 @@ public static class ThemeManager
 
     public static void Apply(Appearance appearance)
     {
-        _appearance = appearance;
-        IsDark = appearance switch
+        var dark = appearance switch
         {
             Appearance.Dark => true,
             Appearance.Light => false,
             _ => SystemPrefersDark(),
         };
+        _appearance = appearance;
+        // Called on every settings change: swap the dictionaries only when light/dark really changes.
+        if (_current != null && dark == IsDark) return;
+        IsDark = dark;
         var dict = new ResourceDictionary
         {
             Source = new Uri($"pack://application:,,,/CleanAnalog;component/Theme/Colors.{(IsDark ? "Dark" : "Light")}.xaml"),
