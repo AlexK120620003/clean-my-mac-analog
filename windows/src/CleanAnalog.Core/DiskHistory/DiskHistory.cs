@@ -24,6 +24,12 @@ public sealed record DiskSample
     public string? Source { get; init; }
     /// <summary>Reconstructed from file dates rather than measured at the time.</summary>
     public bool? Estimated { get; init; }
+    /// <summary>
+    /// Free and total bytes of the other fixed drives at the same moment, by drive name ("D:").
+    /// Free, Total and Folders above are always the system drive's, so older files (without this
+    /// field) read the same and older builds ignore it.
+    /// </summary>
+    public Dictionary<string, DriveReading>? Drives { get; init; }
 
     [JsonIgnore] public bool IsEstimated => Estimated == true;
     [JsonIgnore] public bool HasFolders => Folders != null && Roots is { Count: > 0 };
@@ -32,6 +38,36 @@ public sealed record DiskSample
     public DiskSample WithCaseInsensitiveFolders() => Folders == null || Folders.Comparer == StringComparer.OrdinalIgnoreCase
         ? this
         : this with { Folders = new Dictionary<string, long>(Folders, StringComparer.OrdinalIgnoreCase) };
+}
+
+/// <summary>One drive's free and total bytes inside a <see cref="DiskSample"/>.</summary>
+public sealed record DriveReading(long Free, long Total);
+
+/// <summary>Turns the stored samples into the history of one drive.</summary>
+public static class DriveHistory
+{
+    /// <summary>Names of the other drives that appear in any sample, sorted.</summary>
+    public static List<string> Names(IEnumerable<DiskSample> samples) =>
+        samples.Where(s => s.Drives != null).SelectMany(s => s.Drives!.Keys)
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>
+    /// Free-space-only samples of drive <paramref name="name"/>: one per stored sample that has a
+    /// reading of it. Null or the system drive's name returns the samples unchanged.
+    /// </summary>
+    public static List<DiskSample> For(IEnumerable<DiskSample> samples, string? name, string? systemName = null)
+    {
+        if (name == null || (systemName != null && string.Equals(name, systemName, StringComparison.OrdinalIgnoreCase))) return samples.ToList();
+        var outp = new List<DiskSample>();
+        foreach (var s in samples)
+        {
+            if (s.Drives == null) continue;
+            var hit = s.Drives.FirstOrDefault(kv => string.Equals(kv.Key, name, StringComparison.OrdinalIgnoreCase));
+            if (hit.Value is not { } r || r.Total <= 0) continue;
+            outp.Add(new DiskSample { Date = s.Date, Free = r.Free, Total = r.Total, Estimated = s.Estimated });
+        }
+        return outp;
+    }
 }
 
 public interface IDiskHistoryStore

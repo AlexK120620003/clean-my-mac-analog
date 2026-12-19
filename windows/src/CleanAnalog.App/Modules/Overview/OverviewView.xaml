@@ -7,6 +7,7 @@
     <UserControl.Resources>
         <t:VisibleConverter x:Key="Vis" />
         <t:ResourceBrushConverter x:Key="Brush" />
+        <t:FractionWidthConverter x:Key="FracW" />
 
         <Style x:Key="StatLabel" TargetType="TextBlock" BasedOn="{StaticResource Text.Caption}">
             <Setter Property="Margin" Value="0,0,0,2" />
@@ -186,6 +187,7 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -242,6 +244,42 @@
                                     <TextBlock Style="{StaticResource Text.Caption}" Margin="0,8,0,0" Text="{Binding DiskNote}" />
                                 </StackPanel>
                             </Grid>
+
+                            <!-- Other fixed drives: one compact row each -->
+                            <StackPanel Grid.Row="2" Margin="0,16,0,0" Visibility="{Binding HasOtherDrives, Converter={StaticResource Vis}}">
+                                <Border Height="1" Background="{DynamicResource Separator}" Margin="0,0,0,10" />
+                                <ItemsControl ItemsSource="{Binding OtherDrives}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type o:DriveRow}">
+                                            <Grid Margin="0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="170" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xEDA2;" FontSize="12" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                                                <StackPanel Grid.Column="1" Margin="8,0,12,0">
+                                                    <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding FactsText}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <Grid Grid.Column="2" x:Name="Track" Height="6" VerticalAlignment="Center">
+                                                    <Border Background="{DynamicResource FillTrack}" CornerRadius="3" />
+                                                    <Border Background="{Binding BrushKey, Converter={StaticResource Brush}}" CornerRadius="3" HorizontalAlignment="Left">
+                                                        <Border.Width>
+                                                            <MultiBinding Converter="{StaticResource FracW}">
+                                                                <Binding Path="UsedFraction" />
+                                                                <Binding Path="ActualWidth" ElementName="Track" />
+                                                            </MultiBinding>
+                                                        </Border.Width>
+                                                    </Border>
+                                                </Grid>
+                                                <TextBlock Grid.Column="3" Style="{StaticResource Text.Secondary}" Text="{Binding FreeText}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
                         </Grid>
                     </Border>
 
@@ -271,7 +309,7 @@
                                     <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding MemoryDetail}" TextWrapping="Wrap" TextTrimming="None" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
-                                    <TextBlock Style="{StaticResource StatLabel}" Text="Disk free" />
+                                    <TextBlock Style="{StaticResource StatLabel}" Text="{Binding FreeLabel}" />
                                     <StackPanel Orientation="Horizontal">
                                         <Ellipse Width="8" Height="8" Fill="{Binding FreeBrush, Converter={StaticResource Brush}}" VerticalAlignment="Center" Margin="0,2,6,0" />
                                         <TextBlock Style="{StaticResource Text.Headline}" Text="{Binding FreeValue}" />

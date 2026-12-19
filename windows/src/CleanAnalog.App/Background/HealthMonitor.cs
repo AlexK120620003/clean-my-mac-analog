@@ -67,6 +67,7 @@ public sealed partial class HealthMonitor : ObservableObject
                 _sampler ??= S.IsDemo ? new DemoSystemSampler() : new WindowsSystemSampler();
                 sample = _sampler.Sample(includeProcesses: false);
             }
+            try { AppDrives.Fixed(); } catch { } // refresh the other drives off the UI thread
             Ui.Post(() => Apply(sample));
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
@@ -88,10 +89,12 @@ public sealed partial class HealthMonitor : ObservableObject
     {
         var now = at ?? DateTimeOffset.Now;
         var s = Sample;
+        var disk = AppDrives.ForHealth(s?.SystemDiskFree, s?.SystemDiskTotal); // the fullest fixed drive
         return new HealthInputs
         {
-            DiskFreeBytes = s?.SystemDiskFree,
-            DiskTotalBytes = s?.SystemDiskTotal,
+            DiskFreeBytes = disk?.Free ?? s?.SystemDiskFree,
+            DiskTotalBytes = disk?.Total ?? s?.SystemDiskTotal,
+            DiskName = disk?.Name,
             MemoryPressure = s?.Memory.Pressure,
             PressureSustained = _pressure.Duration(now),
             CpuAverage = _cpuHistory.Count > 0 ? _cpuHistory.Values.Average() : null,

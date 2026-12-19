@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using CleanAnalog.App.Modules.Overview;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.DiskHistory;
 using CleanAnalog.Core.DiskMap;
+using CleanAnalog.Core.Drives;
 using CleanAnalog.Core.Format;
 using CleanAnalog.Core.Paths;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -57,6 +59,8 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
     {
         _styleIndex = int.TryParse(S.GetState("diskHistory.style"), out var st) && st is >= 0 and <= 2 ? st : (int)S.Settings.DiskHistoryStyle;
         _periodIndex = int.TryParse(S.GetState("diskHistory.period"), out var pe) && pe is >= 0 and <= 2 ? pe : 1;
+        _driveOptions = [SystemDriveName];
+        _wantedDrive = S.GetState("diskHistory.drive");
         Svc.Changed += () => Ui.Post(() => _ = LoadAsync());
     }
 
@@ -70,6 +74,41 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
         S.SetState("diskHistory.style", value.ToString());
         OnPropertyChanged(nameof(IsChronicle)); OnPropertyChanged(nameof(IsChart)); OnPropertyChanged(nameof(IsWaterfall));
     }
+    // ----- drive switcher: the system drive has the full story, other drives free space only -----
+    string? _wantedDrive;
+    bool _settingDrives;
+    [ObservableProperty] IReadOnlyList<string> _driveOptions;
+    [ObservableProperty] int _driveIndex;
+    public bool ShowDriveSwitcher => DriveOptions.Count > 1;
+    partial void OnDriveOptionsChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(ShowDriveSwitcher));
+    partial void OnDriveIndexChanged(int value)
+    {
+        if (_settingDrives) return;
+        _wantedDrive = value > 0 && value < DriveOptions.Count ? DriveOptions[value] : null;
+        S.SetState("diskHistory.drive", _wantedDrive);
+        SelectedEvent = null;
+        _ = LoadAsync();
+    }
+    /// <summary>The drive shown, or null for the system drive.</summary>
+    string? OtherDrive => DriveIndex > 0 && DriveIndex < DriveOptions.Count ? DriveOptions[DriveIndex] : null;
+    public bool IsOtherDrive => OtherDrive != null;
+    string SystemDriveName => S.IsDemo ? "C:" : (Path.GetPathRoot(S.Env.Windows) ?? "C:\\").TrimEnd('\\');
+
+    void SetDriveOptions(IReadOnlyList<string> others)
+    {
+        var options = new List<string> { SystemDriveName };
+        options.AddRange(others.Where(o => !string.Equals(o, SystemDriveName, StringComparison.OrdinalIgnoreCase)));
+        if (options.SequenceEqual(DriveOptions, StringComparer.OrdinalIgnoreCase)) return;
+        _settingDrives = true;
+        try
+        {
+            DriveOptions = options;
+            var at = _wantedDrive == null ? -1 : options.FindIndex(o => string.Equals(o, _wantedDrive, StringComparison.OrdinalIgnoreCase));
+            DriveIndex = at > 0 ? at : 0;
+        }
+        finally { _settingDrives = false; }
+    }
+
     public bool IsChronicle => StyleIndex == 1;
     public bool IsChart => StyleIndex != 1;
     public bool IsWaterfall => StyleIndex == 2;
@@ -88,7 +127,7 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
 
     public bool HasData => Timeline != null;
     public bool IsEmpty => IsLoaded && Timeline == null;
-    public string DriveName => S.IsDemo ? "C:" : (Path.GetPathRoot(S.Env.Windows) ?? "C:\\").TrimEnd('\\');
+    public string DriveName => OtherDrive ?? SystemDriveName;
     public string FreeNowText => Timeline == null ? "" : $"{Fmt.Bytes(Timeline.EndFree)} free of {Fmt.Bytes(Timeline.Total)}";
     public string HeadlineText
     {
@@ -129,6 +168,8 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
     {
         get
         {
+            if (IsOtherDrive)
+                return $"Folder checks cover the system drive and the user folder only, so changes on {DriveName} are not split by folder. Space Map shows what it holds.";
             if (Comparison is not { } c)
                 return SelectedEvent != null ? "No folder check around this day, so it cannot be split by folder." : "Needs two folder checks. The first one runs in the background, or press Check folders now.";
             var range = $"{c.FromDate.LocalDateTime:MMM d, HH:mm} → {c.ToDate.LocalDateTime:MMM d, HH:mm}";
@@ -145,7 +186,7 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
     {
         Rows.ReplaceWith(Comparison?.Rows(10, S.Env).Select(r => new ChangeRow(r, S.Env)) ?? []);
         foreach (var p in new[] { nameof(HasData), nameof(IsEmpty), nameof(FreeNowText), nameof(HeadlineText), nameof(PaceText), nameof(StatusText),
-                     nameof(HonestNote), nameof(BreakdownTitle), nameof(BreakdownSubtitle), nameof(HasSelectedEvent) })
+                     nameof(HonestNote), nameof(BreakdownTitle), nameof(BreakdownSubtitle), nameof(HasSelectedEvent), nameof(DriveName), nameof(IsOtherDrive) })
             OnPropertyChanged(p);
     }
 
@@ -153,18 +194,33 @@ public sealed partial class DiskHistoryViewModel : ObservableObject
     {
         var version = ++_loadVersion;
         var period = Period;
-        var (timeline, checks) = await Task.Run(() =>
+        var other = OtherDrive;
+        var (timeline, checks, names) = await Task.Run(() =>
         {
             var r = Svc.Recorder;
             var samples = r.Store.Load();
-            var live = r.Live();
+            var drives = AppDrives.Fixed();
+            // Drives seen in the history or attached now, so a drive gets its tab from its first reading.
+            var names = DriveHistory.Names(samples).Union(drives.Where(d => !d.IsSystem).Select(d => d.Name), StringComparer.OrdinalIgnoreCase)
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
             var journal = S.Journal.ReadAll();
             var now = DateTimeOffset.Now;
+            DiskSample? live;
+            if (other != null)
+            {
+                samples = DriveHistory.For(samples, other);
+                var d = drives.FirstOrDefault(x => string.Equals(x.Name, other, StringComparison.OrdinalIgnoreCase));
+                live = d == null ? null : new DiskSample { Date = now, Free = d.Free, Total = d.Total };
+                journal = d == null ? [] : journal.Where(j => j.Paths.Count > 0 && d.Contains(j.Paths[0])).ToList();
+            }
+            else live = r.Live();
             var t = DiskHistoryAnalysis.Timeline(samples, period, live, journal, S.Env, now);
-            var c = DiskHistoryAnalysis.RecentChecks(samples, S.Env, now, TimeSpan.FromDays(S.IsDemo ? 3 : 1));
-            return (t, c);
+            var c = other != null ? [] : DiskHistoryAnalysis.RecentChecks(samples, S.Env, now, TimeSpan.FromDays(S.IsDemo ? 3 : 1));
+            return (t, c, names);
         });
         if (version != _loadVersion) return;
+        SetDriveOptions(names);
+        if (OtherDrive != other) { _ = LoadAsync(); return; } // the saved drive just appeared in the list
         if (SelectedEvent != null && timeline?.Events.Any(e => e.Time == SelectedEvent.Time) != true) SelectedEvent = null;
         Timeline = timeline;
         Feed.ReplaceWith(timeline?.Feed.Select(ToFeedRow) ?? []);

@@ -65,7 +65,8 @@ public static class HealthAlertRules
             var level = DiskLevels.Of(free, total, t);
             if (level != DiskLevel.Ok)
                 alerts.Add(new(HealthAlertKind.LowDisk, level == DiskLevel.Critical ? AlertSeverity.Critical : AlertSeverity.Warning,
-                    level == DiskLevel.Critical ? "System disk almost full" : "Low disk space", HealthText.DiskFree(free, total)));
+                    level == DiskLevel.Critical ? (inputs.DiskName is { } n ? $"Drive {n} almost full" : "System disk almost full")
+                        : (inputs.DiskName is { } n2 ? $"Low disk space on {n2}" : "Low disk space"), HealthText.DiskFree(free, total)));
         }
 
         if (inputs.MemoryPressure is { } p && p != MemoryPressure.Normal && inputs.PressureSustained >= t.PressureDuration)

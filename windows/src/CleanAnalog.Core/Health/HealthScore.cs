@@ -35,6 +35,8 @@ public sealed record HealthInputs
 {
     public long? DiskFreeBytes { get; init; }
     public long? DiskTotalBytes { get; init; }
+    /// <summary>"D:" when the disk numbers are another drive's (the fullest one); null for the system drive.</summary>
+    public string? DiskName { get; init; }
     public MemoryPressure? MemoryPressure { get; init; }
     /// <summary>How long memory pressure has been at least Warning, in seconds.</summary>
     public double PressureSustained { get; init; }

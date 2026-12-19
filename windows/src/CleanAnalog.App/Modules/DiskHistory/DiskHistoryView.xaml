@@ -57,6 +57,8 @@
         <c:ModuleHeader Title="Disk History" Subtitle="How free space changed, and which folders took it." Status="{Binding StatusText}">
             <c:ModuleHeader.Actions>
                 <StackPanel Orientation="Horizontal">
+                    <ComboBox Width="80" ItemsSource="{Binding DriveOptions}" SelectedIndex="{Binding DriveIndex}" Margin="0,0,8,0" ToolTip="Which drive"
+                              Visibility="{Binding ShowDriveSwitcher, Converter={StaticResource Vis}}" />
                     <ComboBox Width="120" ItemsSource="{Binding StyleOptions}" SelectedIndex="{Binding StyleIndex}" Margin="0,0,8,0" ToolTip="How to show the history" />
                     <Border Style="{StaticResource SegmentHost}" Margin="0,0,8,0">
                         <ListBox ItemsSource="{Binding PeriodOptions}" SelectedIndex="{Binding PeriodIndex}" BorderThickness="0" Background="Transparent">
@@ -78,7 +80,7 @@
                             </ListBox.ItemContainerStyle>
                         </ListBox>
                     </Border>
-                    <Button Style="{StaticResource Button.Secondary}" Command="{Binding CheckFoldersCommand}" ToolTip="Measure the folders now, so the next change can be explained">
+                    <Button Style="{StaticResource Button.Secondary}" Command="{Binding CheckFoldersCommand}" ToolTip="Measure the folders of the system drive and the user folder now, so the next change can be explained">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72C;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
                             <TextBlock Text="Check folders now" />
@@ -214,7 +216,7 @@
                         <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,12,0,0">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource Text.Headline}" Text="Recent checks" />
-                                <TextBlock Style="{StaticResource Text.Caption}" Text="Folder checks of the last day, each against the one before." TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource Text.Caption}" Text="Folder checks of the last day, each against the one before. They cover the system drive and the user folder." TextWrapping="Wrap" />
                                 <ItemsControl ItemsSource="{Binding RecentChecks}" Margin="0,8,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>

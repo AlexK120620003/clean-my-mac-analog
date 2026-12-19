@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using CleanAnalog.App.Modules.Overview;
 using CleanAnalog.App.Modules.SpaceMap;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.DiskHistory;
@@ -43,17 +44,23 @@ public sealed class DiskHistoryService
         IDiskSpace space = new DriveInfoDiskSpace();
         if (s.IsDemo)
         {
-            if (!File.Exists(file)) store.ReplaceAll(DiskHistoryDemo.Generate(s.Env, DateTimeOffset.Now));
+            // Demo files from older builds have no second drive: make them again.
+            if (!File.Exists(file) || !store.Load().Any(x => x.Drives != null)) store.ReplaceAll(DiskHistoryDemo.Generate(s.Env, DateTimeOffset.Now));
             space = new LastSampleSpace(store);
         }
         var r = new DiskHistoryRecorder(store, space, new WindowsPowerSource(), DiskKit.Walker(s.Env.UserProfile), s.Env,
             () => s.Settings.Exclusions, () => s.Journal.ReadAll())
         {
             BackgroundMode = BackgroundPriority.Set,
+            OtherDrives = OtherDriveReadings,
         };
         r.Changed += () => Changed?.Invoke();
         return r;
     }
+
+    /// <summary>Free space of every fixed drive except the system drive, by name ("D:").</summary>
+    public static IReadOnlyDictionary<string, DriveReading> OtherDriveReadings() =>
+        AppDrives.Fixed(fresh: true).Where(d => !d.IsSystem).ToDictionary(d => d.Name, d => new DriveReading(d.Free, d.Total), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Background tick (real machine only).</summary>
     public Task<bool> TickAsync(CancellationToken ct) => AppServices.Current.IsDemo ? Task.FromResult(false) : Recorder.TickAsync(ct);

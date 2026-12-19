@@ -12,6 +12,9 @@ namespace CleanAnalog.App.Modules.Overview;
 /// <summary>One legend row of the disk card.</summary>
 public sealed record DiskLegendRow(string Title, string SizeText, string BrushKey, string PercentText);
 
+/// <summary>A compact row for another fixed drive on the disk card.</summary>
+public sealed record DriveRow(string Title, string FreeText, string FactsText, double UsedFraction, string BrushKey);
+
 /// <summary>One factor that takes points off the health score.</summary>
 public sealed record FactorRow(string Title, string PenaltyText);
 
@@ -50,6 +53,9 @@ public sealed partial class OverviewViewModel : ObservableObject
     [ObservableProperty] string _diskNote = "";
     [ObservableProperty] IReadOnlyList<DonutSegment> _diskSegments = [];
     public ObservableCollection<DiskLegendRow> DiskLegend { get; } = [];
+    /// <summary>The other fixed drives (the breakdown above is the system drive's).</summary>
+    public ObservableCollection<DriveRow> OtherDrives { get; } = [];
+    [ObservableProperty] bool _hasOtherDrives;
 
     public void RefreshDisk()
     {
@@ -68,8 +74,22 @@ public sealed partial class OverviewViewModel : ObservableObject
         DiskLegend.ReplaceWith(slices.Where(s => s.Bytes > 0 || s.Id == DiskBreakdown.FreeId).Select(s =>
             new DiskLegendRow(s.Title, Fmt.Bytes(s.Bytes), brushes.GetValueOrDefault(s.Id, "Muted"), v.Total > 0 ? Fmt.Percent((double)s.Bytes / v.Total) : "")));
 
+        RefreshOtherDrives();
         if (DiskOverview.IsStale) _ = MeasureAsync();
     }
+
+    void RefreshOtherDrives()
+    {
+        IReadOnlyList<Core.Drives.DriveEntry> drives;
+        try { drives = AppDrives.Fixed(); } catch { drives = []; }
+        OtherDrives.ReplaceWith(drives.Where(d => !d.IsSystem).Select(d => new DriveRow(
+            d.Title, $"{Fmt.Bytes(d.Free)} free", $"{(string.IsNullOrEmpty(d.FileSystem) ? "" : d.FileSystem + " · ")}{Fmt.Bytes(d.Total)} · {Fmt.Percent(d.UsedFraction)} used",
+            d.UsedFraction, LevelBrush(d.Free, d.Total))));
+        HasOtherDrives = OtherDrives.Count > 0;
+    }
+
+    static string LevelBrush(long free, long total) =>
+        DiskLevels.Of(free, total) switch { DiskLevel.Ok => "Accent", DiskLevel.Low => "RiskReview", _ => "RiskCaution" };
 
     async Task MeasureAsync()
     {
@@ -102,6 +122,7 @@ public sealed partial class OverviewViewModel : ObservableObject
     [ObservableProperty] string _memoryBrush = "RiskSafe";
     [ObservableProperty] string _batteryValue = "—";
     [ObservableProperty] string _batteryDetail = "";
+    [ObservableProperty] string _freeLabel = "Disk free";
     [ObservableProperty] string _freeValue = "—";
     [ObservableProperty] string _freeDetail = "";
     [ObservableProperty] string _freeBrush = "RiskSafe";
@@ -135,8 +156,11 @@ public sealed partial class OverviewViewModel : ObservableObject
             BatteryDetail = string.Join(", ", parts);
         }
 
-        if (s.SystemDiskFree is { } free && s.SystemDiskTotal is { } total && total > 0)
+        // The fullest fixed drive: the system drive unless another one is lower on space.
+        if (AppDrives.ForHealth(s.SystemDiskFree, s.SystemDiskTotal) is { Total: > 0 } disk)
         {
+            var (name, free, total) = disk;
+            FreeLabel = name == null ? "Disk free" : $"Free on {name}";
             FreeValue = Fmt.Bytes(free);
             FreeDetail = $"{Fmt.Percent((double)free / total)} of {Fmt.Bytes(total)}";
             FreeBrush = DiskLevels.Of(free, total) switch { DiskLevel.Ok => "RiskSafe", DiskLevel.Low => "RiskReview", _ => "RiskCaution" };

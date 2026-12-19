@@ -16,6 +16,11 @@ public sealed record RemovalScope
     public IReadOnlyList<string> AllowedProgramFolders { get; init; } = [];
     /// <summary>Emptying the Recycle Bin is the only thing allowed inside $Recycle.Bin.</summary>
     public bool AllowsRecycleBin { get; init; }
+    /// <summary>
+    /// The user's own folders on other drives (top folders such as D:\Movies, never a drive root).
+    /// Inside them removal is allowed to the Recycle Bin only, like personal files.
+    /// </summary>
+    public IReadOnlyList<string> UserFileRoots { get; init; } = [];
 
     public static RemovalScope Roots(params string[] roots) => new() { AllowedRoots = roots };
 }
@@ -145,13 +150,40 @@ public sealed class SafetyPolicy
             if (parent != null && !PathUtil.PathEquals(parent, _env.UserProfile) && !PathUtil.IsSameOrInside(p, appData))
                 return PolicyDecision.Ok;
         }
-        if (roots.Count == 0) return PolicyDecision.Deny("This module has no place it may remove from");
+        // The user's folders on other drives: strictly inside, never past a system folder, bin only.
+        foreach (var r in scope.UserFileRoots)
+        {
+            if (!IsUsableUserFileRoot(r) || !PathUtil.IsStrictlyInside(p, r)) continue;
+            if (Drives.DriveFolders.HasProtectedSegment(p)) return PolicyDecision.Deny("System location");
+            if (permanent) return PolicyDecision.Deny("Personal files only go to the Recycle Bin");
+            return PolicyDecision.Ok;
+        }
+        if (roots.Count == 0) return PolicyDecision.Deny(scope.UserFileRoots.Count > 0 ? "Outside the folders this module cleans" : "This module has no place it may remove from");
         foreach (var r in roots)
         {
             if (PathUtil.IsStrictlyInside(p, r)) return PolicyDecision.Ok;
             if (scope.AllowedProgramFolders.Any(f => PathUtil.PathEquals(f, p))) return PolicyDecision.Ok;
         }
         return PolicyDecision.Deny("Outside the folders this module cleans");
+    }
+
+    /// <summary>
+    /// A user-file root must be a real folder below a drive root: not shallow, not a system or app
+    /// folder by name, not inside the system blacklist or another user's profile.
+    /// </summary>
+    public bool IsUsableUserFileRoot(string root)
+    {
+        if (!PathUtil.IsCleanAbsolute(root)) return false;
+        var r = PathUtil.Normalize(root);
+        if (IsShallow(r) || PathUtil.IsDriveRoot(r)) return false;
+        if (Drives.DriveFolders.HasProtectedSegment(r)) return false;
+        var parent = Path.GetDirectoryName(r);
+        if (parent != null && PathUtil.IsDriveRoot(parent) && Drives.DriveFolders.IsSkippedTopFolder(Path.GetFileName(r))) return false;
+        if (_systemBlacklist.Any(b => PathUtil.IsSameOrInside(r, b) || PathUtil.IsStrictlyInside(b, r))) return false;
+        if (PathUtil.IsSameOrInside(_env.UserProfile, r)) return false;
+        var usersRoot = Path.GetDirectoryName(_env.UserProfile);
+        if (usersRoot != null && PathUtil.IsSameOrInside(r, usersRoot)) return false;
+        return true;
     }
 
     /// <summary>Roots like the home folder or AppData itself are too broad to be a module's root.</summary>

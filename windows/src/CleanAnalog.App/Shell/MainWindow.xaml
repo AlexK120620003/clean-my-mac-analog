@@ -99,6 +99,37 @@
                                 </Border.Width>
                             </Border>
                         </Grid>
+                        <!-- Other fixed drives: a small toggle, then one thin row each -->
+                        <Button Style="{StaticResource Button.Link}" Command="{Binding ToggleOtherDrivesCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                Visibility="{Binding OtherDrivesText, Converter={StaticResource Vis}}" ToolTip="Show the other drives">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding OtherDrivesText}" FontSize="11.5" />
+                                <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE70D;" FontSize="9" Margin="4,1,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <ItemsControl ItemsSource="{Binding OtherDrives}" Visibility="{Binding ShowOtherDrives, Converter={StaticResource Vis}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type sh:FooterDrive}">
+                                    <StackPanel Margin="0,6,0,0">
+                                        <Grid>
+                                            <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Margin="0,0,70,0" />
+                                            <TextBlock Style="{StaticResource Text.Caption}" HorizontalAlignment="Right" Text="{Binding FreeText}" />
+                                        </Grid>
+                                        <Grid x:Name="Track" Height="3" Margin="0,4,0,0">
+                                            <Border Background="{DynamicResource FillTrack}" CornerRadius="2" />
+                                            <Border Background="{DynamicResource Accent}" CornerRadius="2" HorizontalAlignment="Left">
+                                                <Border.Width>
+                                                    <MultiBinding Converter="{StaticResource FracW}">
+                                                        <Binding Path="UsedFraction" />
+                                                        <Binding Path="ActualWidth" ElementName="Track" />
+                                                    </MultiBinding>
+                                                </Border.Width>
+                                            </Border>
+                                        </Grid>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </Border>
             </Grid>

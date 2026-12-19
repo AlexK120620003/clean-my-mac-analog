@@ -143,13 +143,29 @@ public sealed class DiskHistoryRecorder
     /// <summary>Switches the walking thread to background I/O priority (true) and back (false).</summary>
     public Action<bool>? BackgroundMode { get; set; }
     public bool IsChecking => _gate.CurrentCount == 0;
+    /// <summary>
+    /// Free and total bytes of the other fixed drives ("D:" → reading), stored with every sample so
+    /// Disk History can show them too. Folder checks stay on the system drive and the user folder.
+    /// </summary>
+    public Func<IReadOnlyDictionary<string, DriveReading>>? OtherDrives { get; set; }
+
+    Dictionary<string, DriveReading>? ReadOtherDrives()
+    {
+        if (OtherDrives == null) return null;
+        try
+        {
+            var d = OtherDrives();
+            return d.Count == 0 ? null : new Dictionary<string, DriveReading>(d, StringComparer.OrdinalIgnoreCase);
+        }
+        catch { return null; }
+    }
     public event Action? Changed;
 
     /// <summary>A reading of the system drive now, not stored.</summary>
     public DiskSample? Live()
     {
         var q = _space.Query(_env.SystemDrive);
-        return q is { } v ? new DiskSample { Date = _now(), Free = v.Free, Total = v.Total } : null;
+        return q is { } v ? new DiskSample { Date = _now(), Free = v.Free, Total = v.Total, Drives = ReadOtherDrives() } : null;
     }
 
     /// <summary>Called by the background timer. Returns true when something was recorded.</summary>
@@ -216,7 +232,7 @@ public sealed class DiskHistoryRecorder
                     born.AddRange(r.Born);
                 }
                 var space = _space.Query(_env.SystemDrive) ?? (0, 0);
-                var sample = FolderSizes.Sample(trees, space.Free, space.Total, _now(), source);
+                var sample = FolderSizes.Sample(trees, space.Free, space.Total, _now(), source) with { Drives = ReadOtherDrives() };
                 var all = existing.ToList();
                 if (backfill)
                 {
@@ -236,7 +252,7 @@ public sealed class DiskHistoryRecorder
             || (_env.IsDemo && PathUtil.PathEquals(tree.RootPath, _env.SystemDrive));
         if (!usable) return;
         var space = _space.Query(_env.SystemDrive) ?? (0, 0);
-        _store.Append(FolderSizes.Sample([tree], space.Free, space.Total, _now(), source));
+        _store.Append(FolderSizes.Sample([tree], space.Free, space.Total, _now(), source) with { Drives = ReadOtherDrives() });
         Changed?.Invoke();
     }
 }
