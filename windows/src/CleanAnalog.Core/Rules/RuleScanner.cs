@@ -1,4 +1,5 @@
 using CleanAnalog.Core.FileSystem;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Safety;
@@ -49,7 +50,7 @@ public sealed class RuleScanner
         {
             ct.ThrowIfCancellationRequested();
             var rule = list[ri];
-            progress?.Report(new ScanProgress(rule.Title, items.Count, bytes, (double)ri / Math.Max(1, list.Count), rule.GroupName));
+            progress?.Report(new ScanProgress(L.T(rule.Title), items.Count, bytes, (double)ri / Math.Max(1, list.Count), L.T(rule.GroupName)));
 
             if (rule.SkipIfRunning.Any(p => running.Contains(p.ToLowerInvariant()))) continue;
 
@@ -105,7 +106,7 @@ public sealed class RuleScanner
                         CategoryId = rule.Id,
                         Risk = rule.Risk,
                         SelectedByDefault = rule.Risk == Risk.Safe && !rule.RequiresAdmin,
-                        Reason = rule.Reason,
+                        Reason = L.T(rule.Reason),
                         LastUsed = new DateTimeOffset(DateTime.SpecifyKind(modified, DateTimeKind.Utc)),
                         RequiresAdmin = rule.RequiresAdmin,
                         Mode = rule.Mode,
@@ -114,7 +115,7 @@ public sealed class RuleScanner
                     }.Normalized();
                     items.Add(item);
                     bytes += item.SizeBytes;
-                    progress?.Report(new ScanProgress(match.Path, items.Count, bytes, (double)ri / Math.Max(1, list.Count), rule.GroupName));
+                    progress?.Report(new ScanProgress(match.Path, items.Count, bytes, (double)ri / Math.Max(1, list.Count), L.T(rule.GroupName)));
                 }
             }
         }
@@ -126,7 +127,9 @@ public sealed class RuleScanner
     static string MakeLabel(CleanupRule rule, Match m, string name)
     {
         if (rule.Label == null) return name;
-        var s = rule.Label.Replace("{name}", name);
+        // The label template is translated before the captures go in ("{0} logs"). Templates with
+        // {name} hold only product names ("Chrome · {0} · {name}") and are not format strings.
+        var s = (rule.Label.Contains("{name}") ? rule.Label : L.T(rule.Label)).Replace("{name}", name);
         for (int i = 0; i < m.Captures.Count; i++) s = s.Replace("{" + i + "}", m.Captures[i]);
         return s;
     }

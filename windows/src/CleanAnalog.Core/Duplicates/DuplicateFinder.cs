@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Collections.Concurrent;
 using System.IO.Hashing;
 using CleanAnalog.Core.DiskMap;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 
@@ -102,7 +103,7 @@ public sealed class DuplicateWalker
             if (progress != null && Environment.TickCount64 - last > 100)
             {
                 last = Environment.TickCount64;
-                progress.Report(new ScanProgress(dir, files.Count, 0, null, $"Walking folders, {files.Count:N0} files so far"));
+                progress.Report(new ScanProgress(dir, files.Count, 0, null, L.F("Walking folders, {0:N0} files so far", files.Count)));
             }
         }
         return (files, inaccessible);
@@ -134,7 +135,7 @@ public sealed class DuplicateFinder
 
         // 1. Same length; hard links to one file count once.
         var bySize = candidates.GroupBy(c => c.Length).Where(g => g.Count() > 1).Select(g => DropHardLinks(g.ToList())).Where(g => g.Count > 1).ToList();
-        progress?.Report(new ScanProgress(null, 0, 0, 0, $"Comparing {bySize.Sum(g => g.Count):N0} files of equal size"));
+        progress?.Report(new ScanProgress(null, 0, 0, 0, L.F("Comparing {0:N0} files of equal size", bySize.Sum(g => g.Count))));
 
         // 2. First and last 16 KB.
         var partialWork = bySize.SelectMany(g => g).ToList();
@@ -152,7 +153,7 @@ public sealed class DuplicateFinder
             }
             catch { unreadable.Add(c.Path); }
             var d = Interlocked.Increment(ref donePartial);
-            if (d % 64 == 0) progress?.Report(new ScanProgress(c.Path, 0, 0, 0.3 * d / Math.Max(1, totalPartial), "Comparing"));
+            if (d % 64 == 0) progress?.Report(new ScanProgress(c.Path, 0, 0, 0.3 * d / Math.Max(1, totalPartial), L.T("Comparing")));
         });
 
         var stage2 = bySize.SelectMany(g => g.Where(c => partial.ContainsKey(c.Path)).GroupBy(c => (c.Length, partial[c.Path])))
@@ -173,7 +174,7 @@ public sealed class DuplicateFinder
             }
             catch { unreadable.Add(c.Path); }
             var d = Interlocked.Add(ref doneBytes, c.Length);
-            progress?.Report(new ScanProgress(c.Path, 0, 0, 0.3 + 0.7 * d / totalBytes, "Hashing"));
+            progress?.Report(new ScanProgress(c.Path, 0, 0, 0.3 + 0.7 * d / totalBytes, L.T("Hashing")));
         });
         ct.ThrowIfCancellationRequested();
 

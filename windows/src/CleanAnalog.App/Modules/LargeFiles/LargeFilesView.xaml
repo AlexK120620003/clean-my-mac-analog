@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:t="clr-namespace:CleanAnalog.App.Theme"
+             xmlns:l="clr-namespace:CleanAnalog.App.Localization"
              xmlns:common="clr-namespace:CleanAnalog.App.Modules.Common">
     <!-- Large & Old Files (spec 6): the shared review screen plus drive / size / age / kind filters and grouping. -->
     <UserControl.Resources>
@@ -12,23 +13,23 @@
         <common:ReviewPage.Toolbar>
             <StackPanel>
                 <WrapPanel Orientation="Horizontal">
-                    <ComboBox Width="130" Margin="0,0,10,6" ItemsSource="{Binding DriveOptions}" SelectedIndex="{Binding DriveIndex}" ToolTip="Which drive"
+                    <ComboBox Width="130" Margin="0,0,10,6" ItemsSource="{Binding DriveOptions}" SelectedIndex="{Binding DriveIndex}" ToolTip="{l:T 'Which drive'}"
                               Visibility="{Binding ShowDriveFilter, Converter={StaticResource Vis}}" />
-                    <ComboBox Width="190" Margin="0,0,10,6" ItemsSource="{Binding SizeOptions}" SelectedIndex="{Binding SizeIndex}" ToolTip="Minimum size" />
-                    <ComboBox Width="200" Margin="0,0,10,6" ItemsSource="{Binding AgeOptions}" SelectedIndex="{Binding AgeIndex}" ToolTip="Last opened (or modified, when Windows does not record opening)" />
-                    <ComboBox Width="150" Margin="0,0,16,6" ItemsSource="{Binding KindOptions}" SelectedIndex="{Binding KindIndex}" ToolTip="Kind of file" />
+                    <ComboBox Width="190" Margin="0,0,10,6" ItemsSource="{Binding SizeOptions}" SelectedIndex="{Binding SizeIndex}" ToolTip="{l:T 'Minimum size'}" />
+                    <ComboBox Width="200" Margin="0,0,10,6" ItemsSource="{Binding AgeOptions}" SelectedIndex="{Binding AgeIndex}" ToolTip="{l:T 'Last opened (or modified, when Windows does not record opening)'}" />
+                    <ComboBox Width="150" Margin="0,0,16,6" ItemsSource="{Binding KindOptions}" SelectedIndex="{Binding KindIndex}" ToolTip="{l:T 'Kind of file'}" />
                     <Border Style="{StaticResource SegmentHost}" Margin="0,0,0,6" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource Segment}" Content="By kind" GroupName="lfGroup"
+                            <RadioButton Style="{StaticResource Segment}" Content="{l:T 'By kind'}" GroupName="lfGroup"
                                          IsChecked="{Binding GroupByFolder, Converter={StaticResource Invert}}" />
-                            <RadioButton Style="{StaticResource Segment}" Content="By folder" GroupName="lfGroup" IsChecked="{Binding GroupByFolder}" />
+                            <RadioButton Style="{StaticResource Segment}" Content="{l:T 'By folder'}" GroupName="lfGroup" IsChecked="{Binding GroupByFolder}" />
                         </StackPanel>
                     </Border>
                 </WrapPanel>
                 <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding NotSearchedText}" TextWrapping="Wrap" TextTrimming="None" Margin="2,2,0,0" />
                 <Border Style="{StaticResource Callout}" Margin="0,8,0,0" Visibility="{Binding HasThresholdNote, Converter={StaticResource Vis}}">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Link}" Content="Scan again" Command="{Binding ScanCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Link}" Content="{l:T 'Scan again'}" Command="{Binding ScanCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding ThresholdNote}" TextWrapping="Wrap" TextTrimming="None" VerticalAlignment="Center" />
                     </DockPanel>
                 </Border>

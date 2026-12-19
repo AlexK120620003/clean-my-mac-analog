@@ -6,6 +6,7 @@ using CleanAnalog.App.Modules.SpaceMap;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Duplicates;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Removal;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -44,7 +45,7 @@ public sealed partial class DupCopy : ObservableObject
         if (value && (!CanSelect || Group.Copies.All(c => c.IsChecked)))
         {
             Silent = true; IsChecked = false; Silent = false;
-            if (CanSelect) AppServices.Current.Toasts.Show("One copy of every file is always kept. Deselect another copy first.");
+            if (CanSelect) AppServices.Current.Toasts.Show(L.T("One copy of every file is always kept. Deselect another copy first."));
             return;
         }
         Group.Changed();
@@ -72,7 +73,7 @@ public sealed partial class DupGroup : ObservableObject
     public DuplicateGroup Group { get; }
     public ObservableCollection<DupCopy> Copies { get; } = [];
     public string Name => Group.DisplayName;
-    public string CountText => $"{Group.Files.Count} copies · {Fmt.Bytes(Group.Files[0].Allocated)} each";
+    public string CountText => L.F("{0} · {1} each", Fmt.Count(Group.Files.Count, "copy", "copies"), Fmt.Bytes(Group.Files[0].Allocated));
     public long Wasted => Group.WastedBytes;
     public int SelectedCount => Copies.Count(c => c.IsChecked);
     public long SelectedBytes => Copies.Where(c => c.IsChecked).Sum(c => c.Size);
@@ -137,23 +138,23 @@ public sealed partial class DuplicatesViewModel : ObservableObject
 
     // ----- tabs -----
     [ObservableProperty] bool _photosTab;
-    public string Subtitle => "Identical files, and photos that look alike.";
+    public string Subtitle => L.T("Identical files, and photos that look alike.");
 
     // ----- folder -----
     [ObservableProperty] string? _root;
     public string RootPath => Root ?? S.Env.UserProfile;
-    public string RootText => Root == null ? "User folder" : S.Env.Pretty(Root);
+    public string RootText => Root == null ? L.T("User folder") : S.Env.Pretty(Root);
     partial void OnRootChanged(string? value) { OnPropertyChanged(nameof(RootText)); OnPropertyChanged(nameof(RootPath)); OnPropertyChanged(nameof(HasCustomRoot)); }
     public bool HasCustomRoot => Root != null;
 
     [RelayCommand]
     void ChooseFolder()
     {
-        var f = S.Dialogs.ChooseFolder("Choose a folder to search", RootPath);
+        var f = S.Dialogs.ChooseFolder(L.T("Choose a folder to search"), RootPath);
         if (f == null) return;
         if (!Core.Paths.PathUtil.IsSameOrInside(f, S.Env.UserProfile))
         {
-            S.Toasts.Show("Choose a folder inside your user folder.");
+            S.Toasts.Show(L.T("Choose a folder inside your user folder."));
             return;
         }
         Root = Core.Paths.PathUtil.PathEquals(f, S.Env.UserProfile) ? null : f;
@@ -176,10 +177,10 @@ public sealed partial class DuplicatesViewModel : ObservableObject
     public bool IsEmptyVisible => State == ScreenState.NotScanned || (State == ScreenState.Results && !HasResults);
     public bool IsScanningVisible => State == ScreenState.Scanning;
     public bool IsResultsVisible => State == ScreenState.Results && HasResults;
-    public string EmptyTitle => State == ScreenState.Results ? "No duplicates found" : "Not scanned yet";
+    public string EmptyTitle => State == ScreenState.Results ? L.T("No duplicates found") : L.T("Not scanned yet");
     public string EmptyMessage => State == ScreenState.Results
-        ? $"No identical files of 100 KB or more in {RootText}." + (ProjectOnlyCount > 0 ? $" {Fmt.Count(ProjectOnlyCount, "group")} inside project folders are hidden." : "")
-        : "Finds files with identical contents in your user folder. One copy of every file is always kept.";
+        ? L.F("No identical files of 100 KB or more in {0}.", RootText) + (ProjectOnlyCount > 0 ? " " + L.F("{0} inside project folders are hidden.", Fmt.Count(ProjectOnlyCount, "group")) : "")
+        : L.T("Finds files with identical contents in your user folder. One copy of every file is always kept.");
     partial void OnStateChanged(ScreenState value) => NotifyState();
     void NotifyState()
     {
@@ -188,7 +189,7 @@ public sealed partial class DuplicatesViewModel : ObservableObject
     }
 
     public ObservableCollection<DupGroup> Groups { get; } = [];
-    public IReadOnlyList<string> RuleOptions { get; } = ["Keep the original", "Keep newest", "Keep oldest", "Keep in folder…"];
+    public IReadOnlyList<string> RuleOptions => [L.T("Keep the original"), L.T("Keep newest"), L.T("Keep oldest"), L.T("Keep in folder…")];
     KeepRule _rule = KeepRule.Smart;
 
     partial void OnShowProjectGroupsChanged(bool value) => Rebuild();
@@ -196,7 +197,7 @@ public sealed partial class DuplicatesViewModel : ObservableObject
     {
         if (value == 3)
         {
-            var f = S.Dialogs.ChooseFolder("Keep the copies in this folder", RootPath);
+            var f = S.Dialogs.ChooseFolder(L.T("Keep the copies in this folder"), RootPath);
             if (f == null) { RuleIndex = _rule.Kind switch { KeepRuleKind.Newest => 1, KeepRuleKind.Oldest => 2, _ => 0 }; return; }
             _rule = KeepRule.InFolder(f);
         }
@@ -205,16 +206,16 @@ public sealed partial class DuplicatesViewModel : ObservableObject
     }
 
     public int ProjectOnlyCount => _all.Count(g => g.OnlyInProjects);
-    public string ProjectGroupsText => $"Show {Fmt.Count(ProjectOnlyCount, "group")} found only inside project folders (git, databases)";
+    public string ProjectGroupsText => L.F("Show {0} found only inside project folders (git, databases)", Fmt.Count(ProjectOnlyCount, "group"));
     public bool HasResults => Groups.Count > 0;
     public long WastedBytes => Groups.Sum(g => g.Wasted);
     public int ExtraCopies => Groups.Sum(g => g.Copies.Count - 1);
-    public string SummaryText => $"{Fmt.Count(Groups.Count, "group")} · {Fmt.Count(ExtraCopies, "extra copy", "extra copies")} · {Fmt.Bytes(WastedBytes)} extra space";
-    public string StatusText => Scanned == null ? "" : $"Scanned {Fmt.Ago(Scanned)} · {RootText}" + (S.IsDemo ? " · demo data" : "");
+    public string SummaryText => L.F("{0} · {1} · {2} extra space", Fmt.Count(Groups.Count, "group"), Fmt.Count(ExtraCopies, "extra copy", "extra copies"), Fmt.Bytes(WastedBytes));
+    public string StatusText => Scanned == null ? "" : L.F("Scanned {0} · {1}", Fmt.Ago(Scanned), RootText) + (S.IsDemo ? " · " + L.T("demo data") : "");
     public int SelectedCount => Groups.Sum(g => g.SelectedCount);
     public long SelectedBytes => Groups.Sum(g => g.SelectedBytes);
-    public string SelectionText => SelectedCount == 0 ? "Nothing selected" : $"Selected {Fmt.Count(SelectedCount, "copy", "copies")}, about {Fmt.Bytes(SelectedBytes)} of {Fmt.Bytes(WastedBytes)} in extra copies";
-    public string DryRunNote => S.Settings.DryRun ? "Dry run is on: nothing will be changed. Turn it off in Settings." : "Copies go to the Recycle Bin. You can undo.";
+    public string SelectionText => SelectedCount == 0 ? L.T("Nothing selected") : L.F("Selected {0}, about {1} of {2} in extra copies", Fmt.Count(SelectedCount, "copy", "copies"), Fmt.Bytes(SelectedBytes), Fmt.Bytes(WastedBytes));
+    public string DryRunNote => S.Settings.DryRun ? L.T("Dry run is on: nothing will be changed. Turn it off in Settings.") : L.T("Copies go to the Recycle Bin. You can undo.");
 
     internal void SelectionChanged()
     {
@@ -265,7 +266,7 @@ public sealed partial class DuplicatesViewModel : ObservableObject
         var ct = _cts.Token;
         var previous = State == ScreenState.Results ? ScreenState.Results : ScreenState.NotScanned;
         State = ScreenState.Scanning;
-        ProgressText = "Walking folders…";
+        ProgressText = L.T("Walking folders…");
         ProgressIndeterminate = true;
         var progress = new Progress<ScanProgress>(p =>
         {
@@ -279,7 +280,7 @@ public sealed partial class DuplicatesViewModel : ObservableObject
             ApplyResult(groups, inaccessible);
         }
         catch (OperationCanceledException) { State = previous; }
-        catch (Exception ex) { State = previous; S.Toasts.Error("Scan failed: " + ex.Message); }
+        catch (Exception ex) { State = previous; S.Toasts.Error(L.F("Scan failed: {0}", ex.Message)); }
     }
 
     /// <summary>The scan itself (also used by Smart Scan). Reads files, changes nothing.</summary>
@@ -302,8 +303,10 @@ public sealed partial class DuplicatesViewModel : ObservableObject
         Groups.Clear();
         Rebuild();
         AutoSelectAll();
-        InaccessibleText = inaccessible.Count == 0 ? "" :
-            $"{string.Join(", ", inaccessible.Take(2).Select(S.Env.Pretty))}{(inaccessible.Count > 2 ? $" and {inaccessible.Count - 2} other places" : "")} could not be read and were skipped.";
+        var unread = string.Join(", ", inaccessible.Take(2).Select(S.Env.Pretty));
+        InaccessibleText = inaccessible.Count == 0 ? ""
+            : inaccessible.Count > 2 ? L.F("{0} and {1} other places could not be read and were skipped.", unread, inaccessible.Count - 2)
+            : L.F("{0} could not be read and were skipped.", unread);
         State = ScreenState.Results;
         UpdateBadge();
     }
@@ -336,7 +339,7 @@ public sealed partial class DuplicatesViewModel : ObservableObject
         var plan = await Task.Run(() => DuplicateRemovalPlan.Make(groups, selection, S.Env, Id));
         if (plan.Items.Count == 0)
         {
-            S.Toasts.Show("Nothing removed: the files changed since the scan. Rescan and try again.", isError: true);
+            S.Toasts.Show(L.T("Nothing removed: the files changed since the scan. Rescan and try again."), isError: true);
             return;
         }
         var removed = await ConfirmAndRemoveAsync(plan.Items, Id, "extra copy", "extra copies", plan.Skipped.Count, () => _ = ScanAsync());
@@ -355,15 +358,15 @@ public sealed partial class DuplicatesViewModel : ObservableObject
         var dry = S.Settings.DryRun;
         var bytes = items.Sum(i => i.SizeBytes);
         var notes = new List<string>();
-        if (skipped > 0) notes.Add($"{Fmt.Count(skipped, "file")} changed since the scan and will be left alone.");
-        notes.Add("One copy of every file is always kept.");
-        if (dry) notes.Add("Dry run is on, so nothing will change. You get the same report.");
+        if (skipped > 0) notes.Add(L.F("{0} changed since the scan and will be left alone.", Fmt.Count(skipped, "file")));
+        notes.Add(L.T("One copy of every file is always kept."));
+        if (dry) notes.Add(L.T("Dry run is on, so nothing will change. You get the same report."));
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = dry ? $"Simulate moving {Fmt.Count(items.Count, one, many)} to the Recycle Bin?" : $"Move {Fmt.Count(items.Count, one, many)} to the Recycle Bin?",
-            Message = dry ? $"About {Fmt.Bytes(bytes)} would go to the Recycle Bin." : $"About {Fmt.Bytes(bytes)}. You can put them back until you empty the Recycle Bin.",
+            Title = dry ? L.F("Simulate moving {0} to the Recycle Bin?", Fmt.Count(items.Count, one, many)) : L.F("Move {0} to the Recycle Bin?", Fmt.Count(items.Count, one, many)),
+            Message = dry ? L.F("About {0} would go to the Recycle Bin.", Fmt.Bytes(bytes)) : L.F("About {0}. You can put them back until you empty the Recycle Bin.", Fmt.Bytes(bytes)),
             Notes = notes,
-            ConfirmText = dry ? "Run dry run" : "Move to Recycle Bin",
+            ConfirmText = dry ? L.T("Run dry run") : L.T("Move to Recycle Bin"),
         });
         if (!ok) return null;
         IsBusy = true;
@@ -385,21 +388,27 @@ public sealed partial class DuplicatesViewModel : ObservableObject
     void ShowReport(RemoveReport report, Action rescan)
     {
         var bytes = Fmt.Bytes(report.EstimatedBytes);
-        var extra = report.Failed.Count > 0 ? $", {report.Failed.Count} could not be moved ({report.Failed[0].Message.TrimEnd('.')})" : "";
+        var count = Fmt.Count(report.Removed.Count, "item");
+        var failed = report.Failed.Count;
+        var why = failed > 0 ? report.Failed[0].Message.TrimEnd('.') : "";
         if (report.DryRun)
         {
-            S.Toasts.Show($"Dry run: {Fmt.Count(report.Removed.Count, "item")} would be moved to the Recycle Bin, about {bytes}{extra}. Nothing changed.",
-                "Turn off dry run", () => S.Navigation.Go("settings"));
+            S.Toasts.Show(failed > 0
+                    ? L.F("Dry run: {0} would be moved to the Recycle Bin, about {1}, {2} could not be moved ({3}). Nothing changed.", count, bytes, failed, why)
+                    : L.F("Dry run: {0} would be moved to the Recycle Bin, about {1}. Nothing changed.", count, bytes),
+                L.T("Turn off dry run"), () => S.Navigation.Go("settings"));
             return;
         }
-        var msg = $"Moved {Fmt.Count(report.Removed.Count, "item")} to the Recycle Bin, {bytes}{extra}.";
+        var msg = failed > 0
+            ? L.F("Moved {0} to the Recycle Bin, {1}, {2} could not be moved ({3}).", count, bytes, failed, why)
+            : L.F("Moved {0} to the Recycle Bin, {1}.", count, bytes);
         if (report.CanUndo)
-            S.Toasts.Show(msg, "Undo", async () =>
+            S.Toasts.Show(msg, L.T("Undo"), async () =>
             {
                 var r = await Task.Run(() => S.Remover.Undo(report));
-                S.Toasts.Show(r.NotRestored == 0 ? $"Restored {Fmt.Count(r.Restored, "item")}." : $"Restored {r.Restored}, {r.NotRestored} could not be put back.");
+                S.Toasts.Show(r.NotRestored == 0 ? L.F("Restored {0}.", Fmt.Count(r.Restored, "item")) : L.F("Restored {0}, {1} could not be put back.", r.Restored, r.NotRestored));
                 rescan();
-            }, "Reveal in Recycle Bin", () => S.RecycleBin.Reveal());
+            }, L.T("Reveal in Recycle Bin"), () => S.RecycleBin.Reveal());
         else S.Toasts.Show(msg, isError: report.Removed.Count == 0);
     }
 }
@@ -423,7 +432,7 @@ public sealed class DuplicatesSmartScan : ISmartScanSource
         long wasted = visible.Sum(g => g.WastedBytes);
         var extra = visible.Sum(g => g.Files.Count - 1);
         return (SmartScanFinding?)new SmartScanFinding(ModuleId, "Duplicates",
-            visible.Count == 0 ? "No duplicate files of 1 MB or more." : $"{Fmt.Count(extra, "extra copy", "extra copies")} of identical files, {Fmt.Bytes(wasted)}.",
+            visible.Count == 0 ? L.T("No duplicate files of 1 MB or more.") : L.F("{0} of identical files, {1}.", Fmt.Count(extra, "extra copy", "extra copies"), Fmt.Bytes(wasted)),
             wasted, extra);
     }, ct);
 }

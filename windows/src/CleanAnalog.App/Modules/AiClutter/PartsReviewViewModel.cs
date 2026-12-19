@@ -1,6 +1,7 @@
 using System.IO;
 using CleanAnalog.App.Modules.Common;
 using CleanAnalog.App.Services;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Removal;
@@ -25,12 +26,12 @@ public abstract class PartsReviewViewModel : ReviewViewModel
         if (item.Tag is { } t && t.StartsWith("running", StringComparison.Ordinal))
         {
             var who = t.Length > 8 ? t[8..] : GroupNameOf(item);
-            return $"Quit {who} first. Its files are in use while it runs.";
+            return L.F("Quit {0} first. Its files are in use while it runs.", who);
         }
         return null;
     }
 
-    protected virtual string GroupNameOf(ScanItem item) => "the app";
+    protected virtual string GroupNameOf(ScanItem item) => L.T("the app");
 
     protected override Task<IReadOnlyList<ScanItem>> HandleSpecialAsync(IReadOnlyList<ScanItem> items, bool dryRun) =>
         Task.FromResult(ExpandParts(items));

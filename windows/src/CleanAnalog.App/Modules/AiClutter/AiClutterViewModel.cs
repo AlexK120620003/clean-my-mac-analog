@@ -4,6 +4,7 @@ using CleanAnalog.App.Modules.Common;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.AiClutter;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Safety;
@@ -19,11 +20,11 @@ public sealed class AiClutterViewModel : PartsReviewViewModel
     public static AiCatalog Catalog => CatalogLazy.Value;
 
     public override string ModuleId => AiClutterScanner.ModuleId;
-    public override string Title => "AI Clutter";
-    public override string Subtitle => "Local models, caches and old versions of AI tools.";
-    public override string EmptyMessage => "Finds models of Ollama, LM Studio, Hugging Face, PyTorch, ComfyUI and others in their default folders, plus caches, logs and old versions of Claude, Cursor and Windsurf. Models are never selected for you.";
+    public override string Title => L.T("AI Clutter");
+    public override string Subtitle => L.T("Local models, caches and old versions of AI tools.");
+    public override string EmptyMessage => L.T("Finds models of Ollama, LM Studio, Hugging Face, PyTorch, ComfyUI and others in their default folders, plus caches, logs and old versions of Claude, Cursor and Windsurf. Models are never selected for you.");
     public override string EmptyGlyph => "\uE99A";
-    public override string NothingFoundText => "No AI models or caches found.";
+    public override string NothingFoundText => L.T("No AI models or caches found.");
 
     AiClutterScanner? _scanner;
     IReadOnlySet<string> _running = new HashSet<string>();
@@ -54,12 +55,13 @@ public sealed class AiClutterViewModel : PartsReviewViewModel
     protected override (string Name, string Description, string Glyph) GroupInfo(string key, ScanItem sample)
     {
         var tool = Catalog.Tool(key);
-        var desc = tool?.Summary ?? "";
-        if (_running.Contains(key)) desc += $" {tool?.Name} is running, so its files are left alone until you quit it.";
-        return (tool?.Name ?? key, desc, "\uE99A");
+        var name = tool == null ? key : L.T(tool.Name);
+        var desc = L.T(tool?.Summary ?? "");
+        if (_running.Contains(key)) desc += " " + L.F("{0} is running, so its files are left alone until you quit it.", name);
+        return (name, desc, "\uE99A");
     }
 
-    protected override string GroupNameOf(ScanItem item) => Catalog.Tool(item.CategoryId)?.Name ?? "the app";
+    protected override string GroupNameOf(ScanItem item) => Catalog.Tool(item.CategoryId) is { } t ? L.T(t.Name) : L.T("the app");
 
     protected override RemovalScope ScopeFor(IReadOnlyList<ScanItem> items) => (_scanner ?? CreateScanner(S)).Scope(items);
 
@@ -82,8 +84,10 @@ public sealed class AiClutterSmartScan : ISmartScanSource
         var items = r.Result.Items;
         var models = items.Where(i => i.Risk == Risk.Review).ToList();
         var safe = items.Where(i => i.Risk == Risk.Safe && i.SelectedByDefault).ToList();
-        string summary = items.Count == 0 ? "No AI models or caches found."
-            : $"{Fmt.Bytes(models.Sum(m => m.SizeBytes))} of models and chats to review" + (safe.Count > 0 ? $", {Fmt.Bytes(safe.Sum(i => i.SizeBytes))} of caches and old versions." : ".");
+        var modelBytes = Fmt.Bytes(models.Sum(m => m.SizeBytes));
+        string summary = items.Count == 0 ? L.T("No AI models or caches found.")
+            : safe.Count > 0 ? L.F("{0} of models and chats to review, {1} of caches and old versions.", modelBytes, Fmt.Bytes(safe.Sum(i => i.SizeBytes)))
+            : L.F("{0} of models and chats to review.", modelBytes);
         // Safe rows stand for several files: Run safe actions only touches System Junk, so no items are offered here.
         return (SmartScanFinding?)new SmartScanFinding(ModuleId, "AI Clutter", summary, r.Result.TotalBytes, items.Count, [], models.Count > 0);
     }, ct);

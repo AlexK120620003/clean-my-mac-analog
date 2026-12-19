@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using CleanAnalog.Core.FileSystem;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Safety;
@@ -78,7 +79,7 @@ public sealed class DownloadsScanner
             var e = children[i];
             if (IsSkipped(e.Name, e.Attributes)) continue;
             if ((e.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-            progress?.Report(new ScanProgress(e.FullName, items.Count, bytes, (double)i / Math.Max(1, children.Count), "Downloads"));
+            progress?.Report(new ScanProgress(e.FullName, items.Count, bytes, (double)i / Math.Max(1, children.Count), L.T("Downloads")));
             var item = Entry(e, programs, ct);
             if (item == null) continue;
             items.Add(item);
@@ -108,7 +109,7 @@ public sealed class DownloadsScanner
                     CategoryId = DownloadKinds.Mail,
                     Risk = Risk.Safe,
                     SelectedByDefault = false,
-                    Reason = $"Copy {app} made when you opened the attachment. The original stays in the message.",
+                    Reason = L.F("Copy {0} made when you opened the attachment. The original stays in the message.", app),
                     LastUsed = Utc(f.LastWriteTimeUtc),
                     ModifiedAtScan = Utc(f.LastWriteTimeUtc),
                     Root = root,
@@ -144,28 +145,33 @@ public sealed class DownloadsScanner
         // An installer newer than what is installed is the update the user has not run yet: never Safe.
         var age = program != null ? InstallerMatcher.CompareToInstalled(e.Name, program.Version) : InstallerVersion.NoVersion;
         bool safe = program != null && age is InstallerVersion.NoVersion or InstallerVersion.Same or InstallerVersion.Older;
-        var installedText = program?.Version is { } iv ? $"the installed {iv}" : "the installed version";
+        // Whole sentences per case (no glued pieces), so a translation can reorder them.
+        var iv = program?.Version;
 
         string reason;
         if (program != null && age == InstallerVersion.Newer)
-            reason = $"Installer for a newer {program.Name} than {installedText}. Keep it if you still plan to update.";
+            reason = iv != null
+                ? L.F("Installer for a newer {0} than the installed {1}. Keep it if you still plan to update.", program.Name, iv)
+                : L.F("Installer for a newer {0} than the installed version. Keep it if you still plan to update.", program.Name);
         else if (program != null && age == InstallerVersion.Unknown)
-            reason = $"Installer for {program.Name}, which is installed, but its version could not be compared with {installedText}. Check before removing it.";
+            reason = iv != null
+                ? L.F("Installer for {0}, which is installed, but its version could not be compared with the installed {1}. Check before removing it.", program.Name, iv)
+                : L.F("Installer for {0}, which is installed, but its version could not be compared with the installed version. Check before removing it.", program.Name);
         else if (program != null)
-            reason = $"Installer for {program.Name}, which is already installed. You can download it again if needed.";
+            reason = L.F("Installer for {0}, which is already installed. You can download it again if needed.", program.Name);
         else if (isInstaller)
-            reason = "Installer for a program that is not installed. Keep it if you still plan to install it.";
+            reason = L.T("Installer for a program that is not installed. Keep it if you still plan to install it.");
         else
-            reason = host != null ? $"Downloaded from {host}." : savedBy != null ? $"Saved by {savedBy}." : "In your Downloads folder.";
+            reason = host != null ? L.F("Downloaded from {0}.", host) : savedBy != null ? L.F("Saved by {0}.", savedBy) : L.T("In your Downloads folder.");
 
         string? detail;
         if (isInstaller)
-            detail = (program == null ? "Not installed"
-                      : age == InstallerVersion.Newer ? $"Newer than installed {program.Version}"
-                      : age == InstallerVersion.Unknown ? $"Version not compared with {installedText}"
-                      : $"Already installed: {program.Name}{(program.Version is { } v ? " " + v : "")}") +
-                     (source != null ? $" · from {source}" : "");
-        else detail = zone?.ZoneId is 3 or 4 && source == null ? "From the internet" : null;
+            detail = (program == null ? L.T("Not installed")
+                      : age == InstallerVersion.Newer ? L.F("Newer than installed {0}", program.Version)
+                      : age == InstallerVersion.Unknown ? (iv != null ? L.F("Version not compared with the installed {0}", iv) : L.T("Version not compared with the installed version"))
+                      : L.F("Already installed: {0}", program.Name + (program.Version is { } v ? " " + v : ""))) +
+                     (source != null ? " · " + L.F("from {0}", source) : "");
+        else detail = zone?.ZoneId is 3 or 4 && source == null ? L.T("From the internet") : null;
 
         return new ScanItem
         {

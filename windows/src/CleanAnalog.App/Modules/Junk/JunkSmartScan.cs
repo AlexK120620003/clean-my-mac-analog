@@ -1,6 +1,7 @@
 using CleanAnalog.App.Modules.Common;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Rules;
 using CleanAnalog.Platform.Services;
@@ -22,7 +23,7 @@ public sealed class JunkSmartScan : ISmartScanSource
         Ui.Post(() => JunkViewModel.Shared.LoadResult(result));
         var safe = result.Items.Where(i => i.Risk == Risk.Safe && i.SelectedByDefault && !i.RequiresAdmin).ToList();
         return (SmartScanFinding?)new SmartScanFinding(ModuleId, "System Junk",
-            result.Items.Count == 0 ? "No junk found." : $"{Fmt.Bytes(result.TotalBytes)} of caches, logs and temporary files.",
+            result.Items.Count == 0 ? L.T("No junk found.") : L.F("{0} of caches, logs and temporary files.", Fmt.Bytes(result.TotalBytes)),
             result.TotalBytes, result.Items.Count, safe);
     }, ct);
 }

@@ -10,6 +10,7 @@ using CleanAnalog.App.Modules.SpaceMap;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Duplicates;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -86,7 +87,7 @@ public sealed partial class PhotoItem : ObservableObject
     public bool CanSelect => ProtectedReason == null;
     public string Path => Sig.Path;
     public string Name => System.IO.Path.GetFileName(Sig.Path);
-    public string Info => $"{Fmt.Number(Sig.Pixels / 1000) }K px · {Fmt.Bytes(Sig.Allocated)}";
+    public string Info => L.F("{0}K px · {1}", Fmt.Number(Sig.Pixels / 1000), Fmt.Bytes(Sig.Allocated));
     internal bool Silent;
 
     ImageSource? _thumb;
@@ -112,7 +113,7 @@ public sealed partial class PhotoItem : ObservableObject
         if (value && (!CanSelect || Group.Photos.All(p => p.IsChecked)))
         {
             Silent = true; IsChecked = false; Silent = false;
-            if (CanSelect) AppServices.Current.Toasts.Show("Every photo of a group is never removed. Deselect another one first.");
+            if (CanSelect) AppServices.Current.Toasts.Show(L.T("Every photo of a group is never removed. Deselect another one first."));
             return;
         }
         Group.Changed();
@@ -138,8 +139,8 @@ public sealed partial class PhotoGroup : ObservableObject
 
     public ObservableCollection<PhotoItem> Photos { get; } = [];
     public PhotoItem Best { get; }
-    public string Title => $"{Best.Name}, {Photos.Count} photos";
-    public string Subtitle => $"{Fmt.Bytes(Photos.Sum(p => p.Sig.Allocated))} · best: {Best.Name}";
+    public string Title => $"{Best.Name}, {Fmt.Count(Photos.Count, "photo")}";
+    public string Subtitle => L.F("{0} · best: {1}", Fmt.Bytes(Photos.Sum(p => p.Sig.Allocated)), Best.Name);
     public long Bytes => Photos.Sum(p => p.Sig.Allocated);
     public int SelectedCount => Photos.Count(p => p.IsChecked);
 
@@ -185,15 +186,15 @@ public sealed partial class SimilarPhotosViewModel : ObservableObject
     [ObservableProperty] PhotoGroup? _selectedGroup;
     public DateTimeOffset? Scanned { get; private set; }
     public ObservableCollection<PhotoGroup> Groups { get; } = [];
-    public IReadOnlyList<string> LevelOptions { get; } = [SimilarityLevel.NearlyIdentical.Title(), SimilarityLevel.Similar.Title(), SimilarityLevel.Loose.Title()];
+    public IReadOnlyList<string> LevelOptions => [L.T(SimilarityLevel.NearlyIdentical.Title()), L.T(SimilarityLevel.Similar.Title()), L.T(SimilarityLevel.Loose.Title())];
     public bool HasResults => Groups.Count > 0;
     public bool IsEmptyVisible => State == ScreenState.NotScanned || (State == ScreenState.Results && !HasResults);
     public bool IsScanningVisible => State == ScreenState.Scanning;
     public bool IsResultsVisible => State == ScreenState.Results && HasResults;
-    public string EmptyTitle => State == ScreenState.Results ? "No similar photos found" : "Not scanned yet";
+    public string EmptyTitle => State == ScreenState.Results ? L.T("No similar photos found") : L.T("Not scanned yet");
     public string EmptyMessage => State == ScreenState.Results
-        ? "Try a looser level, or another folder."
-        : "Finds bursts, edits and smaller exports of the same picture. Pictures are analysed on this PC only. Nothing is selected for you.";
+        ? L.T("Try a looser level, or another folder.")
+        : L.T("Finds bursts, edits and smaller exports of the same picture. Pictures are analysed on this PC only. Nothing is selected for you.");
     partial void OnStateChanged(ScreenState value) => NotifyState();
     void NotifyState()
     {
@@ -202,7 +203,7 @@ public sealed partial class SimilarPhotosViewModel : ObservableObject
     }
     public int SelectedCount => Groups.Sum(g => g.SelectedCount);
     public long SelectedBytes => Groups.SelectMany(g => g.Photos).Where(p => p.IsChecked).Sum(p => p.Sig.Allocated);
-    public string SelectionText => SelectedCount == 0 ? "Nothing selected" : $"Selected {Fmt.Count(SelectedCount, "photo")}, about {Fmt.Bytes(SelectedBytes)}";
+    public string SelectionText => SelectedCount == 0 ? L.T("Nothing selected") : L.F("Selected {0}, about {1}", Fmt.Count(SelectedCount, "photo"), Fmt.Bytes(SelectedBytes));
     public string SummaryText => $"{Fmt.Count(Groups.Count, "group")} · {Fmt.Count(Groups.Sum(g => g.Photos.Count), "photo")} · {Fmt.Bytes(Groups.Sum(g => g.Bytes))}";
 
     partial void OnLevelIndexChanged(int value) => Regroup();
@@ -234,7 +235,7 @@ public sealed partial class SimilarPhotosViewModel : ObservableObject
         var previous = State == ScreenState.Results ? ScreenState.Results : ScreenState.NotScanned;
         State = ScreenState.Scanning;
         ProgressIndeterminate = true;
-        ProgressText = "Finding photos…";
+        ProgressText = L.T("Finding photos…");
         var progress = new Progress<(string Text, double? Fraction)>(p =>
         {
             ProgressText = p.Text;
@@ -249,7 +250,7 @@ public sealed partial class SimilarPhotosViewModel : ObservableObject
             State = ScreenState.Results;
         }
         catch (OperationCanceledException) { State = previous; }
-        catch (Exception ex) { State = previous; S.Toasts.Error("Scan failed: " + ex.Message); }
+        catch (Exception ex) { State = previous; S.Toasts.Error(L.F("Scan failed: {0}", ex.Message)); }
     }
 
     static List<PhotoSignature> Analyse(string root, IProgress<(string, double?)> progress, CancellationToken ct)
@@ -257,7 +258,7 @@ public sealed partial class SimilarPhotosViewModel : ObservableObject
         var s = AppServices.Current;
         DiskKit.EnsureDemo(new DuplicatesDemoSeed(), "duplicates");
         var walker = new DuplicateWalker(s.Env, s.Settings.Exclusions, DiskKit.Alloc(root));
-        var walkProgress = new Progress<ScanProgress>(p => progress.Report(($"Finding photos, {p.ItemsFound:N0} so far", null)));
+        var walkProgress = new Progress<ScanProgress>(p => progress.Report((L.F("Finding photos, {0:N0} so far", p.ItemsFound), null)));
         var (files, _) = walker.Walk(root, new DuplicateWalkOptions { MinBytes = 50 * 1024, Extensions = ImageHash.Extensions }, walkProgress, ct);
         var bag = new ConcurrentBag<PhotoSignature>();
         int done = 0;
@@ -265,7 +266,7 @@ public sealed partial class SimilarPhotosViewModel : ObservableObject
         {
             if (PhotoAnalyzer.Analyze(f.Path, f.Length, f.Allocated, f.ModifiedUtc) is { } sig) bag.Add(sig);
             var d = Interlocked.Increment(ref done);
-            if (d % 8 == 0 || d == files.Count) progress.Report(($"Analysing {d:N0} of {files.Count:N0}", (double)d / Math.Max(1, files.Count)));
+            if (d % 8 == 0 || d == files.Count) progress.Report((L.F("Analysing {0:N0} of {1:N0}", d, files.Count), (double)d / Math.Max(1, files.Count)));
         });
         return bag.ToList();
     }
