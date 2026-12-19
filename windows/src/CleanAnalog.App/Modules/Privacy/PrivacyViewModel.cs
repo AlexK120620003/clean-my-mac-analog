@@ -85,6 +85,13 @@ public sealed partial class PrivacyViewModel : PartsReviewViewModel
 
     protected override string GroupNameOf(ScanItem item) => item.Tag is { Length: > 8 } t ? t[8..] : "the browser";
 
+    protected override string? IrreversibleNoteOf(ScanItem item) => item.Tag switch
+    {
+        PrivacyPlan.DbTag => "History and form entries are deleted from the browser's database for good.",
+        PrivacyPlan.ClipboardTag => "Clipboard history is cleared for good.",
+        _ => null,
+    };
+
     protected override RemovalScope ScopeFor(IReadOnlyList<ScanItem> items) => PrivacyScanner.Scope(items);
 
     protected override async Task<IReadOnlyList<ScanItem>> HandleSpecialAsync(IReadOnlyList<ScanItem> items, bool dryRun)

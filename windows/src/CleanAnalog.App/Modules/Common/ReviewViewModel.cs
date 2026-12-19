@@ -139,6 +139,9 @@ public abstract partial class ReviewViewModel : ObservableObject
     protected virtual Task<IReadOnlyList<ScanItem>> HandleSpecialAsync(IReadOnlyList<ScanItem> items, bool dryRun) => Task.FromResult(items);
     /// <summary>Called after a scan completes (badges, Overview summary).</summary>
     protected virtual void OnScanned(ScanResult result) { }
+
+    /// <summary>Why removing this item cannot be undone (an in-place edit, not the Recycle Bin), or null.</summary>
+    protected virtual string? IrreversibleNoteOf(ScanItem item) => null;
     /// <summary>Order groups on the left. Default: by size.</summary>
     protected virtual IEnumerable<ReviewGroup> OrderGroups(IEnumerable<ReviewGroup> groups) => groups.OrderByDescending(g => g.Size);
 
@@ -294,20 +297,24 @@ public abstract partial class ReviewViewModel : ObservableObject
         if (admin > 0) notes.Add($"{Fmt.Count(admin, "item")} need administrator rights and are skipped for now.");
         var perm = selected.Where(i => i.Tag == "recycle-bin" || (permanentRebuildable && i.Mode == RemovalMode.Delete)).ToList();
         if (perm.Count > 0) notes.Add(perm.Any(p => p.Tag == "recycle-bin") ? "Emptying the Recycle Bin is permanent." : $"{Fmt.Count(perm.Count, "rebuildable cache")} will be deleted permanently.");
+        var irreversible = selected.Select(IrreversibleNoteOf).Where(n => n != null).Cast<string>().ToList();
+        foreach (var n in irreversible.Distinct()) notes.Add(n);
         if (dry) notes.Add("Dry run is on, so nothing will change. You get the same report.");
         bool onlySafe = selected.All(i => i.Risk == Risk.Safe);
 
-        if (!(onlySafe && S.Settings.SkipConfirmForSafe && !dry))
+        if (!(onlySafe && S.Settings.SkipConfirmForSafe && !dry && irreversible.Count == 0))
         {
             var (ok, dontAsk) = await S.Dialogs.ConfirmWithCheckboxAsync(new ConfirmRequest
             {
                 Title = dry ? $"Simulate removing {Fmt.Count(selected.Count, "item")}?" : $"{ActionLabel}: {Fmt.Count(selected.Count, "item")}?",
-                Message = perm.Count == selected.Count
+                Message = irreversible.Count == selected.Count
+                    ? "This cannot be undone."
+                    : perm.Count == selected.Count
                     ? $"About {Fmt.Bytes(selected.Sum(i => i.SizeBytes))} is deleted permanently."
                     : $"About {Fmt.Bytes(selected.Sum(i => i.SizeBytes))} goes to the Recycle Bin. You can put it back until you empty it.",
                 Notes = notes,
                 ConfirmText = dry ? "Run dry run" : ActionLabel,
-                Destructive = perm.Count > 0 && !dry,
+                Destructive = (perm.Count > 0 || irreversible.Count > 0) && !dry,
                 CheckboxText = onlySafe ? "Don't ask again for Safe items" : null,
             });
             if (!ok) return;
