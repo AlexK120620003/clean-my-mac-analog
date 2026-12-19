@@ -1,3 +1,4 @@
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Paths;
 
 namespace CleanAnalog.Core.Apps;
@@ -36,11 +37,12 @@ public static class ForcedUninstall
     {
         var warnings = new List<string>();
         string? refusal = null;
-        if (app.Source == AppSource.Store) refusal = "Store apps are removed in Settings > Apps.";
+        // Texts are shown as they are, so they are translated here; ProtectedReason and Warning stay English on the app (compared).
+        if (app.Source == AppSource.Store) refusal = L.T("Store apps are removed in Settings > Apps.");
         else if (app.Source == AppSource.System || AppProtection.IsMicrosoft(app.Publisher) && app.Warning != null)
-            refusal = "Part of Windows or a shared component. Forced removal could break Windows or other programs.";
-        else if (app.ProtectedReason != null && app.ProtectedReason.StartsWith("Part of Windows", StringComparison.Ordinal)) refusal = app.ProtectedReason;
-        else if (app.Warning != null) warnings.Add(app.Warning);
+            refusal = L.T("Part of Windows or a shared component. Forced removal could break Windows or other programs.");
+        else if (app.ProtectedReason != null && app.ProtectedReason.StartsWith("Part of Windows", StringComparison.Ordinal)) refusal = L.T(app.ProtectedReason);
+        else if (app.Warning != null) warnings.Add(L.T(app.Warning));
 
         var cmd = UninstallCommandBuilder.For(app with { ProtectedReason = null }, env);
         ForcedReason reason;
@@ -50,29 +52,29 @@ public static class ForcedUninstall
         else reason = ForcedReason.UserChoice;
 
         if (reason == ForcedReason.UserChoice)
-            warnings.Add("Its uninstaller still works. The uninstaller can undo things a scan cannot find, such as drivers. Use Uninstall first if you can.");
+            warnings.Add(L.T("Its uninstaller still works. The uninstaller can undo things a scan cannot find, such as drivers. Use Uninstall first if you can."));
         if (app.Source == AppSource.Msi)
-            warnings.Add("Windows Installer still keeps its own record of this package. Settings > Apps may offer a repair or removal later.");
+            warnings.Add(L.T("Windows Installer still keeps its own record of this package. Settings > Apps may offer a repair or removal later."));
 
         var folder = AppFolder.Of(app, env);
-        if (folder == null) warnings.Add("Its install folder is unknown, so the scan relies on names. Check every item.");
+        if (folder == null) warnings.Add(L.T("Its install folder is unknown, so the scan relies on names. Check every item."));
 
         var steps = new List<string>
         {
-            "Does not run any uninstaller.",
-            folder != null ? $"Looks in its install folder ({env.Pretty(folder)}), AppData, ProgramData, the Start menu and desktop." : "Looks in AppData, ProgramData, the Start menu and desktop.",
-            "Looks for its registry keys, file types, menu commands, services, scheduled tasks and firewall rules.",
-            "Includes its entry in Installed apps.",
-            "Shows everything for review. Registry keys are backed up to .reg files; files go to the Recycle Bin.",
+            L.T("Does not run any uninstaller."),
+            folder != null ? L.F("Looks in its install folder ({0}), AppData, ProgramData, the Start menu and desktop.", env.Pretty(folder)) : L.T("Looks in AppData, ProgramData, the Start menu and desktop."),
+            L.T("Looks for its registry keys, file types, menu commands, services, scheduled tasks and firewall rules."),
+            L.T("Includes its entry in Installed apps."),
+            L.T("Shows everything for review. Registry keys are backed up to .reg files; files go to the Recycle Bin."),
         };
         return new ForcedUninstallPlan(app, refusal == null, refusal, reason, folder, false, steps, warnings);
     }
 
-    public static string Describe(ForcedReason r) => r switch
+    public static string Describe(ForcedReason r) => L.T(r switch
     {
         ForcedReason.UninstallerMissing => "Its uninstaller is missing.",
         ForcedReason.NoUninstaller => "It has no uninstaller.",
         ForcedReason.UninstallerFailed => "Its uninstaller did not remove it.",
         _ => "Removes it without its uninstaller.",
-    };
+    });
 }

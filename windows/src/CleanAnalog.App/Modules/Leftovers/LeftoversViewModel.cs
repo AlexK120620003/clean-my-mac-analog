@@ -5,6 +5,7 @@ using CleanAnalog.App.Services;
 using CleanAnalog.App.Theme;
 using CleanAnalog.Core.Apps;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Safety;
 
@@ -22,15 +23,15 @@ public sealed class LeftoversViewModel : ReviewViewModel
     IReadOnlyDictionary<string, OrphanGroup> _groups = new Dictionary<string, OrphanGroup>();
 
     public override string ModuleId => "leftovers";
-    public override string Title => "App Leftovers";
-    public override string Subtitle => "Settings, caches and shortcuts left behind by programs you removed.";
-    public override string EmptyMessage => "Looks in AppData, ProgramData, the Start menu and Store package data for folders of programs that are no longer installed. Nothing is removed until you review it.";
-    public override string NothingFoundText => "No leftovers found.";
-    public override string ActionLabel => "Move to Recycle Bin";
+    public override string Title => L.T("App Leftovers");
+    public override string Subtitle => L.T("Settings, caches and shortcuts left behind by programs you removed.");
+    public override string EmptyMessage => L.T("Looks in AppData, ProgramData, the Start menu and Store package data for folders of programs that are no longer installed. Nothing is removed until you review it.");
+    public override string NothingFoundText => L.T("No leftovers found.");
+    public override string ActionLabel => L.T("Move to Recycle Bin");
     public override bool ShowSelectSafe => false;
     public override string EmptyGlyph => Icons.Leftovers;
 
-    public const string Caution = "Matching is a guess. Shared frameworks and folders that another program still uses can look orphaned, so nothing is selected for you.";
+    public static string Caution => L.T("Matching is a guess. Shared frameworks and folders that another program still uses can look orphaned, so nothing is selected for you.");
 
     public event Action<ScanResult>? Scanned;
 
@@ -46,7 +47,7 @@ public sealed class LeftoversViewModel : ReviewViewModel
     {
         var s = AppServices.Current;
         var p = AppsPlatform.Current;
-        progress?.Report(new ScanProgress(null, 0, 0, null, "Reading installed programs…"));
+        progress?.Report(new ScanProgress(null, 0, 0, null, L.T("Reading installed programs…")));
         var inv = new AppInventory(p.Registry, p.Store).Read(ct);
         var keys = inv.Apps.Select(a => new AppKeys(a)).ToList();
         var families = inv.Packages?.Select(x => x.FamilyName).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -60,11 +61,11 @@ public sealed class LeftoversViewModel : ReviewViewModel
         if (broken.Count > 0)
         {
             items.AddRange(broken);
-            groups[OrphanScanner.BrokenEntriesKey] = new OrphanGroup(OrphanScanner.BrokenEntriesKey, "Broken uninstall entries",
-                "Listed in Settings as installed, but the uninstaller is gone. Open them in Uninstaller and use Force removal to clear the entry with its files, registry keys, services and tasks.", false);
+            groups[OrphanScanner.BrokenEntriesKey] = new OrphanGroup(OrphanScanner.BrokenEntriesKey, L.T("Broken uninstall entries"),
+                L.T("Listed in Settings as installed, but the uninstaller is gone. Open them in Uninstaller and use Force removal to clear the entry with its files, registry keys, services and tasks."), false);
         }
         var inaccessible = scan.Result.Inaccessible.ToList();
-        if (inv.StoreProblem != null) inaccessible.Add("Store apps (" + inv.StoreProblem.TrimEnd('.') + ")");
+        if (inv.StoreProblem != null) inaccessible.Add(L.F("Store apps ({0})", inv.StoreProblem.TrimEnd('.')));
         return (scan.Result with { Items = items, Inaccessible = inaccessible }, groups);
     }
 
@@ -94,9 +95,9 @@ public sealed class LeftoversViewModel : ReviewViewModel
 
     protected override string? ProtectedReasonOf(ScanItem item)
     {
-        if (item.CategoryId == OrphanScanner.BrokenEntriesKey) return "A registry entry. Use Force removal in Uninstaller, which backs it up first.";
+        if (item.CategoryId == OrphanScanner.BrokenEntriesKey) return L.T("A registry entry. Use Force removal in Uninstaller, which backs it up first.");
         var check = S.Policy.Check(item.Path, LeftoverScope.For([item], S.Env));
-        return check.Allowed ? null : check.Reason ?? "Protected location";
+        return check.Allowed ? null : check.Reason ?? L.T("Protected location");
     }
 
     protected override void OnScanned(ScanResult result)
@@ -121,8 +122,9 @@ public sealed class LeftoversSmartScan : ISmartScanSource
         var apps = items.Select(i => i.CategoryId).Distinct().Count();
         var high = groups.Values.Count(g => g.High);
         var bytes = items.Sum(i => i.SizeBytes);
-        var summary = items.Count == 0 ? "No leftovers found."
-            : $"{Fmt.Bytes(bytes)} from {Fmt.Count(apps, "removed program")}" + (high > 0 ? $", {high} with strong evidence. Review before removing." : ". Review before removing.");
+        var summary = items.Count == 0 ? L.T("No leftovers found.")
+            : high > 0 ? L.F("{0} from {1}, {2} with strong evidence. Review before removing.", Fmt.Bytes(bytes), Fmt.Count(apps, "removed program"), high)
+            : L.F("{0} from {1}. Review before removing.", Fmt.Bytes(bytes), Fmt.Count(apps, "removed program"));
         return (SmartScanFinding?)new SmartScanFinding(ModuleId, "App Leftovers", summary, bytes, items.Count, [], NeedsAttention: high > 0);
     }, ct);
 }
