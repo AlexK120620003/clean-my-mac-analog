@@ -82,6 +82,42 @@ public sealed class AppIconManager : IStartupHook
         Application.Current.Dispatcher.BeginInvoke(() =>
         {
             foreach (Window w in Application.Current.Windows) Apply(w);
+            RefreshLogo();
         });
+    }
+
+    // ----- In-app logo (sidebar header etc.) -----
+    static AppIconStyle? _logoStyle;
+    static bool _logoDark;
+    static ImageSource? _logo;
+
+    /// <summary>
+    /// The chosen App icon drawing for the current theme, as a PNG for in-app logos. Bind with
+    /// <c>{Binding Path=(set:AppIconManager.CurrentImage)}</c>; WPF follows <see cref="CurrentImageChanged"/>.
+    /// </summary>
+    public static ImageSource? CurrentImage
+    {
+        get
+        {
+            AppIconStyle style;
+            try { style = AppServices.Current.Settings.AppIcon; } catch { style = AppIconStyle.Broom; }
+            var dark = ThemeManager.IsDark;
+            if (_logo == null || _logoStyle != style || _logoDark != dark)
+            {
+                _logo = Preview(style, dark);
+                _logoStyle = style;
+                _logoDark = dark;
+            }
+            return _logo;
+        }
+    }
+
+    /// <summary>Raised when <see cref="CurrentImage"/> may have changed (style or theme).</summary>
+    public static event EventHandler? CurrentImageChanged;
+
+    static void RefreshLogo()
+    {
+        var before = _logo;
+        if (!ReferenceEquals(before, CurrentImage)) CurrentImageChanged?.Invoke(null, EventArgs.Empty);
     }
 }
