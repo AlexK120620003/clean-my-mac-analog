@@ -7,5 +7,6 @@ public partial class LargeFilesView : UserControl
     public LargeFilesView()
     {
         InitializeComponent();
+        DataContext = LargeFilesViewModel.Shared;
     }
 }
