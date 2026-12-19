@@ -3,6 +3,8 @@ using CleanAnalog.App.Background;
 using CleanAnalog.App.Modules.Overview;
 using CleanAnalog.App.Services;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Health;
+using CleanAnalog.Core.Localization;
 using WinForms = System.Windows.Forms;
 
 namespace CleanAnalog.App.Tray;
@@ -16,8 +18,14 @@ public sealed class TrayIcon : IDisposable
     public static TrayIcon Shared { get; } = new();
 
     WinForms.NotifyIcon? _icon;
+    WinForms.ContextMenuStrip? _menu;
     TrayPopup? _popup;
     DateTime _popupHiddenAt;
+
+    TrayIcon()
+    {
+        L.Changed += () => Ui.Post(() => { Relabel(); UpdateTooltip(); });
+    }
 
     static AppServices S => AppServices.Current;
 
@@ -36,12 +44,16 @@ public sealed class TrayIcon : IDisposable
         try
         {
             var menu = new WinForms.ContextMenuStrip();
+            // The English text is the key; the shown text follows the language (see Relabel).
             menu.Items.Add("Open CleanAnalog", null, (_, _) => App.Instance.ShowMainWindow());
             menu.Items.Add("Smart Scan", null, (_, _) => _ = SmartScanService.Shared.ScanAsync());
             menu.Items.Add("Run safe actions", null, (_, _) => _ = SmartScanService.Shared.RunSafeActionsAsync());
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add("Settings", null, (_, _) => App.Instance.ShowMainWindow("settings"));
             menu.Items.Add("Quit CleanAnalog", null, (_, _) => Application.Current.Shutdown());
+            foreach (WinForms.ToolStripItem item in menu.Items) item.Tag = item.Text;
+            _menu = menu;
+            Relabel();
 
             _icon = new WinForms.NotifyIcon
             {
@@ -99,12 +111,19 @@ public sealed class TrayIcon : IDisposable
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
     }
 
+    void Relabel()
+    {
+        if (_menu == null) return;
+        foreach (WinForms.ToolStripItem item in _menu.Items)
+            if (item.Tag is string key) item.Text = L.T(key);
+    }
+
     void UpdateTooltip()
     {
         if (_icon == null) return;
         var h = HealthMonitor.Shared;
-        var text = $"CleanAnalog · Health {h.Score.Value} ({h.Score.Grade})";
-        if (h.Sample?.SystemDiskFree is { } free) text += $"\n{Fmt.Bytes(free)} free";
+        var text = L.F("CleanAnalog · Health {0} ({1})", h.Score.Value, h.Score.Grade.Label());
+        if (h.Sample?.SystemDiskFree is { } free) text += "\n" + L.F("{0} free", Fmt.Bytes(free));
         _icon.Text = text.Length > 120 ? text[..120] : text;
     }
 

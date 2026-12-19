@@ -1,5 +1,6 @@
 using System.Globalization;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Settings;
 
 namespace CleanAnalog.Core.Background;
@@ -39,9 +40,10 @@ public static class CleanupSchedule
     public static string Describe(ScheduleSettings s)
     {
         var time = $"{Math.Clamp(s.Hour, 0, 23):00}:00";
+        // Whole sentences per day: in Russian the word for "every" follows the day's gender.
         return s.Frequency == ScheduleFrequency.Daily
-            ? $"Every day at {time}"
-            : $"Every {CultureInfo.InvariantCulture.DateTimeFormat.GetDayName(s.Day)} at {time}";
+            ? L.F("Every day at {0}", time)
+            : L.F($"Every {CultureInfo.InvariantCulture.DateTimeFormat.GetDayName(s.Day)} at {{0}}", time);
     }
 
     /// <summary>"Next run Sunday, 10:00" for Settings and the tray footer. Null when the schedule is off.</summary>
@@ -49,9 +51,10 @@ public static class CleanupSchedule
     {
         if (!s.Enabled) return null;
         var next = NextRun(s, now);
-        var day = next.Date == now.Date ? "today" : next.Date == now.Date.AddDays(1) ? "tomorrow"
-            : CultureInfo.InvariantCulture.DateTimeFormat.GetDayName(next.DayOfWeek);
-        return $"Next cleanup {day}, {next:HH}:00";
+        var time = next.ToString("HH", CultureInfo.InvariantCulture) + ":00";
+        if (next.Date == now.Date) return L.F("Next cleanup today, {0}", time);
+        if (next.Date == now.Date.AddDays(1)) return L.F("Next cleanup tomorrow, {0}", time);
+        return L.F("Next cleanup {0}, {1}", L.Culture.DateTimeFormat.GetDayName(next.DayOfWeek), time);
     }
 }
 
@@ -60,11 +63,11 @@ public static class ScheduledCleanupSummary
 {
     public static (string Title, string Body) Text(long bytes, int itemCount, bool dryRun, int failed)
     {
-        if (itemCount == 0) return ("Scheduled cleanup", "Nothing safe to clean this time.");
+        if (itemCount == 0) return (L.T("Scheduled cleanup"), L.T("Nothing safe to clean this time."));
         var items = Fmt.Count(itemCount, "item");
         if (dryRun)
-            return ("Scheduled cleanup (dry run)", $"{items} would be removed, about {Fmt.Bytes(bytes)}. Nothing changed. Turn off dry run in Settings to clean for real.");
-        var failures = failed > 0 ? $" {failed} could not be removed." : "";
-        return ("Scheduled cleanup", $"Removed {items}, about {Fmt.Bytes(bytes)}.{failures}");
+            return (L.T("Scheduled cleanup (dry run)"), L.F("{0} would be removed, about {1}. Nothing changed. Turn off dry run in Settings to clean for real.", items, Fmt.Bytes(bytes)));
+        var failures = failed > 0 ? " " + L.F("{0} could not be removed.", failed) : "";
+        return (L.T("Scheduled cleanup"), L.F("Removed {0}, about {1}.", items, Fmt.Bytes(bytes)) + failures);
     }
 }

@@ -93,21 +93,21 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <c:ModuleHeader Title="Settings" Subtitle="How CleanAnalog behaves, what it never touches, and what it is allowed to do." />
+        <c:ModuleHeader Title="{l:T 'Settings'}" Subtitle="{l:T 'How CleanAnalog behaves, what it never touches, and what it is allowed to do.'}" />
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="28,0,28,32" MaxWidth="780" HorizontalAlignment="Left">
 
                 <!-- ===== General ===== -->
-                <TextBlock Style="{StaticResource SectionTitle}" Text="General" Margin="4,4,0,2" />
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'General'}" Margin="4,4,0,2" />
                 <Border Style="{StaticResource Group}">
                     <StackPanel>
                         <Grid Margin="0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE793;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Appearance" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="System follows the Windows light or dark mode." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Appearance'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'System follows the Windows light or dark mode.'}" />
                             </StackPanel>
                             <ContentPresenter Grid.Column="2" Content="{Binding Appearance}" ContentTemplate="{StaticResource Segments}" VerticalAlignment="Center" />
                         </Grid>
@@ -126,8 +126,8 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE945;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Animations" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Match Windows follows Settings &gt; Accessibility &gt; Animation effects." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Animations'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'Match Windows follows Settings &gt; Accessibility &gt; Animation effects.'}" />
                             </StackPanel>
                             <ContentPresenter Grid.Column="2" Content="{Binding Animations}" ContentTemplate="{StaticResource Segments}" VerticalAlignment="Center" />
                         </Grid>
@@ -136,8 +136,8 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE8A9;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Navigation" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Sidebar with every module, section tabs on top, or a floating dock." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Navigation'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'Sidebar with every module, section tabs on top, or a floating dock.'}" />
                             </StackPanel>
                             <ContentPresenter Grid.Column="2" Content="{Binding Navigation}" ContentTemplate="{StaticResource Segments}" VerticalAlignment="Center" />
                         </Grid>
@@ -146,8 +146,8 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE7F4;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="App icon" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Changes the window and taskbar icon right away. Light or dark follows the appearance." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'App icon'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'Changes the window and taskbar icon right away. Light or dark follows the appearance.'}" />
                             </StackPanel>
                             <ItemsControl Grid.Column="2" ItemsSource="{Binding AppIcon.Items}" VerticalAlignment="Center">
                                 <ItemsControl.ItemsPanel>
@@ -170,8 +170,8 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE9D9;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Tray window" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Layout of the window that opens from the notification area icon." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Tray window'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'Layout of the window that opens from the notification area icon.'}" />
                             </StackPanel>
                             <ContentPresenter Grid.Column="2" Content="{Binding TrayStyle}" ContentTemplate="{StaticResource Segments}" VerticalAlignment="Center" />
                         </Grid>
@@ -180,8 +180,8 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE81C;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Disk History" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="A line with the big days marked, a day-by-day story, or a waterfall from free then to free now." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Disk History'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'A line with the big days marked, a day-by-day story, or a waterfall from free then to free now.'}" />
                             </StackPanel>
                             <ContentPresenter Grid.Column="2" Content="{Binding DiskHistoryStyle}" ContentTemplate="{StaticResource Segments}" VerticalAlignment="Center" />
                         </Grid>
@@ -190,77 +190,77 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE7C4;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Show icon in the notification area" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="CPU, memory, disk and quick actions. Closing the window keeps CleanAnalog there." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Show icon in the notification area'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'CPU, memory, disk and quick actions. Closing the window keeps CleanAnalog there.'}" />
                             </StackPanel>
-                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding ShowTrayIcon}" VerticalAlignment="Center" AutomationProperties.Name="Show icon in the notification area" />
+                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding ShowTrayIcon}" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Show icon in the notification area'}" />
                         </Grid>
                         <Border Style="{StaticResource Line}" />
                         <Grid Margin="0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE7E8;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Launch at sign-in" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Starts in the notification area, without opening a window." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Launch at sign-in'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'Starts in the notification area, without opening a window.'}" />
                             </StackPanel>
-                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding LaunchAtLogin}" VerticalAlignment="Center" AutomationProperties.Name="Launch at sign-in" />
+                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding LaunchAtLogin}" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Launch at sign-in'}" />
                         </Grid>
                     </StackPanel>
                 </Border>
 
                 <!-- ===== Cleanup ===== -->
-                <TextBlock Style="{StaticResource SectionTitle}" Text="Cleanup" />
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'Cleanup'}" />
                 <Border Style="{StaticResource Group}">
                     <StackPanel>
                         <Grid Margin="0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE7B3;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Dry run" FontWeight="SemiBold" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Cleanups only report what they would do. Recommended until you have checked each module." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Dry run'}" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'Cleanups only report what they would do. Recommended until you have checked each module.'}" />
                             </StackPanel>
-                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding DryRun}" VerticalAlignment="Center" AutomationProperties.Name="Dry run" />
+                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding DryRun}" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Dry run'}" />
                         </Grid>
                         <Border Style="{StaticResource Line}" />
                         <Grid Margin="0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE74D;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Delete rebuildable caches permanently" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Off: everything goes to the Recycle Bin. On: caches marked &quot;delete&quot; in the rules skip the Recycle Bin. Personal files always go to the Recycle Bin." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Delete rebuildable caches permanently'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'Off: everything goes to the Recycle Bin. On: caches marked &quot;delete&quot; in the rules skip the Recycle Bin. Personal files always go to the Recycle Bin.'}" />
                             </StackPanel>
-                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding DeletePermanently}" VerticalAlignment="Center" AutomationProperties.Name="Delete rebuildable caches permanently" />
+                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding DeletePermanently}" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Delete rebuildable caches permanently'}" />
                         </Grid>
                         <Border Style="{StaticResource Line}" />
                         <Grid Margin="0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE73E;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Don't ask again for Safe items" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Skip the confirmation when only Safe items are selected." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Don\'t ask again for Safe items'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'Skip the confirmation when only Safe items are selected.'}" />
                             </StackPanel>
-                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding SkipConfirmForSafe}" VerticalAlignment="Center" AutomationProperties.Name="Don't ask again for Safe items" />
+                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding SkipConfirmForSafe}" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Don\'t ask again for Safe items'}" />
                         </Grid>
                         <Border Style="{StaticResource Line}" />
                         <Grid Margin="0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE8B7;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Large file threshold" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Smallest file Large &amp; Old Files looks for. A higher value filters the list at once; a lower one needs a new scan." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Large file threshold'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'Smallest file Large &amp; Old Files looks for. A higher value filters the list at once; a lower one needs a new scan.'}" />
                             </StackPanel>
                             <ComboBox Grid.Column="2" Width="120" ItemsSource="{Binding Thresholds}" SelectedValuePath="Value" SelectedValue="{Binding LargeFileThreshold}"
-                                      VerticalAlignment="Center" AutomationProperties.Name="Large file threshold" />
+                                      VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Large file threshold'}" />
                         </Grid>
                     </StackPanel>
                 </Border>
 
                 <!-- ===== Exclusions ===== -->
-                <TextBlock Style="{StaticResource SectionTitle}" Text="Exclusions" />
-                <TextBlock Style="{StaticResource SectionDetail}" Text="Paths CleanAnalog never touches, in any module." />
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'Exclusions'}" />
+                <TextBlock Style="{StaticResource SectionDetail}" Text="{l:T 'Paths CleanAnalog never touches, in any module.'}" />
                 <Border Style="{StaticResource Group}" Margin="0">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource Text.Caption}" Text="No exclusions yet." Margin="0,12"
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T 'No exclusions yet.'}" Margin="0,12"
                                    Visibility="{Binding Exclusions.Count, Converter={StaticResource Vis}, ConverterParameter=invert}" />
                         <ItemsControl ItemsSource="{Binding Exclusions}">
                             <ItemsControl.ItemTemplate>
@@ -270,7 +270,7 @@
                                         <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE8B7;" />
                                         <TextBlock Grid.Column="1" Style="{StaticResource Text.Mono}" FontSize="12.5" Foreground="{DynamicResource TextPrimary}" Text="{Binding Display}"
                                                    ToolTip="{Binding Path}" VerticalAlignment="Center" />
-                                        <Button Grid.Column="2" Style="{StaticResource Button.Icon}" Content="&#xE711;" ToolTip="Remove exclusion" AutomationProperties.Name="Remove exclusion"
+                                        <Button Grid.Column="2" Style="{StaticResource Button.Icon}" Content="&#xE711;" ToolTip="{l:T 'Remove exclusion'}" AutomationProperties.Name="{l:T 'Remove exclusion'}"
                                                 Command="{Binding DataContext.RemoveExclusionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
                                     </Grid>
                                 </DataTemplate>
@@ -279,35 +279,35 @@
                         <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Margin="0,8,0,12" Command="{Binding AddExclusionCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE710;" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Add folder…" />
+                                <TextBlock Text="{l:T 'Add folder…'}" />
                             </StackPanel>
                         </Button>
                     </StackPanel>
                 </Border>
 
                 <!-- ===== Schedule ===== -->
-                <TextBlock Style="{StaticResource SectionTitle}" Text="Schedule" />
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'Schedule'}" />
                 <Border Style="{StaticResource Group}">
                     <StackPanel>
                         <Grid Margin="0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE787;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Scheduled safe cleanup" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Removes only the junk Smart Scan marks Safe. Follows Dry run, the Recycle Bin preference and Exclusions." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Scheduled safe cleanup'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'Removes only the junk Smart Scan marks Safe. Follows Dry run, the Recycle Bin preference and Exclusions.'}" />
                             </StackPanel>
-                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding ScheduleEnabled}" VerticalAlignment="Center" AutomationProperties.Name="Scheduled safe cleanup" />
+                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding ScheduleEnabled}" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Scheduled safe cleanup'}" />
                         </Grid>
                         <Border Style="{StaticResource Line}" Visibility="{Binding ScheduleEnabled, Converter={StaticResource Vis}}" />
                         <Grid Margin="0,10" Visibility="{Binding ScheduleEnabled, Converter={StaticResource Vis}}">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE823;" />
-                            <TextBlock Grid.Column="1" Style="{StaticResource RowTitle}" Text="When" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource RowTitle}" Text="{l:T 'When'}" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                <ComboBox Width="120" ItemsSource="{Binding Frequencies}" SelectedValuePath="Value" SelectedValue="{Binding ScheduleFrequency}" AutomationProperties.Name="How often" />
+                                <ComboBox Width="120" ItemsSource="{Binding Frequencies}" SelectedValuePath="Value" SelectedValue="{Binding ScheduleFrequency}" AutomationProperties.Name="{l:T 'How often'}" />
                                 <ComboBox Width="140" Margin="8,0,0,0" ItemsSource="{Binding Days}" SelectedValuePath="Value" SelectedValue="{Binding ScheduleDay}"
-                                          Visibility="{Binding IsWeekly, Converter={StaticResource Vis}}" AutomationProperties.Name="Day" />
-                                <ComboBox Width="100" Margin="8,0,0,0" ItemsSource="{Binding Hours}" SelectedValuePath="Value" SelectedValue="{Binding ScheduleHour}" AutomationProperties.Name="Hour" />
+                                          Visibility="{Binding IsWeekly, Converter={StaticResource Vis}}" AutomationProperties.Name="{l:T 'Day'}" />
+                                <ComboBox Width="100" Margin="8,0,0,0" ItemsSource="{Binding Hours}" SelectedValuePath="Value" SelectedValue="{Binding ScheduleHour}" AutomationProperties.Name="{l:T 'Hour'}" />
                             </StackPanel>
                         </Grid>
                         <Border Style="{StaticResource Line}" />
@@ -319,7 +319,7 @@
                 </Border>
 
                 <!-- ===== Notifications ===== -->
-                <TextBlock Style="{StaticResource SectionTitle}" Text="Notifications" />
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'Notifications'}" />
                 <TextBlock Style="{StaticResource SectionDetail}" Text="{Binding NotificationsDetail}" />
                 <Border Style="{StaticResource Group}" Margin="0">
                     <StackPanel>
@@ -335,13 +335,13 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Margin="34,4,0,12" Content="Open notification settings…"
+                        <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Margin="34,4,0,12" Content="{l:T 'Open notification settings…'}"
                                 Command="{Binding OpenNotificationSettingsCommand}" Visibility="{Binding NotificationsBlocked, Converter={StaticResource Vis}}" />
                     </StackPanel>
                 </Border>
 
                 <!-- ===== Permissions ===== -->
-                <TextBlock Style="{StaticResource SectionTitle}" Text="Permissions" />
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'Permissions'}" />
                 <Border Style="{StaticResource Group}">
                     <StackPanel>
                         <Grid Margin="0,10">
@@ -357,46 +357,46 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE8D7;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Welcome screen" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="What CleanAnalog does and does not do, and how Windows asks for permission." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Welcome screen'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'What CleanAnalog does and does not do, and how Windows asks for permission.'}" />
                             </StackPanel>
-                            <Button Grid.Column="2" Style="{StaticResource Button.Secondary}" Content="Show again" Command="{Binding ShowOnboardingCommand}" />
+                            <Button Grid.Column="2" Style="{StaticResource Button.Secondary}" Content="{l:T 'Show again'}" Command="{Binding ShowOnboardingCommand}" />
                         </Grid>
                     </StackPanel>
                 </Border>
 
                 <!-- ===== Advanced ===== -->
-                <TextBlock Style="{StaticResource SectionTitle}" Text="Advanced" />
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'Advanced'}" />
                 <Border Style="{StaticResource Group}">
                     <StackPanel>
                         <Grid Margin="0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE8F1;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Demo data" />
-                                <TextBlock Style="{StaticResource RowDetail}" Text="Use a made-up PC with sample data. Nothing real is scanned or touched." />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Demo data'}" />
+                                <TextBlock Style="{StaticResource RowDetail}" Text="{l:T 'Use a made-up PC with sample data. Nothing real is scanned or touched.'}" />
                             </StackPanel>
-                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding DemoData}" VerticalAlignment="Center" AutomationProperties.Name="Demo data" />
+                            <CheckBox Grid.Column="2" Style="{StaticResource Toggle}" IsChecked="{Binding DemoData}" VerticalAlignment="Center" AutomationProperties.Name="{l:T 'Demo data'}" />
                         </Grid>
                         <Border Style="{StaticResource Line}" />
                         <Grid Margin="0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE7C3;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Operation log" />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Operation log'}" />
                                 <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding LogPath}" ToolTip="{Binding LogPath}" Margin="0,2,0,0" />
                             </StackPanel>
-                            <Button Grid.Column="2" Style="{StaticResource Button.Secondary}" Content="Open log folder" Command="{Binding OpenLogFolderCommand}" />
+                            <Button Grid.Column="2" Style="{StaticResource Button.Secondary}" Content="{l:T 'Open log folder'}" Command="{Binding OpenLogFolderCommand}" />
                         </Grid>
                         <Border Style="{StaticResource Line}" />
                         <Grid Margin="0,10">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource RowGlyph}" Text="&#xE777;" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource RowTitle}" Text="Reset settings" />
+                                <TextBlock Style="{StaticResource RowTitle}" Text="{l:T 'Reset settings'}" />
                                 <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding SettingsPath}" ToolTip="{Binding SettingsPath}" Margin="0,2,0,0" />
                             </StackPanel>
-                            <Button Grid.Column="2" Style="{StaticResource Button.Secondary}" Content="Reset…" Command="{Binding ResetCommand}" />
+                            <Button Grid.Column="2" Style="{StaticResource Button.Secondary}" Content="{l:T 'Reset…'}" Command="{Binding ResetCommand}" />
                         </Grid>
                     </StackPanel>
                 </Border>

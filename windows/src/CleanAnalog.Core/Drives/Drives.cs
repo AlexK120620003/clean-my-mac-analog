@@ -29,7 +29,7 @@ public sealed record DriveEntry
     /// <summary>Only fixed drives have a Recycle Bin; removable and network drives would delete for good.</summary>
     public bool HasRecycleBin => Kind == DriveKind.Fixed;
     /// <summary>"Local Disk (C:)", "Data (D:)".</summary>
-    public string Title => $"{(string.IsNullOrWhiteSpace(Label) ? (Kind == DriveKind.Removable ? "USB Drive" : "Local Disk") : Label)} ({Name})";
+    public string Title => $"{(string.IsNullOrWhiteSpace(Label) ? Localization.L.T(Kind == DriveKind.Removable ? "USB Drive" : "Local Disk") : Label == "Local Disk" ? Localization.L.T(Label) : Label)} ({Name})";
 
     /// <summary>True when <paramref name="path"/> is on this drive.</summary>
     public bool Contains(string path) => PathUtil.IsSameOrInside(path, Root);

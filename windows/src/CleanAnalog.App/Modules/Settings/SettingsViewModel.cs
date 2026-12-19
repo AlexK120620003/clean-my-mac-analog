@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Media;
 using CleanAnalog.App.Services;
 using CleanAnalog.App.Theme;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Settings;
 using CleanAnalog.Platform.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,12 +15,17 @@ namespace CleanAnalog.App.Modules.Settings;
 public sealed partial class Choice : ObservableObject
 {
     readonly ChoiceGroup _group;
-    public Choice(ChoiceGroup group, string label, object value, string? glyph = null)
+    readonly bool _translate;
+    public Choice(ChoiceGroup group, string label, object value, string? glyph = null, bool translate = true)
     {
-        _group = group; Label = label; Value = value; Glyph = glyph;
+        _group = group; Key = label; Value = value; Glyph = glyph; _translate = translate;
     }
 
-    public string Label { get; }
+    /// <summary>The English label, also the translation key.</summary>
+    public string Key { get; }
+    /// <summary>The label in the language of the moment (made when shown: the view model lives for the whole session).</summary>
+    public string Label => _translate ? L.T(Key) : Key;
+    public void Relocalize() => OnPropertyChanged(nameof(Label));
     public object Value { get; }
     public string? Glyph { get; }
     [ObservableProperty] ImageSource? _image;
@@ -43,7 +49,9 @@ public sealed class ChoiceGroup
     public ObservableCollection<Choice> Items { get; } = [];
     public Choice? Selected { get; private set; }
 
-    public ChoiceGroup Add(string label, object value, string? glyph = null) { Items.Add(new Choice(this, label, value, glyph)); return this; }
+    public ChoiceGroup Add(string label, object value, string? glyph = null, bool translate = true) { Items.Add(new Choice(this, label, value, glyph, translate)); return this; }
+
+    public void Relocalize() { foreach (var i in Items) i.Relocalize(); }
 
     /// <summary>Shows a value without applying it.</summary>
     public void Show(object value)
@@ -80,15 +88,16 @@ public sealed partial class NotificationKind : ObservableObject
 {
     readonly Func<bool> _get;
     readonly Action<bool> _set;
-    public NotificationKind(string title, string glyph, Func<bool> get, Action<bool> set) { Title = title; Glyph = glyph; _get = get; _set = set; }
-    public string Title { get; }
+    readonly string _key;
+    public NotificationKind(string title, string glyph, Func<bool> get, Action<bool> set) { _key = title; Glyph = glyph; _get = get; _set = set; }
+    public string Title => L.T(_key);
     public string Glyph { get; }
     public bool IsOn
     {
         get => _get();
         set { if (value == _get()) return; _set(value); OnPropertyChanged(); }
     }
-    public void Refresh() => OnPropertyChanged(nameof(IsOn));
+    public void Refresh() { OnPropertyChanged(nameof(IsOn)); OnPropertyChanged(nameof(Title)); }
 }
 
 /// <summary>
@@ -111,7 +120,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             .Add("System", Core.Settings.Appearance.System).Add("Light", Core.Settings.Appearance.Light).Add("Dark", Core.Settings.Appearance.Dark);
         // Language names stay in their own language, so they can be found whichever one is on.
         Language = new ChoiceGroup(v => Change(() => Set.Language = (Core.Localization.AppLanguage)v))
-            .Add("System", Core.Localization.AppLanguage.System).Add("English", Core.Localization.AppLanguage.English).Add("Русский", Core.Localization.AppLanguage.Russian);
+            .Add("System", Core.Localization.AppLanguage.System)
+            .Add("English", Core.Localization.AppLanguage.English, translate: false).Add("Русский", Core.Localization.AppLanguage.Russian, translate: false);
         Animations = new ChoiceGroup(v => { if (_loading) return; Theme.Motion.Mode = (Theme.MotionMode)v; S.NotifySettingsChanged(); })
             .Add("Match Windows", Theme.MotionMode.System).Add("Always", Theme.MotionMode.On).Add("Off", Theme.MotionMode.Off);
         Navigation = new ChoiceGroup(v => Change(() => Set.Navigation = (NavigationStyle)v))
@@ -136,6 +146,13 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         S.SettingsChanged += () => Ui.Post(Load);
         S.EnvironmentChanged += () => Ui.Post(Load);
+        // A shared view model: labels and option lists are made in the language of the moment.
+        L.Changed += () => Ui.Post(() =>
+        {
+            _frequencies = null; _days = null; _hours = null; _thresholds = null;
+            foreach (var g in new[] { Appearance, Language, Animations, Navigation, TrayStyle, DiskHistoryStyle, AppIcon }) g.Relocalize();
+            Load();
+        });
         ThemeManager.Changed += RefreshIconPreviews;
         Load();
     }
@@ -152,11 +169,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<NotificationKind> Notifications { get; }
     public ObservableCollection<ExclusionItem> Exclusions { get; } = [];
 
-    public IReadOnlyList<Option> Thresholds { get; } = [new("50 MB", 50), new("100 MB", 100), new("500 MB", 500), new("1 GB", 1000)];
-    public IReadOnlyList<Option> Frequencies { get; } = [new("Every day", (int)Core.Settings.ScheduleFrequency.Daily), new("Every week", (int)Core.Settings.ScheduleFrequency.Weekly)];
-    public IReadOnlyList<Option> Days { get; } = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday }
-        .Select(d => new Option("on " + d, (int)d)).ToList();
-    public IReadOnlyList<Option> Hours { get; } = Enumerable.Range(0, 24).Select(h => new Option($"at {h:00}:00", h)).ToList();
+    // Option lists are made per language (see the L.Changed handler).
+    IReadOnlyList<Option>? _thresholds, _frequencies, _days, _hours;
+    public IReadOnlyList<Option> Thresholds => _thresholds ??= new[] { 50, 100, 500, 1000 }.Select(mb => new Option(Core.Format.Fmt.Bytes(mb * 1_000_000L), mb)).ToList();
+    public IReadOnlyList<Option> Frequencies => _frequencies ??= [new(L.T("Every day"), (int)Core.Settings.ScheduleFrequency.Daily), new(L.T("Every week"), (int)Core.Settings.ScheduleFrequency.Weekly)];
+    public IReadOnlyList<Option> Days => _days ??= new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday }
+        .Select(d => new Option(L.T("on " + d), (int)d)).ToList();
+    public IReadOnlyList<Option> Hours => _hours ??= Enumerable.Range(0, 24).Select(h => new Option(L.F("at {0}", $"{h:00}:00"), h)).ToList();
 
     // ----- toggles -----
     public bool ShowTrayIcon
@@ -178,7 +197,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             if (value == Set.DryRun) return;
             Change(() => Set.DryRun = value);
-            S.Toasts.Show(value ? "Dry run is on. Cleanups only report what they would do." : "Dry run is off. Cleanups now move items to the Recycle Bin.");
+            S.Toasts.Show(L.T(value ? "Dry run is on. Cleanups only report what they would do." : "Dry run is off. Cleanups now move items to the Recycle Bin."));
         }
     }
 
@@ -232,23 +251,26 @@ public sealed partial class SettingsViewModel : ObservableObject
         get
         {
             var next = SchedulePlanner.NextRun(Set.Schedule, DateTime.Now);
-            var last = Set.Schedule.LastRun is { } l ? $" Last run {Core.Format.Fmt.Ago(l)}." : "";
-            if (next is not { } n) return "Off. Turning it on never starts a cleanup right away." + last;
-            var day = n.Date == DateTime.Today ? "today" : n.Date == DateTime.Today.AddDays(1) ? "tomorrow" : n.ToString("dddd, MMM d", System.Globalization.CultureInfo.InvariantCulture);
-            return $"Next run {day} at {n:HH:mm}. If the PC is off then, it runs at the next sign-in." + last;
+            var last = Set.Schedule.LastRun is { } l ? " " + L.F("Last run {0}.", Core.Format.Fmt.Ago(l)) : "";
+            if (next is not { } n) return L.T("Off. Turning it on never starts a cleanup right away.") + last;
+            var time = n.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+            var text = n.Date == DateTime.Today ? L.F("Next run today at {0}. If the PC is off then, it runs at the next sign-in.", time)
+                : n.Date == DateTime.Today.AddDays(1) ? L.F("Next run tomorrow at {0}. If the PC is off then, it runs at the next sign-in.", time)
+                : L.F("Next run {0} at {1}. If the PC is off then, it runs at the next sign-in.", n.ToString(L.IsRussian ? "dddd, d MMMM" : "dddd, MMM d", L.Culture), time);
+            return text + last;
         }
     }
 
     // ----- status -----
     public bool NotificationsBlocked => _status.NotificationsAllowed == false;
-    public string NotificationsDetail => NotificationsBlocked
+    public string NotificationsDetail => L.T(NotificationsBlocked
         ? "Notifications are off for apps in Windows Settings. Alerts still show in the tray window."
-        : "Each alert is sent once, again only if it gets worse or after a quiet period. Always listed in the tray window.";
+        : "Each alert is sent once, again only if it gets worse or after a quiet period. Always listed in the tray window.");
 
-    public string AdminTitle => _status.IsElevated ? "Running as administrator" : "Administrator tasks";
-    public string AdminDetail => _status.IsElevated
+    public string AdminTitle => L.T(_status.IsElevated ? "Running as administrator" : "Administrator tasks");
+    public string AdminDetail => L.T(_status.IsElevated
         ? "CleanAnalog does not need to run as administrator. Start it normally: Windows asks for permission (UAC) only when a task needs it."
-        : "No lasting permission exists. Windows asks (UAC) each time a task needs administrator rights, and CleanAnalog only runs a fixed list of commands.";
+        : "No lasting permission exists. Windows asks (UAC) each time a task needs administrator rights, and CleanAnalog only runs a fixed list of commands.");
 
     public bool DemoData
     {
@@ -259,26 +281,26 @@ public sealed partial class SettingsViewModel : ObservableObject
             S.SetDemo(value);
             OnPropertyChanged();
             OnPropertyChanged(nameof(LogPath));
-            S.Toasts.Show(value ? "Demo data is on. Nothing real is scanned or touched." : "Demo data is off. Modules now look at this PC.");
+            S.Toasts.Show(L.T(value ? "Demo data is on. Nothing real is scanned or touched." : "Demo data is off. Modules now look at this PC."));
         }
     }
 
     public string LogPath => S.Journal.FilePath;
-    public string SettingsPath => S.SessionOnly ? "Not saved: this session uses --demo" : S.SettingsStore.FilePath;
+    public string SettingsPath => S.SessionOnly ? L.T("Not saved: this session uses --demo") : S.SettingsStore.FilePath;
     public string VersionText =>
-        $"CleanAnalog {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"} · rules v{S.Rules.Version} · {S.Rules.Rules.Count} cleanup rules";
+        $"CleanAnalog {typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"} · " + L.F("rules v{0}", S.Rules.Version) + " · " + Core.Format.Fmt.Count(S.Rules.Rules.Count, "cleanup rule");
 
     // ----- commands -----
     [RelayCommand]
     void AddExclusion()
     {
-        var folder = S.Dialogs.ChooseFolder("Choose a folder CleanAnalog never touches");
+        var folder = S.Dialogs.ChooseFolder(L.T("Choose a folder CleanAnalog never touches"));
         if (string.IsNullOrEmpty(folder)) return;
         var full = Path.GetFullPath(folder).TrimEnd('\\');
-        if (full.Length <= 3) { S.Toasts.Error("A whole drive cannot be an exclusion. Choose a folder."); return; }
+        if (full.Length <= 3) { S.Toasts.Error(L.T("A whole drive cannot be an exclusion. Choose a folder.")); return; }
         if (Set.Exclusions.Any(e => string.Equals(e.TrimEnd('\\'), full, StringComparison.OrdinalIgnoreCase))) return;
         Change(() => Set.Exclusions = [.. Set.Exclusions.Append(full).OrderBy(p => p, StringComparer.OrdinalIgnoreCase)]);
-        S.Toasts.Show($"Excluded {S.Env.Pretty(full)} from every module.");
+        S.Toasts.Show(L.F("Excluded {0} from every module.", S.Env.Pretty(full)));
     }
 
     [RelayCommand]
@@ -303,7 +325,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         Change(() => Set.OnboardingDone = false);
         if (SettingsHooks.HasOnboardingHandler) SettingsHooks.RaiseShowOnboarding();
-        else S.Toasts.Show("The welcome screen shows the next time CleanAnalog starts.");
+        else S.Toasts.Show(L.T("The welcome screen shows the next time CleanAnalog starts."));
     }
 
     [RelayCommand]
@@ -311,10 +333,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         var ok = await S.Dialogs.ConfirmAsync(new ConfirmRequest
         {
-            Title = "Reset all settings?",
-            Message = "Appearance, navigation, cleanup options, exclusions, schedule and notifications go back to their defaults. Dry run turns on again.",
-            Notes = ["Demo data, scan results and the operation log stay as they are."],
-            ConfirmText = "Reset settings",
+            Title = L.T("Reset all settings?"),
+            Message = L.T("Appearance, navigation, cleanup options, exclusions, schedule and notifications go back to their defaults. Dry run turns on again."),
+            Notes = [L.T("Demo data, scan results and the operation log stay as they are.")],
+            ConfirmText = L.T("Reset settings"),
             Destructive = true,
         });
         if (!ok) return;
@@ -327,7 +349,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (launch != Set.LaunchAtLogin) SettingsHooks.RaiseLaunchAtLogin(Set.LaunchAtLogin);
         if (schedule != Set.Schedule.Enabled) SettingsHooks.RaiseSchedule();
         if (tray != Set.ShowTrayIcon) SettingsHooks.RaiseTrayIcon(Set.ShowTrayIcon);
-        S.Toasts.Show("Settings are back to their defaults.");
+        S.Toasts.Show(L.T("Settings are back to their defaults."));
     }
 
     // ----- plumbing -----

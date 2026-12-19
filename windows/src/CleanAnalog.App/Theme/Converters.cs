@@ -87,7 +87,7 @@ public sealed class RiskGlyphConverter : IValueConverter
 
 public sealed class RiskLabelConverter : IValueConverter
 {
-    public object Convert(object value, Type t, object p, CultureInfo c) => value is Risk r ? r.Label() : "";
+    public object Convert(object value, Type t, object p, CultureInfo c) => value is Risk r ? Core.Localization.L.T(r.Label()) : "";
     public object ConvertBack(object v, Type t, object p, CultureInfo c) => Binding.DoNothing;
 }
 

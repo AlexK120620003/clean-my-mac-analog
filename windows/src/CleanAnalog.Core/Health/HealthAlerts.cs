@@ -1,4 +1,5 @@
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Settings;
 
 namespace CleanAnalog.Core.Health;
@@ -65,29 +66,30 @@ public static class HealthAlertRules
             var level = DiskLevels.Of(free, total, t);
             if (level != DiskLevel.Ok)
                 alerts.Add(new(HealthAlertKind.LowDisk, level == DiskLevel.Critical ? AlertSeverity.Critical : AlertSeverity.Warning,
-                    level == DiskLevel.Critical ? (inputs.DiskName is { } n ? $"Drive {n} almost full" : "System disk almost full")
-                        : (inputs.DiskName is { } n2 ? $"Low disk space on {n2}" : "Low disk space"), HealthText.DiskFree(free, total)));
+                    level == DiskLevel.Critical ? (inputs.DiskName is { } n ? L.F("Drive {0} almost full", n) : L.T("System disk almost full"))
+                        : (inputs.DiskName is { } n2 ? L.F("Low disk space on {0}", n2) : L.T("Low disk space")), HealthText.DiskFree(free, total)));
         }
 
         if (inputs.MemoryPressure is { } p && p != MemoryPressure.Normal && inputs.PressureSustained >= t.PressureDuration)
             alerts.Add(new(HealthAlertKind.MemoryPressure, p == MemoryPressure.Critical ? AlertSeverity.Critical : AlertSeverity.Warning,
-                p == MemoryPressure.Critical ? "Critical memory pressure" : "High memory pressure",
-                $"For {DurationText.Short(inputs.PressureSustained)}. Closing heavy apps helps."));
+                L.T(p == MemoryPressure.Critical ? "Critical memory pressure" : "High memory pressure"),
+                L.F("For {0}. Closing heavy apps helps.", DurationText.Short(inputs.PressureSustained))));
 
         if (inputs.CpuSustained >= t.CpuDuration)
         {
-            var load = inputs.CpuAverage is { } a ? $" at {(int)Math.Round(a * 100)}%" : "";
-            alerts.Add(new(HealthAlertKind.HighCpu, AlertSeverity.Warning, "CPU busy for a long time",
-                $"Above {(int)(t.HighCpu * 100)}% for {DurationText.Short(inputs.CpuSustained)}{load}"));
+            var above = (int)(t.HighCpu * 100);
+            var dur = DurationText.Short(inputs.CpuSustained);
+            alerts.Add(new(HealthAlertKind.HighCpu, AlertSeverity.Warning, L.T("CPU busy for a long time"),
+                inputs.CpuAverage is { } a ? L.F("Above {0}% for {1} at {2}%", above, dur, (int)Math.Round(a * 100)) : L.F("Above {0}% for {1}", above, dur)));
         }
 
         if (inputs.Scan is { } scan)
         {
             var ago = DurationText.Ago(scan.FinishedAt, inputs.Now);
             if (scan.Area("startup") is { NeedsAttention: true } s)
-                alerts.Add(new(HealthAlertKind.NewStartupItems, AlertSeverity.Info, "Startup items to review", $"{s.Summary.TrimEnd('.')} · {ago}"));
+                alerts.Add(new(HealthAlertKind.NewStartupItems, AlertSeverity.Info, L.T("Startup items to review"), $"{s.Summary.TrimEnd('.')} · {ago}"));
             if (scan.SafeBytes >= t.JunkBytes)
-                alerts.Add(new(HealthAlertKind.JunkBuildup, AlertSeverity.Info, $"{Fmt.Bytes(scan.SafeBytes)} of junk is safe to clean", $"Found by Smart Scan {ago}"));
+                alerts.Add(new(HealthAlertKind.JunkBuildup, AlertSeverity.Info, L.F("{0} of junk is safe to clean", Fmt.Bytes(scan.SafeBytes)), L.F("Found by Smart Scan {0}", ago)));
         }
 
         return alerts.OrderByDescending(a => a.Severity).ToList();
