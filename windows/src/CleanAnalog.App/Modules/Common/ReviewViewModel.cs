@@ -356,6 +356,10 @@ public abstract partial class ReviewViewModel : ObservableObject
         }
 
         IsBusy = true;
+        // Hundreds of folders can take a while: say what is going on instead of only dimming the button.
+        WorkText = dry ? $"Checking {Fmt.Count(selected.Count, "item")}…"
+            : perm.Count == selected.Count ? $"Deleting {Fmt.Count(selected.Count, "item")}…"
+            : $"Moving {Fmt.Count(selected.Count, "item")} to the Recycle Bin…";
         try
         {
             SpecialFailed.Clear();
@@ -375,8 +379,11 @@ public abstract partial class ReviewViewModel : ObservableObject
                 await AfterRemovalAsync(gone);
             }
         }
-        finally { IsBusy = false; SelectionChanged(); }
+        finally { IsBusy = false; WorkText = ""; SelectionChanged(); }
     }
+
+    /// <summary>Shown with a progress bar in the bottom bar while a removal runs; empty otherwise.</summary>
+    [ObservableProperty] string _workText = "";
 
     /// <summary>How many of the rows the user confirmed the removal took care of (screens whose rows stand for several files count rows).</summary>
     protected virtual int RowsDone(IReadOnlyList<ScanItem> selected, RemoveReport report) => report.Removed.Count;
@@ -393,6 +400,8 @@ public abstract partial class ReviewViewModel : ObservableObject
         string extra = "";
         if (report.SkippedAdmin.Count > 0) extra += $", {report.SkippedAdmin.Count} skipped (need admin rights)";
         if (report.Failed.Count > 0) extra += $", {report.Failed.Count} could not be removed ({report.Failed[0].Message.TrimEnd('.')}{(report.Failed.Count > 1 ? ", …" : "")})";
+        // Usually files a running program holds open (a browser's cache): say how to get them too.
+        if (report.Failed.Count > 0 && !report.DryRun) tail += " Close the programs that use them and run it again.";
         if (report.DryRun)
         {
             S.Toasts.Show($"Dry run: {Fmt.Count(count, "item")} would be removed, about {bytes}{extra}.{tail} Nothing changed.",
