@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media.Animation;
 using CleanAnalog.App.Services;
 using CleanAnalog.App.Theme;
 
@@ -10,15 +9,17 @@ public partial class MainWindow : Window
 {
     public MainWindow()
     {
+        Motion.Refresh(); // settings are loaded now: apply the app's animation override before styles load
         InitializeComponent();
         var vm = new ShellViewModel();
         DataContext = vm;
         ThemeManager.ApplyTitleBar(this);
-        // Fade the new screen in when navigation changes.
+        // Motion: the new screen rises and fades in; a navigation style change makes the window "rebuild".
+        // Both restart cleanly when the user switches quickly (Motion.Animate replaces running animations).
         vm.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(ShellViewModel.CurrentView))
-                Host.BeginAnimation(OpacityProperty, new DoubleAnimation(0.4, 1, TimeSpan.FromMilliseconds(160)));
+            if (e.PropertyName == nameof(ShellViewModel.CurrentView)) Motion.ScreenEnter(Host);
+            else if (e.PropertyName == nameof(ShellViewModel.NavStyle) && IsLoaded) Motion.RebuildPulse(ShellRoot);
         };
         Activated += (_, _) => vm.RefreshDisk();
         PreviewKeyDown += OnPreviewKeyDown;

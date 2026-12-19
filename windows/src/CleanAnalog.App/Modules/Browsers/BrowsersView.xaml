@@ -88,7 +88,7 @@
                                                         Command="{Binding DataContext.QuitBrowserCommand, RelativeSource={RelativeSource AncestorType=m:BrowsersView}}" CommandParameter="{Binding}" />
                                             </StackPanel>
                                         </Grid>
-                                        <ItemsControl ItemsSource="{Binding Processes}" Margin="18,0,18,12" Visibility="{Binding Expanded, Converter={StaticResource Vis}}">
+                                        <ItemsControl ItemsSource="{Binding Processes}" Margin="18,0,18,12" t:Motion.ShowStyle="Expand" t:Motion.Shown="{Binding Expanded}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="{x:Type m:ProcessRow}">
                                                     <Grid Margin="0,4">

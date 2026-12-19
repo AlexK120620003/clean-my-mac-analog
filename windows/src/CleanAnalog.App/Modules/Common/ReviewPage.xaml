@@ -71,7 +71,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <!-- Groups -->
-                <ListBox Style="{StaticResource PlainList}" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}" Margin="0,0,8,0">
+                <ListBox Style="{StaticResource PlainList}" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}" Margin="0,0,8,0" t:Motion.Stagger="True">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type m:ReviewGroup}">
                             <Grid>
@@ -93,7 +93,7 @@
                                         <TextBlock Style="{StaticResource Text.Caption}" Text="admin" Visibility="{Binding HasAdmin, Converter={StaticResource Vis}}" />
                                     </StackPanel>
                                 </StackPanel>
-                                <TextBlock Grid.Column="3" Style="{StaticResource Text.Secondary}" Text="{Binding Size, Converter={StaticResource Bytes}}" Margin="8,0" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="3" Style="{StaticResource Text.Secondary}" t:Motion.CountTo="{Binding Size, Mode=OneWay}" t:Motion.CountFormat="Bytes" Margin="8,0" VerticalAlignment="Center" />
                                 <c:RiskBadge Grid.Column="4" Risk="{Binding MaxRisk}" VerticalAlignment="Center" />
                             </Grid>
                         </DataTemplate>
@@ -141,7 +141,7 @@
                             <TextBlock Grid.Column="3" Style="{StaticResource Text.SectionLabel}" Text="Size" TextAlignment="Right" />
                             <TextBlock Grid.Column="4" Style="{StaticResource Text.SectionLabel}" Text="Risk" Margin="14,0,0,0" />
                         </Grid>
-                        <ListBox Grid.Row="2" Style="{StaticResource PlainList}" ItemsSource="{Binding VisibleItems}" Margin="8,0,8,8"
+                        <ListBox Grid.Row="2" Style="{StaticResource PlainList}" ItemsSource="{Binding VisibleItems}" Margin="8,0,8,8" t:Motion.Stagger="True"
                                  KeyDown="Items_KeyDown" MouseDoubleClick="Items_DoubleClick">
                             <ListBox.ItemTemplate>
                                 <DataTemplate DataType="{x:Type m:ReviewItem}">

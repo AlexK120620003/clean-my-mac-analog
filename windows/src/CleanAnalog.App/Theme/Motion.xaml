@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:t="clr-namespace:CleanAnalog.App.Theme">
+    <!--
+        Tide motion: soft, short and calm, after Packages/CleanUI Motion.swift.
+        Durations come from Motion.cs and are zero when Windows "Animation effects" is off
+        (Settings > Accessibility > Visual effects), so every storyboard that uses them jumps instead of moving.
+        Merged before Styles.xaml so styles can use these with StaticResource.
+    -->
+
+    <!-- Durations -->
+    <!-- Hover in, press, small state changes. -->
+    <x:Static x:Key="Motion.Fast" Member="t:Motion.Fast" />
+    <!-- Hover out, cross-fades, checkbox, expand. -->
+    <x:Static x:Key="Motion.Standard" Member="t:Motion.Standard" />
+    <!-- Screen transitions, dialogs, toasts, sidebar. -->
+    <x:Static x:Key="Motion.Emphasized" Member="t:Motion.Emphasized" />
+    <!-- Cards and results appearing. -->
+    <x:Static x:Key="Motion.Reveal" Member="t:Motion.RevealDuration" />
+
+    <!-- Easings -->
+    <!-- Critically damped spring: SwiftUI .smooth. The default for things that move. -->
+    <x:Static x:Key="Ease.Smooth" Member="t:Motion.Smooth" />
+    <!-- Slightly quicker spring: SwiftUI .snappy (counters, dialogs). -->
+    <x:Static x:Key="Ease.Snappy" Member="t:Motion.Snappy" />
+    <!-- Spring with a hint of overshoot: selection pills, press release, check marks. -->
+    <x:Static x:Key="Ease.Highlight" Member="t:Motion.Highlight" />
+    <!-- cubic-bezier(0.2, 0, 0, 1): fades and colour overlays. -->
+    <x:Static x:Key="Ease.Out" Member="t:Motion.EaseOut" />
+    <!-- cubic-bezier(0.4, 0, 1, 1): things leaving. -->
+    <x:Static x:Key="Ease.In" Member="t:Motion.EaseIn" />
+</ResourceDictionary>
