@@ -38,7 +38,7 @@ public static class WifiParser
             var sep = line.IndexOf(" : ", StringComparison.Ordinal);
             if (sep < 0) continue;
             var name = line[(sep + 3)..].Trim();
-            if (name.Length == 0 || name == "<None>") continue;
+            if (name.Length == 0 || (name.StartsWith('<') && name.EndsWith('>'))) continue; // "<None>" in any language
             list.Add(new WifiProfile(name, false, GroupPolicy: section == 1 && CountSections(output) > 1));
         }
         return list.GroupBy(p => p.Name).Select(g => g.First()).ToList();

@@ -82,6 +82,32 @@ public sealed class WindowsVolumeInfo : IVolumeInfo
 /// <summary>Runs a console command without a window and captures its output.</summary>
 public sealed class CommandRunner : ICommandRunner
 {
+    static readonly global::System.Text.Encoding StrictUtf8 = new global::System.Text.UTF8Encoding(false, throwOnInvalidBytes: true);
+
+    /// <summary>
+    /// Console tools write UTF-8 (winget, and every tool when Windows uses UTF-8 system-wide) or the
+    /// OEM code page (e.g. 866 on Russian Windows). Valid UTF-8 wins; otherwise the OEM page is used.
+    /// </summary>
+    public static string Decode(byte[] bytes)
+    {
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) return global::System.Text.Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        try { return StrictUtf8.GetString(bytes).TrimStart('\uFEFF'); }
+        catch (global::System.Text.DecoderFallbackException) { }
+        try
+        {
+            global::System.Text.Encoding.RegisterProvider(global::System.Text.CodePagesEncodingProvider.Instance);
+            return global::System.Text.Encoding.GetEncoding(global::System.Globalization.CultureInfo.CurrentCulture.TextInfo.OEMCodePage).GetString(bytes);
+        }
+        catch { return global::System.Text.Encoding.UTF8.GetString(bytes); }
+    }
+
+    static async Task<string> ReadAllAsync(Stream s, CancellationToken ct)
+    {
+        using var ms = new MemoryStream();
+        await s.CopyToAsync(ms, ct);
+        return Decode(ms.ToArray());
+    }
+
     public async Task<CommandResult> RunAsync(string fileName, IReadOnlyList<string> args, TimeSpan? timeout = null, CancellationToken ct = default)
     {
         var psi = new ProcessStartInfo(fileName)
@@ -90,15 +116,13 @@ public sealed class CommandRunner : ICommandRunner
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            StandardOutputEncoding = global::System.Text.Encoding.UTF8,
-            StandardErrorEncoding = global::System.Text.Encoding.UTF8,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = new Process { StartInfo = psi };
         try { p.Start(); }
         catch (Exception ex) { return new CommandResult(-1, "", ex.Message); }
-        var outTask = p.StandardOutput.ReadToEndAsync(ct);
-        var errTask = p.StandardError.ReadToEndAsync(ct);
+        var outTask = ReadAllAsync(p.StandardOutput.BaseStream, ct);
+        var errTask = ReadAllAsync(p.StandardError.BaseStream, ct);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(timeout ?? TimeSpan.FromMinutes(2));
         try { await p.WaitForExitAsync(cts.Token); }
