@@ -1,0 +1,134 @@
+<Window x:Class="CleanAnalog.App.Background.OnboardingWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Welcome to CleanAnalog" Width="620" Height="520" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource BgPrimary}" FontFamily="{StaticResource UiFont}" TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+    <Window.Resources>
+        <Style x:Key="Point" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="PointIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style x:Key="PointText" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextTrimming" Value="None" />
+            <Setter Property="Width" Value="490" />
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="150" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Sky and waves -->
+        <Grid>
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="{DynamicResource C.SkyTop}" Offset="0" />
+                    <GradientStop Color="{DynamicResource C.SkyBottom}" Offset="1" />
+                </LinearGradientBrush>
+            </Grid.Background>
+            <Ellipse Width="54" Height="54" Fill="{DynamicResource Sun}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,26,70,0" Opacity="0.9" />
+            <Path Fill="{DynamicResource WaveBack}" VerticalAlignment="Bottom" Stretch="Fill" Height="60" Data="M0,30 C100,0 200,60 300,30 C400,0 500,60 620,25 L620,60 L0,60 Z" />
+            <Path Fill="{DynamicResource WaveFront}" VerticalAlignment="Bottom" Stretch="Fill" Height="38" Data="M0,20 C120,40 220,0 320,18 C420,36 520,6 620,20 L620,38 L0,38 Z" />
+            <StackPanel Margin="32,30,0,0">
+                <TextBlock x:Name="StepLabel" Style="{StaticResource Text.SectionLabel}" Foreground="{DynamicResource AccentText}" Text="WELCOME" />
+                <TextBlock x:Name="StepTitle" Style="{StaticResource Text.Display}" Margin="0,6,0,0" Text="Welcome to CleanAnalog" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Steps -->
+        <Grid Grid.Row="1" Margin="32,22,32,0">
+            <StackPanel x:Name="Step0">
+                <TextBlock Style="{StaticResource Text.Body}" FontSize="14" TextWrapping="Wrap" TextTrimming="None"
+                           Text="A calm maintenance tool for your PC: junk cleanup, disk map, uninstaller, startup items, monitor and more." />
+                <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,14,0,0" TextWrapping="Wrap" TextTrimming="None"
+                           Text="This short tour explains how CleanAnalog keeps your files safe and when Windows asks you for permission." />
+            </StackPanel>
+
+            <StackPanel x:Name="Step1" Visibility="Collapsed">
+                <StackPanel Style="{StaticResource Point}">
+                    <TextBlock Style="{StaticResource PointIcon}" Text="&#xE7B3;" />
+                    <TextBlock Style="{StaticResource PointText}"><Bold>Nothing is deleted without your review.</Bold> Every screen scans first and shows a list.</TextBlock>
+                </StackPanel>
+                <StackPanel Style="{StaticResource Point}">
+                    <TextBlock Style="{StaticResource PointIcon}" Text="&#xE946;" />
+                    <TextBlock Style="{StaticResource PointText}" Text="Every item shows what it is, how big it is and why it is safe." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Point}">
+                    <TextBlock Style="{StaticResource PointIcon}" Text="&#xE72E;" />
+                    <TextBlock Style="{StaticResource PointText}" Text="Items that need administrator rights are marked with a lock and are never pre-selected." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Point}">
+                    <TextBlock Style="{StaticResource PointIcon}" Text="&#xE74D;" />
+                    <TextBlock Style="{StaticResource PointText}"><Bold>Recycle Bin by default.</Bold> Removed items go to the Recycle Bin, with Undo, unless you choose otherwise.</TextBlock>
+                </StackPanel>
+                <StackPanel Style="{StaticResource Point}">
+                    <TextBlock Style="{StaticResource PointIcon}" Text="&#xE9F5;" />
+                    <TextBlock Style="{StaticResource PointText}"><Bold>Dry run is on.</Bold> Until you turn it off in Settings, cleanups only report what they would do.</TextBlock>
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel x:Name="Step2" Visibility="Collapsed">
+                <StackPanel Style="{StaticResource Point}">
+                    <TextBlock Style="{StaticResource PointIcon}" Text="&#xEA18;" />
+                    <TextBlock Style="{StaticResource PointText}"
+                               Text="Some maintenance tasks, like checking system files or deleting an old restore point, need administrator rights. Windows asks through its User Account Control prompt, once per task, and CleanAnalog only runs a fixed list of commands." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Point}">
+                    <TextBlock Style="{StaticResource PointIcon}" Text="&#xE8B7;" />
+                    <TextBlock Style="{StaticResource PointText}"
+                               Text="Places only an administrator can read, such as other users' folders and some system logs, are skipped and shown as skipped, never as empty." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Point}">
+                    <TextBlock Style="{StaticResource PointIcon}" Text="&#xE83D;" />
+                    <TextBlock Style="{StaticResource PointText}"
+                               Text="If Controlled folder access in Windows Security protects Documents, moving files from there to the Recycle Bin can be blocked. CleanAnalog then says so and changes nothing." />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel x:Name="Step3" Visibility="Collapsed">
+                <StackPanel Style="{StaticResource Point}">
+                    <TextBlock Style="{StaticResource PointIcon}" Text="&#xE7F4;" />
+                    <TextBlock Style="{StaticResource PointText}"
+                               Text="CleanAnalog keeps an icon in the notification area. Click it for the health score, Smart Scan and live numbers. Closing the window keeps it there; you can turn it off in Settings." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Point}">
+                    <TextBlock Style="{StaticResource PointIcon}" Text="&#xEA8F;" />
+                    <TextBlock Style="{StaticResource PointText}"
+                               Text="It tells you when the disk runs low or junk piles up, and repeats an alert only if it gets worse or after a quiet period." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Point}">
+                    <TextBlock Style="{StaticResource PointIcon}" Text="&#xE787;" />
+                    <TextBlock Style="{StaticResource PointText}"
+                               Text="A scheduled safe cleanup and launch at sign-in stay off until you turn them on in Settings." />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel x:Name="Step4" Visibility="Collapsed">
+                <TextBlock Style="{StaticResource Text.Body}" FontSize="14" TextWrapping="Wrap" TextTrimming="None"
+                           Text="Start with a Smart Scan on the Overview. You can change dry run, the tray icon and notifications in Settings at any time." />
+            </StackPanel>
+        </Grid>
+
+        <!-- Buttons -->
+        <Grid Grid.Row="2" Margin="32,0,32,24">
+            <StackPanel x:Name="Dots" Orientation="Horizontal" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="SkipButton" Style="{StaticResource Button.Link}" Content="Skip" Margin="0,0,16,0" Click="Skip_Click" />
+                <Button x:Name="BackButton" Style="{StaticResource Button.Secondary}" Content="Back" Margin="0,0,8,0" Click="Back_Click" />
+                <Button x:Name="NextButton" Style="{StaticResource Button.Primary}" Content="Continue" Padding="22,8" Click="Next_Click" IsDefault="True" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>
