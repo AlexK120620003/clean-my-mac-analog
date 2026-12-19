@@ -282,7 +282,7 @@ public sealed class PrivacyScanner
     string RowName(string id, string? profile, BrowserDataKind k)
     {
         _english[id] = RowNameEnglish(profile, k);
-        return profile == null ? L.T(PrivacyKinds.Label(k)) : $"{L.T(PrivacyKinds.Label(k))} · {profile}";
+        return profile == null ? L.T(PrivacyKinds.Label(k), "browser") : $"{L.T(PrivacyKinds.Label(k), "browser")} · {profile}";
     }
 
     ScanItem? Row(BrowserInfo b, string? profile, BrowserDataKind kind, IEnumerable<string> paths, string? count, string reason, bool running,

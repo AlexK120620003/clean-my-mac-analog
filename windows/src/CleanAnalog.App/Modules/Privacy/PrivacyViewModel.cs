@@ -311,7 +311,7 @@ public sealed class PrivacySmartScan : ISmartScanSource
         var items = plan.Result.Items;
         var browsers = items.Select(i => i.CategoryId).Where(c => c.StartsWith("browser:")).Distinct().Count();
         // Row names are in the UI language: compare with the same translation.
-        var histories = items.Count(i => i.Name.StartsWith(L.T("History")) || i.Name.StartsWith(L.T("Cookies")));
+        var histories = items.Count(i => i.Name.StartsWith(L.T("History", "browser")) || i.Name.StartsWith(L.T("Cookies")));
         string summary = items.Count == 0 ? L.T("No browsing traces found.")
             : L.F("History and cookies in {0}, {1}.", Fmt.Count(browsers, "browser"), Fmt.Count(items.Count(i => i.CategoryId == "recent"), "recent items list")) +
               (plan.RunningBrowsers.Count > 0 ? " " + L.T("Some browsers are open.") : "");
