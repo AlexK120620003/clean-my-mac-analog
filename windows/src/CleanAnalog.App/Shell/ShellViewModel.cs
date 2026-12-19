@@ -55,13 +55,12 @@ public sealed partial class ShellViewModel : ObservableObject
         S.Navigation.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(NavigationService.CurrentId)) Navigate(S.Navigation.CurrentId); };
         S.Badges.Changed += RefreshBadges;
         S.SettingsChanged += () => { NavStyle = S.Settings.Navigation; };
-        S.EnvironmentChanged += () => { _views.Clear(); Navigate(CurrentId, force: true); RefreshDisk(); };
+        S.EnvironmentChanged += () => { RebuildViews(); RefreshDisk(); };
         // New language: rebuild the screens (their texts are made when they are built) and rename the menu.
         L.Changed += () => Ui.Post(() =>
         {
             foreach (var s in Sections) { s.Relocalize(); foreach (var i in s.Items) i.Relocalize(); }
-            _views.Clear();
-            Navigate(CurrentId, force: true);
+            RebuildViews();
             RefreshDisk();
         });
         _navStyle = S.Settings.Navigation;
@@ -96,6 +95,20 @@ public sealed partial class ShellViewModel : ObservableObject
     partial void OnNavStyleChanged(NavigationStyle value)
     {
         OnPropertyChanged(nameof(IsSidebar)); OnPropertyChanged(nameof(IsTabs)); OnPropertyChanged(nameof(IsDock));
+    }
+
+    /// <summary>
+    /// Drops every built screen and rebuilds the current one. The old screens share their view models with the
+    /// new ones, so their bindings are cut: two-way bindings left alive (segment radio buttons) could otherwise
+    /// ping-pong between the old and the rebuilt view.
+    /// </summary>
+    void RebuildViews()
+    {
+        var old = _views.Values.ToList();
+        _views.Clear();
+        Navigate(CurrentId, force: true);
+        foreach (var v in old)
+            if (!ReferenceEquals(v, CurrentView)) v.DataContext = null;
     }
 
     [RelayCommand]
