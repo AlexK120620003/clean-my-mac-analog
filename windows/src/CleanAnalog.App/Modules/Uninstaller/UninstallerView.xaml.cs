@@ -13,7 +13,7 @@ public partial class UninstallerView : UserControl
     {
         InitializeComponent();
         DataContext = _vm;
-        Loaded += (_, _) => { _vm.PropertyChanged += OnVmChanged; UpdateState(); };
+        Loaded += (_, _) => { _vm.PropertyChanged += OnVmChanged; UpdateState(); if (_vm.Kind == "broken") BrokenSegment.IsChecked = true; };
         Unloaded += (_, _) => _vm.PropertyChanged -= OnVmChanged;
         UpdateState();
     }
@@ -21,6 +21,7 @@ public partial class UninstallerView : UserControl
     void OnVmChanged(object? s, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(UninstallerViewModel.State)) UpdateState();
+        if (e.PropertyName == nameof(UninstallerViewModel.Kind) && _vm.Kind == "broken" && BrokenSegment.IsChecked != true) BrokenSegment.IsChecked = true;
     }
 
     void UpdateState()
@@ -33,6 +34,11 @@ public partial class UninstallerView : UserControl
     void Kind_Checked(object sender, RoutedEventArgs e)
     {
         if (sender is RadioButton { Tag: string kind }) _vm.Kind = kind;
+    }
+
+    void Apps_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox list) _vm.SetMultiSelection(list.SelectedItems.OfType<AppRow>());
     }
 
     void Sort_Changed(object sender, SelectionChangedEventArgs e)

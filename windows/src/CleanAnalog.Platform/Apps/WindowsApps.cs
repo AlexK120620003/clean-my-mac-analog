@@ -8,7 +8,7 @@ using Microsoft.Win32;
 namespace CleanAnalog.Platform.Apps;
 
 /// <summary>The real registry. Reads never throw; missing or unreadable keys are null.</summary>
-public sealed class WindowsRegistry : IRegistryReader, IRegistryWriter
+public sealed class WindowsRegistry : IRegistryReader, IRegistryWriter, IRegistryEditor
 {
     static RegistryKey Base(RegHive hive, RegView view) => RegistryKey.OpenBaseKey(
         hive == RegHive.CurrentUser ? RegistryHive.CurrentUser : RegistryHive.LocalMachine,
@@ -54,6 +54,96 @@ public sealed class WindowsRegistry : IRegistryReader, IRegistryWriter
         using var b = Base(hive, view);
         using var k = b.OpenSubKey(path, true);
         k?.DeleteValue(name, false);
+    }
+
+    public IReadOnlyList<RegValue>? RawValues(RegHive hive, string path, RegView view = RegView.Default)
+    {
+        try
+        {
+            using var b = Base(hive, view);
+            using var k = b.OpenSubKey(path, false);
+            if (k == null) return null;
+            var list = new List<RegValue>();
+            foreach (var n in k.GetValueNames())
+            {
+                try
+                {
+                    var kind = k.GetValueKind(n) switch
+                    {
+                        RegistryValueKind.String => RegKind.String,
+                        RegistryValueKind.ExpandString => RegKind.ExpandString,
+                        RegistryValueKind.MultiString => RegKind.MultiString,
+                        RegistryValueKind.DWord => RegKind.DWord,
+                        RegistryValueKind.QWord => RegKind.QWord,
+                        RegistryValueKind.Binary => RegKind.Binary,
+                        _ => RegKind.None,
+                    };
+                    var data = k.GetValue(n, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+                    list.Add(new RegValue(n, kind, kind == RegKind.None ? data as byte[] ?? [] : data));
+                }
+                catch { }
+            }
+            return list;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Only HKCU is written in-process; machine keys go through an elevated reg import.</summary>
+    static void UserOnly(RegHive hive)
+    {
+        if (hive != RegHive.CurrentUser) throw new UnauthorizedAccessException("Machine keys are changed only with administrator rights.");
+    }
+
+    public void CreateKey(RegHive hive, string path, RegView view = RegView.Default)
+    {
+        UserOnly(hive);
+        using var b = Base(hive, view);
+        using var k = b.CreateSubKey(path, true);
+    }
+
+    public void SetValue(RegHive hive, string path, RegValue value, RegView view = RegView.Default)
+    {
+        UserOnly(hive);
+        using var b = Base(hive, view);
+        using var k = b.CreateSubKey(path, true);
+        var kind = value.Kind switch
+        {
+            RegKind.String => RegistryValueKind.String,
+            RegKind.ExpandString => RegistryValueKind.ExpandString,
+            RegKind.MultiString => RegistryValueKind.MultiString,
+            RegKind.DWord => RegistryValueKind.DWord,
+            RegKind.QWord => RegistryValueKind.QWord,
+            RegKind.Binary => RegistryValueKind.Binary,
+            _ => RegistryValueKind.None,
+        };
+        k.SetValue(value.Name, value.Data ?? (kind == RegistryValueKind.None ? Array.Empty<byte>() : ""), kind);
+    }
+
+    public void DeleteKeyTree(RegHive hive, string path, RegView view = RegView.Default)
+    {
+        UserOnly(hive);
+        if (RegistryProtection.Check(RegKeyRef.Of(hive, path, view)) is { } why) throw new UnauthorizedAccessException("Protected key: " + why);
+        using var b = Base(hive, view);
+        b.DeleteSubKeyTree(path, false);
+    }
+}
+
+/// <summary>Every service from WMI (Win32_Service), whatever its start mode. Read-only.</summary>
+public sealed class WmiServiceCatalog : IServiceCatalog
+{
+    public IReadOnlyList<CleanAnalog.Core.Startup.ServiceInfo> All()
+    {
+        var list = new List<CleanAnalog.Core.Startup.ServiceInfo>();
+        using var searcher = new System.Management.ManagementObjectSearcher("SELECT Name, DisplayName, StartMode, State, PathName, Description FROM Win32_Service");
+        foreach (System.Management.ManagementObject o in searcher.Get())
+        {
+            using (o)
+            {
+                list.Add(new CleanAnalog.Core.Startup.ServiceInfo(o["Name"] as string ?? "", o["DisplayName"] as string ?? "", o["StartMode"] as string ?? "",
+                    false, o["State"] as string, o["PathName"] as string, o["Description"] as string));
+            }
+        }
+        return list;
     }
 }
 

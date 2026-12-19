@@ -13,7 +13,11 @@
             </Border>
         </common:ReviewPage.Toolbar>
         <common:ReviewPage.BottomActions>
-            <Button Style="{StaticResource Button.Link}" Content="Open Installed apps" Click="OpenApps_Click" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource Button.Link}" Content="Broken entries in Uninstaller" Click="OpenBroken_Click" VerticalAlignment="Center" Margin="0,0,14,0"
+                        ToolTip="Programs listed as installed whose uninstaller is missing: Force removal clears them" />
+                <Button Style="{StaticResource Button.Link}" Content="Open Installed apps" Click="OpenApps_Click" VerticalAlignment="Center" />
+            </StackPanel>
         </common:ReviewPage.BottomActions>
     </common:ReviewPage>
 </UserControl>
