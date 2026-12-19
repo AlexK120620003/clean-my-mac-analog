@@ -1,0 +1,12 @@
+{
+  // Drive pickers on Space Map and Duplicates.
+  "nouns": {},
+  "texts": {
+    "What to map: your user folder, a whole drive or a folder": "Что показать: папку пользователя, весь диск или любую папку",
+    "Or map a whole drive:": "Или покажите весь диск:",
+    "{0} free out of {1}": "Свободно {0} из {1}",
+    "Where to look: your user folder, other drives, or both": "Где искать: в папке пользователя, на других дисках или везде",
+    "All drives": "Все диски",
+    "Choose a folder inside your user folder or on another drive.": "Выберите папку внутри папки пользователя или на другом диске."
+  }
+}

@@ -20,6 +20,8 @@ public partial class SpaceMapView : UserControl
     {
         InitializeComponent();
         DataContext = SpaceMapViewModel.Shared;
+        // A USB drive may have come or gone since the screen was last open.
+        IsVisibleChanged += (_, e) => { if (e.NewValue is true) Vm.RefreshDrives(); };
         Map.NodeActivated += n => { if (n.CanOpen) Vm.Open(n); };
         Map.HoverChanged += n => HoverLine.Text = n == null
             ? "Click a block to open it. Right-click for more."

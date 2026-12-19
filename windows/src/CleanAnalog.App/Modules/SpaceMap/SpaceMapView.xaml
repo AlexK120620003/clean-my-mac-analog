@@ -5,6 +5,7 @@
              xmlns:t="clr-namespace:CleanAnalog.App.Theme"
              xmlns:m="clr-namespace:CleanAnalog.App.Modules.SpaceMap"
              xmlns:core="clr-namespace:CleanAnalog.Core.DiskMap;assembly=CleanAnalog.Core"
+             xmlns:l="clr-namespace:CleanAnalog.App.Localization"
              x:Name="Root">
     <!-- Space Map (spec 12): a treemap of a folder or the system drive. -->
     <UserControl.Resources>
@@ -20,7 +21,7 @@
         <c:ModuleHeader Title="Space Map" Subtitle="What takes space, as blocks you can open." Status="{Binding StatusText}">
             <c:ModuleHeader.Actions>
                 <StackPanel Orientation="Horizontal">
-                    <ComboBox Width="160" ItemsSource="{Binding TargetOptions}" SelectedIndex="{Binding TargetIndex}" Margin="0,0,8,0" ToolTip="What to map" />
+                    <ComboBox MinWidth="160" MaxWidth="240" ItemsSource="{Binding TargetOptions}" SelectedIndex="{Binding TargetIndex}" Margin="0,0,8,0" ToolTip="{l:T 'What to map: your user folder, a whole drive or a folder'}" />
                     <Button Style="{StaticResource Button.Secondary}" Command="{Binding ScanCommand}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72C;" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="12" />
@@ -36,7 +37,33 @@
                       Message="Maps every folder by size. Big blocks are big folders: click one to look inside. Nothing changes until you move something to the Recycle Bin."
                       Visibility="{Binding IsEmptyVisible, Converter={StaticResource Vis}}">
             <c:EmptyState.Action>
-                <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="Scan" Padding="22,8" />
+                <StackPanel HorizontalAlignment="Center">
+                    <Button Style="{StaticResource Button.Primary}" Command="{Binding ScanCommand}" Content="Scan" Padding="22,8" HorizontalAlignment="Center" />
+                    <!-- One click maps a whole drive -->
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="{l:T 'Or map a whole drive:'}" HorizontalAlignment="Center" Margin="0,18,0,8" />
+                    <ItemsControl ItemsSource="{Binding DriveChoices}" HorizontalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel HorizontalAlignment="Center" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type m:DriveChoice}">
+                                <Button Style="{StaticResource Button.Secondary}" Margin="4" Padding="12,8" MinWidth="150"
+                                        Command="{Binding DataContext.MapDriveCommand, ElementName=Root}" CommandParameter="{Binding}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xEDA2;" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                            <TextBlock Style="{StaticResource Text.BodyMedium}" Text="{Binding Title}" />
+                                        </StackPanel>
+                                        <ProgressBar Height="4" Margin="0,6,0,4" Maximum="1" Value="{Binding UsedFraction, Mode=OneWay}" />
+                                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Detail}" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </c:EmptyState.Action>
         </c:EmptyState>
 
