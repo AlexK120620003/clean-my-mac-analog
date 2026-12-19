@@ -230,6 +230,9 @@ public abstract partial class ReviewViewModel : ObservableObject
     [RelayCommand]
     void Cancel() => _cts?.Cancel();
 
+    /// <summary>Shows a result scanned elsewhere (Smart Scan on Overview). Call on the UI thread.</summary>
+    public void LoadResult(ScanResult result) => Apply(result);
+
     protected void Apply(ScanResult result)
     {
         LastResult = result;
