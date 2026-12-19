@@ -7,5 +7,6 @@ public partial class PermissionsView : UserControl
     public PermissionsView()
     {
         InitializeComponent();
+        DataContext = PermissionsViewModel.Shared;
     }
 }

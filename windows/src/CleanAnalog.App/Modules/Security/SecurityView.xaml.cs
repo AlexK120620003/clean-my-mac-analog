@@ -7,5 +7,6 @@ public partial class SecurityView : UserControl
     public SecurityView()
     {
         InitializeComponent();
+        DataContext = SecurityViewModel.Shared;
     }
 }

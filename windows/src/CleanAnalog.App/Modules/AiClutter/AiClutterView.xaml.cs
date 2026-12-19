@@ -7,5 +7,6 @@ public partial class AiClutterView : UserControl
     public AiClutterView()
     {
         InitializeComponent();
+        DataContext = AiClutterViewModel.Shared;
     }
 }

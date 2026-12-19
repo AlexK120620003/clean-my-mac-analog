@@ -7,5 +7,6 @@ public partial class PrivacyView : UserControl
     public PrivacyView()
     {
         InitializeComponent();
+        DataContext = PrivacyViewModel.Shared;
     }
 }

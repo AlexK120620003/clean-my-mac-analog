@@ -2,6 +2,12 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:common="clr-namespace:CleanAnalog.App.Modules.Common">
-    <!-- Placeholder: replace with the real screen. -->
-    <common:PlaceholderPage Title="Downloads" />
+    <common:ReviewPage>
+        <common:ReviewPage.BottomActions>
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource Button.Secondary}" Content="Select installers of installed programs" Command="{Binding SelectInstalledInstallersCommand}" Margin="0,0,10,0" />
+                <Button Style="{StaticResource Button.Secondary}" Content="Select installers older than 30 days" Command="{Binding SelectOldInstallersCommand}" />
+            </StackPanel>
+        </common:ReviewPage.BottomActions>
+    </common:ReviewPage>
 </UserControl>
