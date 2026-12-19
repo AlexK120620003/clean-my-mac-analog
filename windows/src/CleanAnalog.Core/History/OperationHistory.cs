@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CleanAnalog.Core.Journal;
+using CleanAnalog.Core.Localization;
 
 namespace CleanAnalog.Core.History;
 
@@ -26,9 +27,9 @@ public sealed record HistoryStatus(HistoryStatusKind Kind, int Count)
 {
     public string Text => Kind switch
     {
-        HistoryStatusKind.Failed => $"{Count} failed",
-        HistoryStatusKind.Skipped => $"{Count} skipped",
-        _ => "Done",
+        HistoryStatusKind.Failed => L.F("{0} failed", Count),
+        HistoryStatusKind.Skipped => L.F("{0} skipped", Count),
+        _ => L.T("Done"),
     };
 }
 
@@ -106,19 +107,19 @@ public static class OperationHistory
     /// <summary>"Dry run", "Recycle Bin", "Deleted", "Gmail" or "Action".</summary>
     public static string Destination(OperationRecord r)
     {
-        if (r.DryRun) return "Dry run";
+        if (r.DryRun) return L.T("Dry run");
         if (r.Module == "email") return "Gmail";
-        return r.Mode switch { "trash" => "Recycle Bin", "delete" => "Deleted", _ => "Action" };
+        return L.T(r.Mode switch { "trash" => "Recycle Bin", "delete" => "Deleted", _ => "Action" });
     }
 
     /// <summary>Tooltip for the freed column.</summary>
     public static string FreedNote(OperationRecord r)
     {
-        if (!CountsAsDiskSpace(r)) return "Mailbox space in Gmail, not disk space on this PC";
-        if (r.DryRun) return "Would have freed about this much";
-        if (r.Mode == "trash") return "Moved to the Recycle Bin: the space comes back when the Recycle Bin is emptied";
-        if (r.Mode == "delete" && r.MeasuredBytes is > 0) return "Measured on the volume";
-        return "Estimated";
+        if (!CountsAsDiskSpace(r)) return L.T("Mailbox space in Gmail, not disk space on this PC");
+        if (r.DryRun) return L.T("Would have freed about this much");
+        if (r.Mode == "trash") return L.T("Moved to the Recycle Bin: the space comes back when the Recycle Bin is emptied");
+        if (r.Mode == "delete" && r.MeasuredBytes is > 0) return L.T("Measured on the volume");
+        return L.T("Estimated");
     }
 
     public static HistoryStatus Status(OperationRecord r)

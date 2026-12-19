@@ -55,7 +55,7 @@ public static class BackgroundServices
             foreach (var a in r.Actions) Debug.WriteLine("[background] " + a);
             if (!r.Ok) S.Toasts.Error(string.Join(" ", r.Errors));
         }
-        catch (Exception ex) { S.Toasts.Error("Could not update background tasks: " + ex.Message); }
+        catch (Exception ex) { S.Toasts.Error(Core.Localization.L.F("Could not update background tasks: {0}", ex.Message)); }
     }
 }
 

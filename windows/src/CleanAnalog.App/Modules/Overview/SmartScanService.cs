@@ -5,6 +5,7 @@ using CleanAnalog.App.Services;
 using CleanAnalog.App.Shell;
 using CleanAnalog.App.Theme;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Removal;
 using CleanAnalog.Core.Rules;
@@ -31,10 +32,12 @@ public sealed partial class SmartScanCard : ObservableObject
     public string ModuleId => Source.ModuleId;
     public string Glyph { get; }
 
-    [ObservableProperty] string _title;
+    /// <summary>The English module title (saved with the scan); <see cref="DisplayTitle"/> is shown.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(DisplayTitle))] string _title;
+    public string DisplayTitle => L.T(Title);
     [ObservableProperty] CardStatus _status = CardStatus.NotScanned;
     [ObservableProperty] string _value = "—";
-    [ObservableProperty] string _detail = "Not part of a scan yet. Run Smart Scan or open the screen.";
+    [ObservableProperty] string _detail = L.T("Not part of a scan yet. Run Smart Scan or open the screen.");
     [ObservableProperty] string _note = "";
     [ObservableProperty] bool _wantsReview;
     [ObservableProperty] SmartScanFinding? _finding;
@@ -50,9 +53,41 @@ public sealed partial class SmartScanCard : ObservableObject
         Area = area;
         Title = area.Title;
         Value = area.ValueText;
-        Detail = area.Error != null ? "Scan failed: " + area.Error : area.Summary;
+        Detail = area.Error != null ? L.F("Scan failed: {0}", area.Error) : Saved(area.Summary);
         WantsReview = area.WantsReview;
-        Note = "Last result";
+        Note = L.T("Last result");
+    }
+
+    /// <summary>
+    /// A saved summary is in the language of the scan: a fixed English one is translated, anything else
+    /// (already Russian, or English with numbers in it) is shown as it was, without counting as a missing key.
+    /// </summary>
+    static string Saved(string text)
+    {
+        if (!L.IsRussian || string.IsNullOrEmpty(text)) return text;
+        bool known = L.Missing.ContainsKey(text);
+        var t = L.T(text);
+        if (!known && ReferenceEquals(t, text)) L.Missing.TryRemove(text, out _);
+        return t;
+    }
+
+    /// <summary>Puts the card's texts in the current language (after a language switch).</summary>
+    public void Relocalize()
+    {
+        OnPropertyChanged(nameof(DisplayTitle));
+        switch (Status)
+        {
+            case CardStatus.Running: Note = L.T("Scanning…"); return;
+            case CardStatus.Pending: Note = L.T("Waiting"); return;
+            case CardStatus.Failed:
+                Value = L.T("Failed");
+                Detail = L.F("Scan failed: {0}", Area?.Error ?? "");
+                return;
+        }
+        if (Finding != null && Area != null) { Value = Area.ValueText; Detail = Saved(Finding.Summary); }
+        else if (Area != null) ShowSaved(Area);
+        else if (Status == CardStatus.Done) Detail = L.T("Nothing to report for this area.");
+        else { Value = "—"; Detail = L.T("Not part of a scan yet. Run Smart Scan or open the screen."); Note = ""; }
     }
 
     [RelayCommand]
@@ -93,6 +128,12 @@ public sealed partial class SmartScanService : ObservableObject
             ShowSaved();
         });
         S.SettingsChanged += () => OnPropertyChanged(nameof(SafeActionsNote));
+        // This service outlives the screens: put its texts in the new language.
+        L.Changed += () => Ui.Post(() =>
+        {
+            foreach (var c in Cards) c.Relocalize();
+            Changed();
+        });
     }
 
     public ObservableCollection<SmartScanCard> Cards { get; } = [];
@@ -110,21 +151,21 @@ public sealed partial class SmartScanService : ObservableObject
     public bool HasRun => Cards.Any(c => c.Finding != null);
 
     /// <summary>"4.2 GB safe to clean, 2 areas to review".</summary>
-    public string Headline => IsScanning ? "Smart Scan in progress" : LastSnapshot?.Headline ?? "Run a Smart Scan";
+    public string Headline => IsScanning ? L.T("Smart Scan in progress") : LastSnapshot?.Headline ?? L.T("Run a Smart Scan");
 
     /// <summary>"Last scan yesterday: … Run it again to review the details." or the explanation before the first scan.</summary>
     public string SubLine => IsScanning ? ProgressText
-        : LastSnapshot is { } s ? (HasRun ? $"Scanned {Fmt.Ago(s.FinishedAt)} · {Fmt.Count(s.Areas.Count, "area")}" + (S.IsDemo ? " · demo data" : "") : s.LastScanLine(DateTimeOffset.Now))
-        : "Looks for junk, large files, unused apps, startup items and maintenance in one pass. Nothing changes until you review it.";
+        : LastSnapshot is { } s ? (HasRun ? L.F("Scanned {0} · {1}", Fmt.Ago(s.FinishedAt), Fmt.Count(s.Areas.Count, "area")) + (S.IsDemo ? " · " + L.T("demo data") : "") : s.LastScanLine(DateTimeOffset.Now))
+        : L.T("Looks for junk, large files, unused apps, startup items and maintenance in one pass. Nothing changes until you review it.");
 
     public SafeActionPlan Plan => SafeActions.Plan(Cards.Select(c => (c.ModuleId, c.Finding?.SafeItems)));
 
     public bool CanRunSafeActions => !IsCleaning && (Plan.Count > 0 || IsScanning);
 
-    public string SafeActionsNote => WaitingForScan ? "Waiting for the scan to finish. Only Safe items are cleaned from here."
-        : !HasRun ? "Safe junk only, after a Smart Scan." + (S.Settings.DryRun ? " Dry run is on." : "")
-        : Plan.IsEmpty ? "No Safe junk right now. Review the other areas on their screens."
-        : $"{Fmt.Bytes(Plan.Bytes)} of Safe junk, {Fmt.Count(Plan.Count, "item")}." + (S.Settings.DryRun ? " Dry run is on, so nothing changes." : "");
+    public string SafeActionsNote => WaitingForScan ? L.T("Waiting for the scan to finish. Only Safe items are cleaned from here.")
+        : !HasRun ? L.T("Safe junk only, after a Smart Scan.") + (S.Settings.DryRun ? " " + L.T("Dry run is on.") : "")
+        : Plan.IsEmpty ? L.T("No Safe junk right now. Review the other areas on their screens.")
+        : L.F("{0} of Safe junk, {1}.", Fmt.Bytes(Plan.Bytes), Fmt.Count(Plan.Count, "item")) + (S.Settings.DryRun ? " " + L.T("Dry run is on, so nothing changes.") : "");
 
     void Changed()
     {
@@ -166,9 +207,9 @@ public sealed partial class SmartScanService : ObservableObject
         IsScanning = true;
         var started = DateTimeOffset.Now;
         StartedAt = started;
-        foreach (var c in cards) { c.Status = CardStatus.Pending; c.Note = "Waiting"; }
+        foreach (var c in cards) { c.Status = CardStatus.Pending; c.Note = L.T("Waiting"); }
         int done = 0;
-        void UpdateProgress() => ProgressText = $"Scanning, {done} of {cards.Count} {(cards.Count == 1 ? "area" : "areas")}";
+        void UpdateProgress() => ProgressText = L.F("Scanning, {0} of {1}", done, Fmt.Count(cards.Count, "area"));
         UpdateProgress();
 
         using var gate = new SemaphoreSlim(Parallel);
@@ -185,7 +226,7 @@ public sealed partial class SmartScanService : ObservableObject
         foreach (var c in cards.Where(c => c.Status is CardStatus.Pending or CardStatus.Running))
         {
             c.Status = c.Finding != null ? CardStatus.Done : CardStatus.NotScanned;
-            c.Note = cancelled ? "Cancelled" : "";
+            c.Note = cancelled ? L.T("Cancelled") : "";
         }
 
         if (!cancelled || Cards.Any(c => c.Finding != null))
@@ -212,11 +253,11 @@ public sealed partial class SmartScanService : ObservableObject
     {
         ct.ThrowIfCancellationRequested();
         card.Status = CardStatus.Running;
-        card.Note = "Scanning…";
+        card.Note = L.T("Scanning…");
         var progress = new Progress<ScanProgress>(p =>
         {
             if (card.Status != CardStatus.Running) return;
-            card.Note = p.Phase ?? (p.ItemsFound > 0 ? $"{Fmt.Count(p.ItemsFound, "item")}, {Fmt.Bytes(p.BytesFound)} so far" : "Scanning…");
+            card.Note = p.Phase ?? (p.ItemsFound > 0 ? L.F("{0}, {1} so far", Fmt.Count(p.ItemsFound, "item"), Fmt.Bytes(p.BytesFound)) : L.T("Scanning…"));
         });
         try
         {
@@ -227,7 +268,7 @@ public sealed partial class SmartScanService : ObservableObject
                 card.Area = null;
                 card.Status = CardStatus.Done;
                 card.Value = "—";
-                card.Detail = "Nothing to report for this area.";
+                card.Detail = L.T("Nothing to report for this area.");
                 card.Note = "";
                 card.WantsReview = false;
                 return;
@@ -249,8 +290,8 @@ public sealed partial class SmartScanService : ObservableObject
             card.Finding = null;
             card.Area = new SmartScanArea { ModuleId = card.ModuleId, Title = card.Title, Error = ex.Message };
             card.Status = CardStatus.Failed;
-            card.Value = "Failed";
-            card.Detail = "Scan failed: " + ex.Message;
+            card.Value = L.T("Failed");
+            card.Detail = L.F("Scan failed: {0}", ex.Message);
             card.Note = "";
             card.WantsReview = false;
         }
@@ -271,7 +312,7 @@ public sealed partial class SmartScanService : ObservableObject
         var plan = Plan;
         if (plan.IsEmpty)
         {
-            S.Toasts.Show(HasRun ? "No Safe junk right now. Review the other areas on their screens." : "Run a Smart Scan first.");
+            S.Toasts.Show(L.T(HasRun ? "No Safe junk right now. Review the other areas on their screens." : "Run a Smart Scan first."));
             return;
         }
         var dry = S.Settings.DryRun;
@@ -283,14 +324,14 @@ public sealed partial class SmartScanService : ObservableObject
         if (!(S.Settings.SkipConfirmForSafe && !dry))
         {
             var notes = new List<string>();
-            if (dry) notes.Add("Dry run is on, so nothing will change. You get the same report.");
+            if (dry) notes.Add(L.T("Dry run is on, so nothing will change. You get the same report."));
             var (ok, dontAsk) = await S.Dialogs.ConfirmWithCheckboxAsync(new ConfirmRequest
             {
-                Title = dry ? $"Simulate cleaning {Fmt.Count(plan.Count, "Safe item")}?" : $"Clean {Fmt.Count(plan.Count, "Safe item")}?",
+                Title = L.F(dry ? "Simulate cleaning {0}?" : "Clean {0}?", Fmt.Count(plan.Count, "Safe item")),
                 Message = plan.ConfirmMessage(permanent),
                 Notes = notes,
-                ConfirmText = dry ? "Run dry run" : "Run safe actions",
-                CheckboxText = "Don't ask again for Safe items",
+                ConfirmText = L.T(dry ? "Run dry run" : "Run safe actions"),
+                CheckboxText = L.T("Don't ask again for Safe items"),
             });
             if (!ok) return;
             if (dontAsk) { S.Settings.SkipConfirmForSafe = true; S.SaveSettings(); }
@@ -318,7 +359,7 @@ public sealed partial class SmartScanService : ObservableObject
                 await RunAsync(Cards.Where(c => touched.Contains(c.ModuleId)).ToList());
             }
         }
-        catch (Exception ex) { S.Toasts.Error("Cleaning failed: " + ex.Message); }
+        catch (Exception ex) { S.Toasts.Error(L.F("Cleaning failed: {0}", ex.Message)); }
         finally { IsCleaning = false; }
     }
 
@@ -326,20 +367,20 @@ public sealed partial class SmartScanService : ObservableObject
     {
         int removed = reports.Sum(r => r.Removed.Count), failed = reports.Sum(r => r.Failed.Count);
         long bytes = reports.Sum(r => r.EstimatedBytes);
-        var extra = failed > 0 ? $", {failed} could not be removed" : "";
+        var extra = failed > 0 ? L.F(", {0} could not be removed", failed) : "";
         if (reports.All(r => r.DryRun))
         {
-            S.Toasts.Show($"Dry run: {Fmt.Count(removed, "item")} would be removed, about {Fmt.Bytes(bytes)}{extra}. Nothing changed.",
-                "Turn off dry run", () => S.Navigation.Go("settings"));
+            S.Toasts.Show(L.F("Dry run: {0} would be removed, about {1}{2}.{3} Nothing changed.", Fmt.Count(removed, "item"), Fmt.Bytes(bytes), extra, ""),
+                L.T("Turn off dry run"), () => S.Navigation.Go("settings"));
             return;
         }
         var anyPermanent = reports.Any(r => r.PermanentCount > 0);
         var msg = anyPermanent && reports.All(r => r.Trashed.Count == 0)
-            ? $"Deleted {Fmt.Count(removed, "item")}, {Fmt.Bytes(bytes)}{extra}."
-            : $"Moved {Fmt.Count(removed, "item")} to the Recycle Bin, {Fmt.Bytes(bytes)}{extra}.";
+            ? L.F("Deleted {0}, {1}{2}.{3}", Fmt.Count(removed, "item"), Fmt.Bytes(bytes), extra, "")
+            : L.F("Moved {0} to the Recycle Bin, {1}{2}.{3}", Fmt.Count(removed, "item"), Fmt.Bytes(bytes), extra, "");
         var undoable = reports.Where(r => r.CanUndo).ToList();
         if (undoable.Count > 0)
-            S.Toasts.Show(msg, "Undo", () => _ = UndoAsync(undoable), "Reveal in Recycle Bin", () => S.RecycleBin.Reveal());
+            S.Toasts.Show(msg, L.T("Undo"), () => _ = UndoAsync(undoable), L.T("Reveal in Recycle Bin"), () => S.RecycleBin.Reveal());
         else
             S.Toasts.Show(msg, isError: removed == 0 && failed > 0);
     }
@@ -352,7 +393,7 @@ public sealed partial class SmartScanService : ObservableObject
             var res = await Task.Run(() => S.Remover.Undo(r));
             ok += res.Restored; bad += res.NotRestored;
         }
-        S.Toasts.Show(bad == 0 ? $"Restored {Fmt.Count(ok, "item")}." : $"Restored {ok}, {bad} could not be put back.");
+        S.Toasts.Show(bad == 0 ? L.F("Restored {0}.", Fmt.Count(ok, "item")) : L.F("Restored {0}, {1} could not be put back.", ok, bad));
         var touched = reports.Select(r => r.ModuleId).ToHashSet();
         await RunAsync(Cards.Where(c => touched.Contains(c.ModuleId)).ToList());
     }

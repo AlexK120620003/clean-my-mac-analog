@@ -185,7 +185,8 @@ public sealed class SafeRemover
             Mode = "action",
             Succeeded = ok,
             Failed = bad,
-            Title = $"Undo · restored {Fmt.Count(ok, "item")}",
+            // The journal stays in English whatever the language (History translates it when shown).
+            Title = $"Undo · restored {ok.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} {(ok == 1 ? "item" : "items")}",
             Paths = report.Trashed.Select(t => t.OriginalPath).ToList(),
         });
         return new RestoreReport(ok, bad);

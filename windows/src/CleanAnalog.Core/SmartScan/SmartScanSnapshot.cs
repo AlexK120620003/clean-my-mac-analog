@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 
 namespace CleanAnalog.Core.SmartScan;
@@ -29,11 +30,11 @@ public sealed record SmartScanArea
     {
         get
         {
-            if (Error != null) return "Failed";
+            if (Error != null) return L.T("Failed");
             if (SafeBytes > 0) return Fmt.Bytes(SafeBytes);
             if (Bytes > 0) return Fmt.Bytes(Bytes);
             if (Count > 0) return Fmt.Count(Count, "item");
-            return NeedsAttention ? "Review" : "All clear";
+            return L.T(NeedsAttention ? "Review" : "All clear");
         }
     }
 }
@@ -63,9 +64,9 @@ public sealed record SmartScanSnapshot
         {
             // Areas that only have safe junk are covered by the first half of the sentence.
             var others = Areas.Count(a => a.Error == null && a.NeedsAttention && a.SafeCount == 0);
-            var more = others > 0 ? $"{others} {(others == 1 ? "area" : "areas")} to review" : null;
-            if (SafeBytes > 0) return $"{Fmt.Bytes(SafeBytes)} safe to clean" + (more != null ? ", " + more : "");
-            return more != null ? char.ToUpperInvariant(more[0]) + more[1..] : "Nothing to clean";
+            var more = others > 0 ? L.F("{0} to review", Fmt.Count(others, "area")) : null;
+            if (SafeBytes > 0) return more != null ? L.F("{0} safe to clean, {1}", Fmt.Bytes(SafeBytes), more) : L.F("{0} safe to clean", Fmt.Bytes(SafeBytes));
+            return more != null ? char.ToUpper(more[0], L.Culture) + more[1..] : L.T("Nothing to clean");
         }
     }
 
@@ -74,7 +75,7 @@ public sealed record SmartScanSnapshot
     {
         var when = Fmt.Ago(FinishedAt, now);
         var head = Headline;
-        return $"Last scan {when}: {char.ToLowerInvariant(head[0])}{head[1..]}. Run it again to review the details.";
+        return L.F("Last scan {0}: {1}. Run it again to review the details.", when, char.ToLower(head[0], L.Culture) + head[1..]);
     }
 
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -100,9 +101,9 @@ public sealed record SafeActionPlan(IReadOnlyList<(string ModuleId, IReadOnlyLis
     public string ConfirmMessage(bool deleteRebuildablePermanently)
     {
         var destination = deleteRebuildablePermanently && Batches.Any(b => b.Items.Any(i => i.Mode == RemovalMode.Delete))
-            ? "Rebuildable caches are deleted, the rest goes to the Recycle Bin."
-            : "Everything goes to the Recycle Bin.";
-        return $"Cleans {Fmt.Bytes(Bytes)} of Safe junk. {destination} Review and Caution items stay as they are.";
+            ? L.T("Rebuildable caches are deleted, the rest goes to the Recycle Bin.")
+            : L.T("Everything goes to the Recycle Bin.");
+        return L.F("Cleans {0} of Safe junk. {1} Review and Caution items stay as they are.", Fmt.Bytes(Bytes), destination);
     }
 }
 

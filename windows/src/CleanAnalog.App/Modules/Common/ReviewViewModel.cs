@@ -4,6 +4,7 @@ using CleanAnalog.App.Services;
 using CleanAnalog.Core.Settings;
 using CleanAnalog.App.Theme;
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Removal;
 using CleanAnalog.Core.Safety;
@@ -28,6 +29,8 @@ public sealed partial class ReviewItem : ObservableObject
     /// <summary>Set when the policy would refuse it; shown as "Protected" and never selectable.</summary>
     public string? ProtectedReason { get; }
     public bool CanSelect => ProtectedReason == null;
+    /// <summary>The Protected tooltip in the current language.</summary>
+    public string? ProtectedReasonText => ProtectedReason == null ? null : ReviewViewModel.Shown(ProtectedReason);
 
     [ObservableProperty] bool _isChecked;
 
@@ -144,12 +147,12 @@ public abstract partial class ReviewViewModel : ObservableObject
     public abstract string ModuleId { get; }
     public abstract string Title { get; }
     public abstract string Subtitle { get; }
-    public virtual string EmptyTitle => "Not scanned yet";
-    public virtual string EmptyMessage => "Scan to see what can go. Nothing is removed until you review it.";
+    public virtual string EmptyTitle => L.T("Not scanned yet");
+    public virtual string EmptyMessage => L.T("Scan to see what can go. Nothing is removed until you review it.");
     public virtual string EmptyGlyph => Icons.Search;
-    public virtual string ScanLabel => "Scan";
-    public virtual string ActionLabel => "Move to Trash";
-    public virtual string NothingFoundText => "Nothing found.";
+    public virtual string ScanLabel => L.T("Scan");
+    public virtual string ActionLabel => L.T("Move to Trash");
+    public virtual string NothingFoundText => L.T("Nothing found.");
     /// <summary>Whether the "Select Safe only" button makes sense.</summary>
     public virtual bool ShowSelectSafe => true;
 
@@ -188,9 +191,10 @@ public abstract partial class ReviewViewModel : ObservableObject
 
     public int SelectedCount => AllItems.Count(i => i.IsChecked);
     public long SelectedBytes => AllItems.Where(i => i.IsChecked).Sum(i => i.Size);
-    public string SelectionText => SelectedCount == 0 ? "Nothing selected" : $"Selected {Fmt.Count(SelectedCount, "item")}, about {Fmt.Bytes(SelectedBytes)}";
-    public string DryRunNote => S.Settings.DryRun ? "Dry run is on: nothing will be changed. Turn it off in Settings." : "Items go to the Recycle Bin. You can undo.";
-    public string StatusText => LastResult == null ? "" : $"Scanned {Fmt.Ago(LastResult.Finished)} · {Fmt.Count(LastResult.Items.Count, "item")}, {Fmt.Bytes(LastResult.TotalBytes)}" + (S.IsDemo ? " · demo data" : "");
+    public string SelectionText => SelectedCount == 0 ? L.T("Nothing selected") : L.F("Selected {0}, about {1}", Fmt.Count(SelectedCount, "item"), Fmt.Bytes(SelectedBytes));
+    public string DryRunNote => L.T(S.Settings.DryRun ? "Dry run is on: nothing will be changed. Turn it off in Settings." : "Items go to the Recycle Bin. You can undo.");
+    public string StatusText => LastResult == null ? "" : L.F("Scanned {0} · {1}, {2}", Fmt.Ago(LastResult.Finished), Fmt.Count(LastResult.Items.Count, "item"), Fmt.Bytes(LastResult.TotalBytes))
+        + (S.IsDemo ? " · " + L.T("demo data") : "");
     public bool HasResults => Groups.Count > 0;
     public IEnumerable<ReviewItem> AllItems => Groups.SelectMany(g => g.Items);
 
@@ -232,12 +236,12 @@ public abstract partial class ReviewViewModel : ObservableObject
         var ct = _cts.Token;
         var previous = State == ScreenState.Results ? ScreenState.Results : ScreenState.NotScanned;
         State = ScreenState.Scanning;
-        ProgressText = "Starting…";
+        ProgressText = L.T("Starting…");
         ProgressIndeterminate = true;
         var progress = new Progress<ScanProgress>(p =>
         {
             var where = p.CurrentPath is { } cp ? S.Env.Pretty(cp) : p.Phase ?? "";
-            ProgressText = p.ItemsFound > 0 ? $"{where}\n{Fmt.Count(p.ItemsFound, "item")}, {Fmt.Bytes(p.BytesFound)} so far" : where;
+            ProgressText = p.ItemsFound > 0 ? where + "\n" + L.F("{0}, {1} so far", Fmt.Count(p.ItemsFound, "item"), Fmt.Bytes(p.BytesFound)) : where;
             if (p.Fraction is { } f) { ProgressIndeterminate = false; ProgressValue = f; }
         });
         try
@@ -253,7 +257,7 @@ public abstract partial class ReviewViewModel : ObservableObject
         catch (Exception ex)
         {
             State = previous;
-            S.Toasts.Error("Scan failed: " + ex.Message);
+            S.Toasts.Error(L.F("Scan failed: {0}", ex.Message));
         }
     }
 
@@ -284,8 +288,10 @@ public abstract partial class ReviewViewModel : ObservableObject
             g.Items.Add(ri);
         }
         foreach (var g in OrderGroups(groups.Values)) Groups.Add(g);
-        InaccessibleText = result.Inaccessible.Count == 0 ? "" :
-            $"{string.Join(", ", result.Inaccessible.Take(2).Select(S.Env.Pretty))}{(result.Inaccessible.Count > 2 ? $" and {result.Inaccessible.Count - 2} other locations" : "")} could not be read and were skipped.";
+        var unread = string.Join(", ", result.Inaccessible.Take(2).Select(S.Env.Pretty));
+        InaccessibleText = result.Inaccessible.Count == 0 ? "" : result.Inaccessible.Count <= 2
+            ? L.F("{0} could not be read and were skipped.", unread)
+            : L.F("{0} and {1} could not be read and were skipped.", unread, Fmt.Count(result.Inaccessible.Count - 2, "other location"));
         State = ScreenState.Results;
         SelectedGroup = Groups.FirstOrDefault(g => g.Key == prevSelected) ?? Groups.FirstOrDefault();
         RefreshVisible();
@@ -321,35 +327,36 @@ public abstract partial class ReviewViewModel : ObservableObject
         var permanentRebuildable = S.Settings.DeleteRebuildablePermanently;
         var notes = new List<string>();
         var admin = selected.Count(i => i.RequiresAdmin);
-        if (admin > 0) notes.Add($"{Fmt.Count(admin, "item")} need administrator rights and are skipped for now.");
+        if (admin > 0) notes.Add(L.F("{0} need administrator rights and are skipped for now.", Fmt.Count(admin, "item")));
         var perm = selected.Where(i => i.Tag == "recycle-bin" || (permanentRebuildable && i.Mode == RemovalMode.Delete)).ToList();
-        if (perm.Count > 0) notes.Add(perm.Any(p => p.Tag == "recycle-bin") ? "Emptying the Recycle Bin is permanent." : $"{Fmt.Count(perm.Count, "rebuildable cache")} will be deleted permanently.");
+        if (perm.Count > 0) notes.Add(perm.Any(p => p.Tag == "recycle-bin") ? L.T("Emptying the Recycle Bin is permanent.") : L.F("{0} will be deleted permanently.", Fmt.Count(perm.Count, "rebuildable cache")));
         var irreversible = selected.Select(IrreversibleNoteOf).Where(n => n != null).Cast<string>().ToList();
         foreach (var n in irreversible.Distinct()) notes.Add(n);
-        if (dry) notes.Add("Dry run is on, so nothing will change. You get the same report.");
+        if (dry) notes.Add(L.T("Dry run is on, so nothing will change. You get the same report."));
         bool onlySafe = selected.All(i => i.Risk == Risk.Safe);
+        var size = Fmt.Bytes(selected.Sum(i => i.SizeBytes));
 
         if (!(onlySafe && S.Settings.SkipConfirmForSafe && !dry && irreversible.Count == 0))
         {
             var (ok, dontAsk) = await S.Dialogs.ConfirmWithCheckboxAsync(new ConfirmRequest
             {
-                Title = dry ? $"Simulate removing {Fmt.Count(selected.Count, "item")}?" : $"{ActionLabel}: {Fmt.Count(selected.Count, "item")}?",
+                Title = dry ? L.F("Simulate removing {0}?", Fmt.Count(selected.Count, "item")) : L.F("{0}: {1}?", ActionLabel, Fmt.Count(selected.Count, "item")),
                 // A dry run changes nothing: say what would happen, not what happens.
                 Message = dry
                     ? (irreversible.Count == selected.Count
-                        ? "Nothing changes now. Done for real, this could not be undone."
+                        ? L.T("Nothing changes now. Done for real, this could not be undone.")
                         : perm.Count == selected.Count
-                        ? $"About {Fmt.Bytes(selected.Sum(i => i.SizeBytes))} would be deleted permanently."
-                        : $"About {Fmt.Bytes(selected.Sum(i => i.SizeBytes))} would go to the Recycle Bin.")
+                        ? L.F("About {0} would be deleted permanently.", size)
+                        : L.F("About {0} would go to the Recycle Bin.", size))
                     : irreversible.Count == selected.Count
-                    ? "This cannot be undone."
+                    ? L.T("This cannot be undone.")
                     : perm.Count == selected.Count
-                    ? $"About {Fmt.Bytes(selected.Sum(i => i.SizeBytes))} is deleted permanently."
-                    : $"About {Fmt.Bytes(selected.Sum(i => i.SizeBytes))} goes to the Recycle Bin. You can put it back until you empty it.",
+                    ? L.F("About {0} is deleted permanently.", size)
+                    : L.F("About {0} goes to the Recycle Bin. You can put it back until you empty it.", size),
                 Notes = notes,
-                ConfirmText = dry ? "Run dry run" : ActionLabel,
+                ConfirmText = dry ? L.T("Run dry run") : ActionLabel,
                 Destructive = (perm.Count > 0 || irreversible.Count > 0) && !dry,
-                CheckboxText = onlySafe ? "Don't ask again for Safe items" : null,
+                CheckboxText = onlySafe ? L.T("Don't ask again for Safe items") : null,
             });
             if (!ok) return;
             if (dontAsk) { S.Settings.SkipConfirmForSafe = true; S.SaveSettings(); }
@@ -357,9 +364,8 @@ public abstract partial class ReviewViewModel : ObservableObject
 
         IsBusy = true;
         // Hundreds of folders can take a while: say what is going on instead of only dimming the button.
-        WorkText = dry ? $"Checking {Fmt.Count(selected.Count, "item")}…"
-            : perm.Count == selected.Count ? $"Deleting {Fmt.Count(selected.Count, "item")}…"
-            : $"Moving {Fmt.Count(selected.Count, "item")} to the Recycle Bin…";
+        WorkText = L.F(dry ? "Checking {0}…" : perm.Count == selected.Count ? "Deleting {0}…" : "Moving {0} to the Recycle Bin…",
+            Fmt.Count(selected.Count, "item"));
         try
         {
             SpecialFailed.Clear();
@@ -398,21 +404,22 @@ public abstract partial class ReviewViewModel : ObservableObject
         var tail = string.IsNullOrEmpty(note) ? "" : " " + note;
         var bytes = Fmt.Bytes(report.EstimatedBytes);
         string extra = "";
-        if (report.SkippedAdmin.Count > 0) extra += $", {report.SkippedAdmin.Count} skipped (need admin rights)";
-        if (report.Failed.Count > 0) extra += $", {report.Failed.Count} could not be removed ({report.Failed[0].Message.TrimEnd('.')}{(report.Failed.Count > 1 ? ", …" : "")})";
+        if (report.SkippedAdmin.Count > 0) extra += L.F(", {0} skipped (need admin rights)", report.SkippedAdmin.Count);
+        if (report.Failed.Count > 0) extra += L.F(", {0} could not be removed ({1})", report.Failed.Count,
+            Shown(report.Failed[0].Message.TrimEnd('.')) + (report.Failed.Count > 1 ? ", …" : ""));
         // Usually files a running program holds open (a browser's cache): say how to get them too.
-        if (report.Failed.Count > 0 && !report.DryRun) tail += " Close the programs that use them and run it again.";
+        if (report.Failed.Count > 0 && !report.DryRun) tail += " " + L.T("Close the programs that use them and run it again.");
         if (report.DryRun)
         {
-            S.Toasts.Show($"Dry run: {Fmt.Count(count, "item")} would be removed, about {bytes}{extra}.{tail} Nothing changed.",
-                "Turn off dry run", () => S.Navigation.Go("settings"));
+            S.Toasts.Show(L.F("Dry run: {0} would be removed, about {1}{2}.{3} Nothing changed.", Fmt.Count(count, "item"), bytes, extra, tail),
+                L.T("Turn off dry run"), () => S.Navigation.Go("settings"));
             return;
         }
-        var verb = report.PermanentCount > 0 && report.Trashed.Count == 0 ? "Deleted" : "Moved";
-        var where = report.PermanentCount > 0 && report.Trashed.Count == 0 ? "" : " to the Recycle Bin";
-        var msg = $"{verb} {Fmt.Count(count, "item")}{where}, {bytes}{extra}.{tail}";
+        var msg = report.PermanentCount > 0 && report.Trashed.Count == 0
+            ? L.F("Deleted {0}, {1}{2}.{3}", Fmt.Count(count, "item"), bytes, extra, tail)
+            : L.F("Moved {0} to the Recycle Bin, {1}{2}.{3}", Fmt.Count(count, "item"), bytes, extra, tail);
         if (report.CanUndo)
-            S.Toasts.Show(msg, "Undo", () => _ = UndoAsync(report), "Reveal in Recycle Bin", () => S.RecycleBin.Reveal());
+            S.Toasts.Show(msg, L.T("Undo"), () => _ = UndoAsync(report), L.T("Reveal in Recycle Bin"), () => S.RecycleBin.Reveal());
         else
             S.Toasts.Show(msg, isError: report.Removed.Count == 0 && report.Failed.Count > 0);
     }
@@ -422,8 +429,19 @@ public abstract partial class ReviewViewModel : ObservableObject
         var r = await Task.Run(() => S.Remover.Undo(report));
         if (r.Restored > 0 && r.NotRestored == 0 && report.OperationId != null)
             Modules.History.HistoryViewModel.MarkUndone(report.OperationId);
-        S.Toasts.Show(r.NotRestored == 0 ? $"Restored {Fmt.Count(r.Restored, "item")}." : $"Restored {r.Restored}, {r.NotRestored} could not be put back.");
+        S.Toasts.Show(r.NotRestored == 0 ? L.F("Restored {0}.", Fmt.Count(r.Restored, "item")) : L.F("Restored {0}, {1} could not be put back.", r.Restored, r.NotRestored));
         await ScanAsync();
+    }
+
+    /// <summary>
+    /// A reason or error message from the safety policy, the remover or Windows, in the current language.
+    /// Core keeps them English (they go to the journal); text that is already Russian (Windows' own messages) stays.
+    /// </summary>
+    public static string Shown(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return text ?? "";
+        foreach (var ch in text) if (ch is >= '\u0400' and <= '\u04FF') return text;
+        return L.T(text);
     }
 
     /// <summary>Drops removed items from the lists, empty groups disappear, badge refreshes.</summary>

@@ -96,12 +96,12 @@ public sealed class SchedulerService : ISchedulerService
         if (scheduleEnabled && !status.ScheduledTaskExists)
         {
             var r = await _runner.RunAsync(_schtasks, BackgroundCommands.CreateTaskArgs(_exe), TimeSpan.FromSeconds(30), ct);
-            if (r.Ok) actions.Add("Created the scheduled cleanup task"); else errors.Add("Could not create the scheduled task. " + FirstLine(r));
+            if (r.Ok) actions.Add("Created the scheduled cleanup task"); else errors.Add(Localization.L.T("Could not create the scheduled task.") + " " + FirstLine(r));
         }
         else if (!scheduleEnabled && status.ScheduledTaskExists)
         {
             var r = await _runner.RunAsync(_schtasks, BackgroundCommands.DeleteTaskArgs(), TimeSpan.FromSeconds(30), ct);
-            if (r.Ok) actions.Add("Removed the scheduled cleanup task"); else errors.Add("Could not remove the scheduled task. " + FirstLine(r));
+            if (r.Ok) actions.Add("Removed the scheduled cleanup task"); else errors.Add(Localization.L.T("Could not remove the scheduled task.") + " " + FirstLine(r));
         }
 
         var wanted = BackgroundCommands.RunEntryValue(_exe);
@@ -118,7 +118,7 @@ public sealed class SchedulerService : ISchedulerService
                 actions.Add("Removed CleanAnalog from sign-in");
             }
         }
-        catch (Exception ex) { errors.Add("Could not change launch at sign-in. " + ex.Message); }
+        catch (Exception ex) { errors.Add(Localization.L.T("Could not change launch at sign-in.") + " " + ex.Message); }
 
         return new BackgroundApplyResult(actions, errors);
     }
@@ -127,7 +127,7 @@ public sealed class SchedulerService : ISchedulerService
     {
         var text = (string.IsNullOrWhiteSpace(r.StdErr) ? r.StdOut : r.StdErr).Trim();
         var line = text.Split('\n').FirstOrDefault()?.Trim();
-        return string.IsNullOrEmpty(line) ? $"Exit code {r.ExitCode}." : line;
+        return string.IsNullOrEmpty(line) ? Localization.L.F("Exit code {0}.", r.ExitCode) : line;
     }
 }
 

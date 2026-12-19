@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using CleanAnalog.Core.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -67,8 +68,8 @@ public sealed class ConfirmRequest
     public string Message { get; init; } = "";
     /// <summary>Extra lines shown as warnings (admin skipped, permanent, etc.).</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
-    public string ConfirmText { get; init; } = "OK";
-    public string CancelText { get; init; } = "Cancel";
+    public string ConfirmText { get; init; } = L.T("OK");
+    public string CancelText { get; init; } = L.T("Cancel");
     public bool Destructive { get; init; }
     /// <summary>Optional checkbox ("Don't ask again for Safe items").</summary>
     public string? CheckboxText { get; init; }
@@ -99,9 +100,9 @@ public sealed partial class DialogService : ObservableObject
         return (ok, state.CheckboxValue);
     }
 
-    public string? ChooseFolder(string title = "Choose a folder", string? initial = null)
+    public string? ChooseFolder(string? title = null, string? initial = null)
     {
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = title, InitialDirectory = initial ?? "" };
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = title ?? L.T("Choose a folder"), InitialDirectory = initial ?? "" };
         return dlg.ShowDialog(Application.Current.MainWindow) == true ? dlg.FolderName : null;
     }
 
@@ -147,12 +148,13 @@ public static class ShellActions
 {
     // Demo mode shows made-up data: nothing here may open, show or copy anything on the real PC.
     // Only paths inside the demo sandbox (DataDir\Demo) can still be revealed or opened.
-    static bool DemoBlocks(string? path, string action)
+    // message: a whole sentence with {0} for the shortened path or text.
+    static bool DemoBlocks(string? path, string message, string what)
     {
         var s = AppServices.Current;
         if (s == null || !s.IsDemo) return false;
         if (path != null && InDemoSandbox(s, path)) return false;
-        s.Toasts.Show($"Demo: would {action}. Nothing on this PC was touched.");
+        s.Toasts.Show(L.F(message, Short(what)));
         return true;
     }
 
@@ -171,7 +173,7 @@ public static class ShellActions
 
     public static void Reveal(string path)
     {
-        if (DemoBlocks(path, $"show {Short(path)} in Explorer")) return;
+        if (DemoBlocks(path, "Demo: would show {0} in Explorer. Nothing on this PC was touched.", path)) return;
         try
         {
             if (File.Exists(path) || Directory.Exists(path))
@@ -184,21 +186,21 @@ public static class ShellActions
 
     public static void Open(string pathOrUrl)
     {
-        if (DemoBlocks(pathOrUrl, $"open {Short(pathOrUrl)}")) return;
+        if (DemoBlocks(pathOrUrl, "Demo: would open {0}. Nothing on this PC was touched.", pathOrUrl)) return;
         try { Process.Start(new ProcessStartInfo(pathOrUrl) { UseShellExecute = true }); } catch { }
     }
 
     /// <summary>Opens a Settings page: "ms-settings:privacy-webcam".</summary>
     public static void OpenSettings(string uri)
     {
-        if (DemoBlocks(null, $"open {Short(uri)}")) return;
+        if (DemoBlocks(null, "Demo: would open {0}. Nothing on this PC was touched.", uri)) return;
         Open(uri);
     }
 
     public static void CopyText(string text)
     {
-        if (DemoBlocks(null, $"copy “{Short(text)}”")) return;
-        try { Clipboard.SetText(text); AppServices.Current.Toasts.Show("Copied."); } catch { }
+        if (DemoBlocks(null, "Demo: would copy “{0}”. Nothing on this PC was touched.", text)) return;
+        try { Clipboard.SetText(text); AppServices.Current.Toasts.Show(L.T("Copied.")); } catch { }
     }
 }
 

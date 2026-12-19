@@ -3,6 +3,7 @@ using System.Windows.Documents;
 using System.Windows.Shapes;
 using CleanAnalog.App.Services;
 using CleanAnalog.App.Theme;
+using CleanAnalog.Core.Localization;
 
 namespace CleanAnalog.App.Background;
 
@@ -36,21 +37,21 @@ public partial class OnboardingWindow : Window
     {
         bool dry = AppServices.Current.Settings.DryRun;
         DryRunPoint.Inlines.Clear();
-        DryRunPoint.Inlines.Add(new Bold(new Run(dry ? "Dry run is on." : "Dry run is off.")));
-        DryRunPoint.Inlines.Add(new Run(dry
-            ? " Until you turn it off in Settings, cleanups only report what they would do."
-            : " Cleanups remove what you confirm. Turn it on in Settings to see first what they would do."));
+        DryRunPoint.Inlines.Add(new Bold(new Run(L.T(dry ? "Dry run is on." : "Dry run is off."))));
+        DryRunPoint.Inlines.Add(new Run(" " + L.T(dry
+            ? "Until you turn it off in Settings, cleanups only report what they would do."
+            : "Cleanups remove what you confirm. Turn it on in Settings to see first what they would do.")));
     }
 
     void Show(int step)
     {
         _step = Math.Clamp(step, 0, Steps.Length - 1);
         for (int i = 0; i < Panels.Length; i++) Panels[i].Visibility = i == _step ? Visibility.Visible : Visibility.Collapsed;
-        StepLabel.Text = Steps[_step].Label;
-        StepTitle.Text = Steps[_step].Title;
+        StepLabel.Text = L.T(Steps[_step].Label);
+        StepTitle.Text = L.T(Steps[_step].Title);
         BackButton.Visibility = _step == 0 ? Visibility.Collapsed : Visibility.Visible;
         SkipButton.Visibility = _step == Steps.Length - 1 ? Visibility.Collapsed : Visibility.Visible;
-        NextButton.Content = _step == Steps.Length - 1 ? "Start using CleanAnalog" : "Continue";
+        NextButton.Content = L.T(_step == Steps.Length - 1 ? "Start using CleanAnalog" : "Continue");
         Dots.Children.Clear();
         for (int i = 0; i < Steps.Length; i++)
             Dots.Children.Add(new Ellipse

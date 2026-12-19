@@ -38,12 +38,12 @@ public sealed class DiskOverview
 
     public static VolumeFacts? Volume()
     {
-        if (S.IsDemo) return new VolumeFacts("Local Disk (C:)", "NTFS", 511_000_000_000, 61_800_000_000);
+        if (S.IsDemo) return new VolumeFacts(Core.Localization.L.T("Local Disk") + " (C:)", "NTFS", 511_000_000_000, 61_800_000_000);
         try
         {
             var root = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\";
             var d = new DriveInfo(root);
-            var label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? "Local Disk" : d.VolumeLabel;
+            var label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? Core.Localization.L.T("Local Disk") : d.VolumeLabel;
             return new VolumeFacts($"{label} ({root.TrimEnd('\\')})", d.DriveFormat, d.TotalSize, d.AvailableFreeSpace);
         }
         catch { return null; }

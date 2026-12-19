@@ -43,6 +43,8 @@ public sealed partial class HealthMonitor : ObservableObject
         if (_timer != null) return;
         S.EnvironmentChanged += () => { lock (_lock) { _sampler?.Dispose(); _sampler = null; } _cpuHistory.Clear(); Refresh(); };
         SmartScanService.Shared.Finished += Recompute;
+        // Alert titles are made in the language of the moment: make them again when it changes.
+        Core.Localization.L.Changed += () => Ui.Post(Recompute);
         _timer = new System.Threading.Timer(_ => Tick(), null, TimeSpan.FromSeconds(1), Interval);
     }
 

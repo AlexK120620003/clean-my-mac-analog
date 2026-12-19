@@ -134,7 +134,7 @@ public sealed partial class ShellViewModel : ObservableObject
             try { view = d.CreateView(); }
             catch (Exception ex)
             {
-                view = new System.Windows.Controls.TextBlock { Text = $"Could not open {d.Title}: {ex.Message}", Margin = new Thickness(28) };
+                view = new System.Windows.Controls.TextBlock { Text = L.F("Could not open {0}: {1}", L.T(d.Title), ex.Message), Margin = new Thickness(28) };
             }
             _views[d.Id] = view;
         }
@@ -162,12 +162,12 @@ public sealed partial class ShellViewModel : ObservableObject
             if (drives.FirstOrDefault(d => d.IsSystem) is { } sys)
             {
                 DiskName = sys.Title;
-                DiskFree = $"{Fmt.Bytes(sys.Free)} free";
+                DiskFree = L.F("{0} free", Fmt.Bytes(sys.Free));
                 DiskUsedFraction = sys.UsedFraction;
             }
             var others = drives.Where(d => !d.IsSystem).ToList();
-            OtherDrives.ReplaceWith(others.Select(d => new FooterDrive(d.Title, $"{Fmt.Bytes(d.Free)} free", d.UsedFraction)));
-            OtherDrivesText = others.Count == 0 ? "" : others.Count == 1 ? "1 more drive" : $"{others.Count} more drives";
+            OtherDrives.ReplaceWith(others.Select(d => new FooterDrive(d.Title, L.F("{0} free", Fmt.Bytes(d.Free)), d.UsedFraction)));
+            OtherDrivesText = others.Count == 0 ? "" : L.F("{0} more {1}", others.Count, L.Noun(others.Count, "drive"));
             if (others.Count == 0) ShowOtherDrives = false;
         }
         catch { }

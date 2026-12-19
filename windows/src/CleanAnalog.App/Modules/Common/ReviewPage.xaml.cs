@@ -45,7 +45,7 @@ public partial class ReviewPage : UserControl
         if (vm.State == ScreenState.Results && !vm.HasResults)
         {
             Empty.Title = vm.NothingFoundText;
-            Empty.Message = "Scan again any time.";
+            Empty.Message = Core.Localization.L.T("Scan again any time.");
         }
         else
         {

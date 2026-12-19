@@ -1,4 +1,5 @@
 using CleanAnalog.Core.Format;
+using CleanAnalog.Core.Localization;
 using CleanAnalog.Core.SmartScan;
 
 namespace CleanAnalog.Core.Health;
@@ -19,12 +20,13 @@ public static class MemoryPressureRules
         return MemoryPressure.Normal;
     }
 
-    public static string Label(this MemoryPressure p) => p switch
+    /// <summary>"Normal", "Warning", "Critical" in the language of the moment (callers show it as is).</summary>
+    public static string Label(this MemoryPressure p) => L.T(p switch
     {
         MemoryPressure.Normal => "Normal",
         MemoryPressure.Warning => "Warning",
         _ => "Critical",
-    };
+    });
 }
 
 /// <summary>
@@ -159,24 +161,25 @@ public static class DurationText
     public static string Short(double seconds)
     {
         var s = Math.Max(0, seconds);
-        if (s < 90) return $"{(int)Math.Round(s)} s";
-        if (s < 90 * 60) return $"{(int)Math.Round(s / 60)} min";
-        if (s < 36 * 3600) return $"{(int)Math.Round(s / 3600)} h";
-        return $"{(int)Math.Round(s / 86400)} d";
+        if (s < 90) return L.F("{0} s", (int)Math.Round(s));
+        if (s < 90 * 60) return L.F("{0} min", (int)Math.Round(s / 60));
+        if (s < 36 * 3600) return L.F("{0} h", (int)Math.Round(s / 3600));
+        return L.F("{0} d", (int)Math.Round(s / 86400));
     }
 
     public static string Ago(DateTimeOffset date, DateTimeOffset now)
     {
         var s = (now - date).TotalSeconds;
-        return s < 60 ? "just now" : Short(s) + " ago";
+        return s < 60 ? L.T("just now") : L.F("{0} ago", Short(s));
     }
 }
 
 public static class HealthText
 {
-    public static string Label(this HealthGrade g) => g.ToString();
+    /// <summary>"Good", "Fair", "Poor" in the language of the moment (callers show it as is).</summary>
+    public static string Label(this HealthGrade g) => L.T(g.ToString());
 
     /// <summary>"31 GB free, 6% of the disk".</summary>
     public static string DiskFree(long free, long total) =>
-        $"{Fmt.Bytes(free)} free, {(int)Math.Round(total > 0 ? (double)free / total * 100 : 0)}% of the disk";
+        L.F("{0} free, {1}% of the disk", Fmt.Bytes(free), (int)Math.Round(total > 0 ? (double)free / total * 100 : 0));
 }

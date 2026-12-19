@@ -5,15 +5,17 @@
     <!-- Screen title row: title + one-line subtitle on the left, status text and actions on the right. -->
     <Grid Margin="28,22,28,14">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
+            <!-- The title keeps its room: a long status wraps (at most 300 px) instead of squeezing it. -->
+            <ColumnDefinition Width="*" MinWidth="240" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <StackPanel>
-            <TextBlock Style="{StaticResource Text.Display}" Text="{Binding Title, ElementName=Root}" />
+            <TextBlock Style="{StaticResource Text.Display}" Text="{Binding Title, ElementName=Root}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title, ElementName=Root}" />
             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,3,0,0" Text="{Binding Subtitle, ElementName=Root}" TextWrapping="Wrap" TextTrimming="None" />
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,14,0" Text="{Binding Status, ElementName=Root}" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+            <TextBlock Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,14,0" Text="{Binding Status, ElementName=Root}"
+                       MaxWidth="300" TextWrapping="Wrap" TextTrimming="None" TextAlignment="Right" />
             <ContentPresenter Content="{Binding Actions, ElementName=Root}" VerticalAlignment="Center" />
         </StackPanel>
     </Grid>
