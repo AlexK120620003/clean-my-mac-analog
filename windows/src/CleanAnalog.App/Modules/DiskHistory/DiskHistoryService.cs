@@ -44,8 +44,10 @@ public sealed class DiskHistoryService
         IDiskSpace space = new DriveInfoDiskSpace();
         if (s.IsDemo)
         {
-            // Demo files from older builds have no second drive: make them again.
-            if (!File.Exists(file) || !store.Load().Any(x => x.Drives != null)) store.ReplaceAll(DiskHistoryDemo.Generate(s.Env, DateTimeOffset.Now));
+            // Demo files from older builds have no second drive, or a C: that differs from the demo drive list: make them again.
+            var old = File.Exists(file) ? store.Load() : [];
+            if (old.Count == 0 || !old.Any(x => x.Drives != null) || old[^1].Total != Core.Drives.DemoDriveList.SystemTotal)
+                store.ReplaceAll(DiskHistoryDemo.Generate(s.Env, DateTimeOffset.Now));
             space = new LastSampleSpace(store);
         }
         var r = new DiskHistoryRecorder(store, space, new WindowsPowerSource(), DiskKit.Walker(s.Env.UserProfile), s.Env,

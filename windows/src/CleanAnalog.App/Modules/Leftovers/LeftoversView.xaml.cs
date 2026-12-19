@@ -12,7 +12,12 @@ public partial class LeftoversView : UserControl
         DataContext = LeftoversViewModel.Shared;
     }
 
-    void OpenApps_Click(object sender, RoutedEventArgs e) => AppServices.Current.Navigation.Go("uninstaller");
+    void OpenApps_Click(object sender, RoutedEventArgs e)
+    {
+        // A Broken filter or a search left from an earlier visit would hide most programs.
+        CleanAnalog.App.Modules.Uninstaller.UninstallerViewModel.Shared.ShowAll();
+        AppServices.Current.Navigation.Go("uninstaller");
+    }
 
     void OpenBroken_Click(object sender, RoutedEventArgs e)
     {

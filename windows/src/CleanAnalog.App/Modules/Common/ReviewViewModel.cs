@@ -368,7 +368,7 @@ public abstract partial class ReviewViewModel : ObservableObject
                 DryRun = dry,
                 DeleteRebuildablePermanently = permanentRebuildable,
             });
-            ShowReport(report);
+            ShowReport(report, RowsDone(selected, report), ReportNote(report));
             if (!report.DryRun)
             {
                 var gone = report.Removed.Concat(selected.Except(rest).Except(SpecialFailed)).ToHashSet();
@@ -378,22 +378,30 @@ public abstract partial class ReviewViewModel : ObservableObject
         finally { IsBusy = false; SelectionChanged(); }
     }
 
+    /// <summary>How many of the rows the user confirmed the removal took care of (screens whose rows stand for several files count rows).</summary>
+    protected virtual int RowsDone(IReadOnlyList<ScanItem> selected, RemoveReport report) => report.Removed.Count;
+
+    /// <summary>A sentence for the end of the removal toast, such as what was cleared for good besides the files.</summary>
+    protected virtual string? ReportNote(RemoveReport report) => null;
+
     /// <summary>Shows the standard toast for a removal report (with Undo when possible).</summary>
-    protected void ShowReport(RemoveReport report)
+    protected void ShowReport(RemoveReport report, int? rows = null, string? note = null)
     {
+        var count = rows ?? report.Removed.Count;
+        var tail = string.IsNullOrEmpty(note) ? "" : " " + note;
         var bytes = Fmt.Bytes(report.EstimatedBytes);
         string extra = "";
         if (report.SkippedAdmin.Count > 0) extra += $", {report.SkippedAdmin.Count} skipped (need admin rights)";
         if (report.Failed.Count > 0) extra += $", {report.Failed.Count} could not be removed ({report.Failed[0].Message.TrimEnd('.')}{(report.Failed.Count > 1 ? ", …" : "")})";
         if (report.DryRun)
         {
-            S.Toasts.Show($"Dry run: {Fmt.Count(report.Removed.Count, "item")} would be removed, about {bytes}{extra}. Nothing changed.",
+            S.Toasts.Show($"Dry run: {Fmt.Count(count, "item")} would be removed, about {bytes}{extra}.{tail} Nothing changed.",
                 "Turn off dry run", () => S.Navigation.Go("settings"));
             return;
         }
         var verb = report.PermanentCount > 0 && report.Trashed.Count == 0 ? "Deleted" : "Moved";
         var where = report.PermanentCount > 0 && report.Trashed.Count == 0 ? "" : " to the Recycle Bin";
-        var msg = $"{verb} {Fmt.Count(report.Removed.Count, "item")}{where}, {bytes}{extra}.";
+        var msg = $"{verb} {Fmt.Count(count, "item")}{where}, {bytes}{extra}.{tail}";
         if (report.CanUndo)
             S.Toasts.Show(msg, "Undo", () => _ = UndoAsync(report), "Reveal in Recycle Bin", () => S.RecycleBin.Reveal());
         else

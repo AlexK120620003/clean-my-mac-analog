@@ -92,15 +92,50 @@ public sealed class DriveVolumeInfo : IVolumeInfo
 /// </summary>
 public sealed class FolderRecycleBin : IRecycleBin
 {
+    static readonly object IndexLock = new();
+
     readonly string _dir;
     public FolderRecycleBin(string dir) { _dir = dir; Directory.CreateDirectory(dir); }
+
+    /// <summary>
+    /// Where each entry came from, one "&lt;entry name&gt;TAB&lt;original path&gt;" line per item, so a later
+    /// lookup by path tells apart several entries of the same name (many "Cache" folders). It sits
+    /// next to the bin folder ("Bin.origins.tsv"), so the bin holds only what was recycled.
+    /// </summary>
+    public static string IndexFile(string dir)
+    {
+        var d = dir.TrimEnd('\\', '/');
+        return Path.Combine(Path.GetDirectoryName(d) ?? d, Path.GetFileName(d) + ".origins.tsv");
+    }
 
     public RecycledEntry Recycle(string path)
     {
         var target = Path.Combine(_dir, Guid.NewGuid().ToString("N")[..12] + "_" + Path.GetFileName(path));
         if (Directory.Exists(path)) Directory.Move(path, target);
         else File.Move(path, target);
+        try { lock (IndexLock) File.AppendAllText(IndexFile(_dir), Path.GetFileName(target) + "\t" + path + "\n"); }
+        catch { } // the entry is recycled either way; a lookup by name still finds it
         return new RecycledEntry(path, target, null, DateTimeOffset.Now);
+    }
+
+    /// <summary>Entry name → original path, for the entries recorded in <see cref="IndexFile"/>.</summary>
+    public static Dictionary<string, string> ReadIndex(string dir)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var file = IndexFile(dir);
+            if (!File.Exists(file)) return map;
+            string[] lines;
+            lock (IndexLock) lines = File.ReadAllLines(file);
+            foreach (var line in lines)
+            {
+                var tab = line.IndexOf('\t');
+                if (tab > 0 && tab < line.Length - 1) map[line[..tab]] = line[(tab + 1)..];
+            }
+        }
+        catch { }
+        return map;
     }
 
     public bool Restore(RecycledEntry entry)

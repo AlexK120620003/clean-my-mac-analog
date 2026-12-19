@@ -130,6 +130,35 @@ public class HistoryTests
     }
 
     [Fact]
+    public void SeveralFoldersOfTheSameNameEachGoBackToTheirOwnPlace()
+    {
+        using var m = new TempMachine();
+        var binDir = Path.Combine(m.Root, "bin");
+        var bin = new FolderRecycleBin(binDir);
+        var caches = new[] { "Alpha", "Beta", "Gamma" }.Select(app => Path.Combine(m.Env.LocalAppData, app, "Cache")).ToList();
+        foreach (var c in caches) { m.File(Path.Combine(c, Path.GetFileName(Path.GetDirectoryName(c)!) + ".dat")); bin.Recycle(c); }
+        Assert.Equal(3, Directory.GetFileSystemEntries(binDir).Length); // the index lives next to the bin, not in it
+
+        var record = new OperationRecord { Module = "junk", Mode = "trash", Succeeded = 3, Paths = caches };
+        var plan = HistoryUndo.Plan(record, new FolderRecycleBinLocator(binDir));
+        Assert.Equal(3, plan.Found.Count);
+        Assert.Equal(3, plan.Found.Select(f => f.BinDataPath).Distinct().Count());
+        // Never an entry the index says came from somewhere else.
+        Assert.Null(new FolderRecycleBinLocator(binDir).Find(Path.Combine(m.Env.LocalAppData, "Delta", "Cache"), DateTimeOffset.Now));
+        foreach (var f in plan.Found)
+        {
+            Assert.True(bin.Restore(f));
+            var app = Path.GetFileName(Path.GetDirectoryName(f.OriginalPath)!);
+            Assert.True(File.Exists(Path.Combine(f.OriginalPath, app + ".dat")), f.OriginalPath);
+        }
+
+        // An entry from an older bin without index lines still matches by name.
+        File.WriteAllText(Path.Combine(binDir, "abcdef123456_notes.txt"), "x");
+        var notes = Path.Combine(m.Env.Documents, "notes.txt");
+        Assert.NotNull(new FolderRecycleBinLocator(binDir).Find(notes, DateTimeOffset.Now));
+    }
+
+    [Fact]
     public void UndoNeverRestoresIntoProtectedPlaces()
     {
         using var m = new TempMachine();

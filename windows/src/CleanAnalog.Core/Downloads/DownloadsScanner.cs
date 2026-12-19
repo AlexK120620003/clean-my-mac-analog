@@ -141,8 +141,17 @@ public sealed class DownloadsScanner
         var source = host ?? savedBy;
         var date = Utc(e is FileInfo fi ? Max(fi.LastWriteTimeUtc, fi.CreationTimeUtc) : e.LastWriteTimeUtc);
 
+        // An installer newer than what is installed is the update the user has not run yet: never Safe.
+        var age = program != null ? InstallerMatcher.CompareToInstalled(e.Name, program.Version) : InstallerVersion.NoVersion;
+        bool safe = program != null && age is InstallerVersion.NoVersion or InstallerVersion.Same or InstallerVersion.Older;
+        var installedText = program?.Version is { } iv ? $"the installed {iv}" : "the installed version";
+
         string reason;
-        if (program != null)
+        if (program != null && age == InstallerVersion.Newer)
+            reason = $"Installer for a newer {program.Name} than {installedText}. Keep it if you still plan to update.";
+        else if (program != null && age == InstallerVersion.Unknown)
+            reason = $"Installer for {program.Name}, which is installed, but its version could not be compared with {installedText}. Check before removing it.";
+        else if (program != null)
             reason = $"Installer for {program.Name}, which is already installed. You can download it again if needed.";
         else if (isInstaller)
             reason = "Installer for a program that is not installed. Keep it if you still plan to install it.";
@@ -151,7 +160,10 @@ public sealed class DownloadsScanner
 
         string? detail;
         if (isInstaller)
-            detail = (program != null ? $"Already installed: {program.Name}{(program.Version is { } v ? " " + v : "")}" : "Not installed") +
+            detail = (program == null ? "Not installed"
+                      : age == InstallerVersion.Newer ? $"Newer than installed {program.Version}"
+                      : age == InstallerVersion.Unknown ? $"Version not compared with {installedText}"
+                      : $"Already installed: {program.Name}{(program.Version is { } v ? " " + v : "")}") +
                      (source != null ? $" · from {source}" : "");
         else detail = zone?.ZoneId is 3 or 4 && source == null ? "From the internet" : null;
 
@@ -162,13 +174,13 @@ public sealed class DownloadsScanner
             IsDirectory = isDir,
             ModuleId = ModuleId,
             CategoryId = isInstaller ? DownloadKinds.Installer : DownloadKinds.Download,
-            Risk = program != null ? Risk.Safe : Risk.Review,
+            Risk = safe ? Risk.Safe : Risk.Review,
             SelectedByDefault = false,
             Reason = reason,
             LastUsed = date,
             ModifiedAtScan = isDir ? null : Utc(e.LastWriteTimeUtc),
             Detail = detail,
-            Tag = program != null ? "installed" : null,
+            Tag = safe ? "installed" : program != null && age == InstallerVersion.Newer ? "newer" : null,
         }.Normalized();
     }
 

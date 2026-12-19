@@ -9,6 +9,7 @@ using CleanAnalog.Core.Journal;
 using CleanAnalog.Core.Models;
 using CleanAnalog.Core.Paths;
 using CleanAnalog.Core.Privacy;
+using CleanAnalog.Core.Removal;
 using CleanAnalog.Core.Safety;
 using CleanAnalog.Core.Services;
 using CleanAnalog.Platform.Privacy;
@@ -98,6 +99,7 @@ public sealed partial class PrivacyViewModel : PartsReviewViewModel
     {
         _keep.Clear();
         _lastDry = dryRun;
+        _doneDb = _doneRegistry = _doneClipboard = 0;
         var rest = new List<ScanItem>();
         var done = new List<string>();
         var errors = new List<OperationError>();
@@ -106,19 +108,19 @@ public sealed partial class PrivacyViewModel : PartsReviewViewModel
             if (_plan?.DbEdits.TryGetValue(item.Id, out var edit) == true)
             {
                 var err = dryRun ? null : await Task.Run(() => Editor.Execute(edit.DbPath, edit.Statements));
-                Record(item, err, done, errors);
+                if (Record(item, err, done, errors)) _doneDb++;
             }
             else if (_plan?.RegistryKeys.TryGetValue(item.Id, out var key) == true)
             {
                 var backup = Path.Combine(S.ModuleDataDir(ModuleId), "backups", $"{DateTime.Now:yyyyMMdd-HHmmss}-{Path.GetFileName(key)}.reg");
                 if (!dryRun) Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
                 var err = dryRun ? null : await Task.Run(() => Registry.Clear(key, backup));
-                Record(item, err, done, errors);
+                if (Record(item, err, done, errors)) _doneRegistry++;
             }
             else if (item.Tag == PrivacyPlan.ClipboardTag)
             {
                 var err = dryRun ? null : Clipboard.Clear();
-                Record(item, err, done, errors);
+                if (Record(item, err, done, errors)) _doneClipboard++;
             }
             else rest.AddRange(ExpandParts([item]));
         }
@@ -140,10 +142,33 @@ public sealed partial class PrivacyViewModel : PartsReviewViewModel
         return rest;
     }
 
-    void Record(ScanItem item, string? err, List<string> done, List<OperationError> errors)
+    bool Record(ScanItem item, string? err, List<string> done, List<OperationError> errors)
     {
-        if (err == null) done.Add(item.Name);
-        else { errors.Add(new OperationError(item.Name, err)); _keep.Add(item); }
+        if (err == null) { done.Add(item.Name); return true; }
+        errors.Add(new OperationError(item.Name, err)); _keep.Add(item);
+        return false;
+    }
+
+    // Rows cleared outside the Recycle Bin by the last Clear: they count in its toast, and Undo cannot bring them back.
+    int _doneDb, _doneRegistry, _doneClipboard;
+
+    /// <summary>Rows the user confirmed: files rows that went to the Recycle Bin plus what was cleared in place.</summary>
+    protected override int RowsDone(IReadOnlyList<ScanItem> selected, RemoveReport report) =>
+        RowsWithFilesDone(selected, report) + _doneDb + _doneRegistry + _doneClipboard;
+
+    /// <summary>Says what was cleared for good, so the toast's Undo is not taken to cover it.</summary>
+    protected override string? ReportNote(RemoveReport report)
+    {
+        var dry = report.DryRun;
+        var notes = new List<string>();
+        var forGood = new List<string>();
+        if (_doneDb > 0) forGood.Add("History and form data");
+        if (_doneClipboard > 0) forGood.Add(forGood.Count == 0 ? "Clipboard history" : "clipboard history");
+        if (forGood.Count > 0)
+            notes.Add($"{string.Join(" and ", forGood)} {(dry ? "would be" : "were")} cleared for good" + (!dry && report.CanUndo ? "; files can be undone." : "."));
+        if (_doneRegistry > 0)
+            notes.Add(dry ? "Recent items lists would be cleared, with a backup." : "Recent items lists were cleared; a backup is saved.");
+        return notes.Count == 0 ? null : string.Join(" ", notes);
     }
 
     protected override async Task AfterRemovalAsync(ISet<ScanItem> removed)

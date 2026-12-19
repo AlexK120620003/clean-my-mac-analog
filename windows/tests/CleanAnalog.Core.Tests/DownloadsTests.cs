@@ -92,6 +92,40 @@ public class InstallerMatcherTests
     [InlineData("setup.exe")]
     public void UnknownInstallersDoNotMatch(string file) => Assert.Null(InstallerMatcher.Match(file, Programs));
 
+    [Theory]
+    [InlineData("1.95.3", new long[] { 1, 95, 3 })]
+    [InlineData("1.96.0.1", new long[] { 1, 96, 0, 1 })]
+    [InlineData("v2", new long[] { 2 })]
+    [InlineData("24.08", new long[] { 24, 8 })]
+    [InlineData(" 6.2.11 (52434)", new long[] { 6, 2, 11 })]
+    [InlineData("4.50.0-beta", new long[] { 4, 50, 0 })]
+    public void ParsesVersions(string text, long[] parts) => Assert.Equal(parts, InstallerMatcher.ParseVersion(text)!);
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("latest")]
+    [InlineData("1.0rc1")]
+    [InlineData("24H2")]
+    [InlineData("v")]
+    [InlineData("1.2.3.4.5.6.7")]
+    [InlineData("12345678901")]
+    public void JunkIsNoVersion(string? text) => Assert.Null(InstallerMatcher.ParseVersion(text));
+
+    [Theory]
+    [InlineData("VSCodeUserSetup-x64-1.96.0.exe", "1.95.3", InstallerVersion.Newer)]
+    [InlineData("VSCodeUserSetup-x64-1.95.3.exe", "1.95.3", InstallerVersion.Same)]
+    [InlineData("VSCodeUserSetup-x64-1.96.exe", "1.96.0.0", InstallerVersion.Same)]
+    [InlineData("SlackSetup-4.40.0-x64.exe", "4.41.105", InstallerVersion.Older)]
+    [InlineData("Tool_v2_setup.exe", "1.9", InstallerVersion.Newer)]
+    [InlineData("ChromeSetup.exe", "131.0", InstallerVersion.NoVersion)]
+    [InlineData("Setup-64bit.exe", "1.0", InstallerVersion.NoVersion)]
+    [InlineData("App-1.0rc1.exe", "1.0", InstallerVersion.Unknown)]
+    [InlineData("App-2.0.exe", null, InstallerVersion.Unknown)]
+    [InlineData("App-2.0.exe", "build 7", InstallerVersion.Unknown)]
+    public void ComparesInstallerWithInstalledVersion(string file, string? installed, InstallerVersion expected) =>
+        Assert.Equal(expected, InstallerMatcher.CompareToInstalled(file, installed));
+
     [Fact]
     public void ExtensionsAndZips()
     {
@@ -150,5 +184,26 @@ public class DownloadsScannerTests
         Assert.True(policy.Check(setup, scope).Allowed);
         Assert.True(policy.Check(mail, scope).Allowed);
         Assert.False(policy.Check(Path.Combine(m.Env.LocalAppData, "Other", "x.txt"), scope).Allowed);
+    }
+
+    [Fact]
+    public void AnInstallerNewerThanTheInstalledVersionIsForReview()
+    {
+        using var m = new TempMachine();
+        var dl = m.Env.Downloads;
+        m.File(Path.Combine(dl, "VSCodeUserSetup-x64-1.96.0.exe"), 9000, 3);
+        m.File(Path.Combine(dl, "VSCodeUserSetup-x64-1.95.3.exe"), 9000, 30);
+        m.File(Path.Combine(dl, "VSCodeUserSetup-x64-1.94.0.exe"), 9000, 60);
+        var programs = new StaticInstalledPrograms(new InstalledProgram("Microsoft Visual Studio Code (User)", "1.95.3"));
+        var r = new DownloadsScanner(m.Env, new StaticZoneReader(new Dictionary<string, string>()), programs, new DirectorySizer(new RoundedAllocatedSize())).Scan();
+        var items = r.Result.Items.ToDictionary(i => Path.GetFileName(i.Path));
+
+        var newer = items["VSCodeUserSetup-x64-1.96.0.exe"];
+        Assert.Equal(Risk.Review, newer.Risk);
+        Assert.NotEqual("installed", newer.Tag);
+        Assert.False(newer.SelectedByDefault);
+        Assert.StartsWith("Newer than installed 1.95.3", newer.Detail);
+        Assert.Equal(Risk.Safe, items["VSCodeUserSetup-x64-1.95.3.exe"].Risk);
+        Assert.Equal("installed", items["VSCodeUserSetup-x64-1.94.0.exe"].Tag);
     }
 }

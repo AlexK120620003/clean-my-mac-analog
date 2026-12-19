@@ -175,17 +175,18 @@ public static class RemovalToasts
     public static void Show(RemoveReport report, Func<Task>? afterUndo = null)
     {
         var S = AppServices.Current;
-        var bytes = Fmt.Bytes(report.EstimatedBytes);
+        // Size only when it is known: "about 0 bytes" says nothing.
+        var size = report.EstimatedBytes > 0 ? Fmt.Bytes(report.EstimatedBytes) : null;
         string extra = "";
         if (report.SkippedAdmin.Count > 0) extra += $", {report.SkippedAdmin.Count} skipped (need admin rights)";
         if (report.Failed.Count > 0) extra += $", {report.Failed.Count} could not be removed ({report.Failed[0].Message.TrimEnd('.')})";
         if (report.DryRun)
         {
-            S.Toasts.Show($"Dry run: {Fmt.Count(report.Removed.Count, "item")} would go to the Recycle Bin, about {bytes}{extra}. Nothing changed.",
+            S.Toasts.Show($"Dry run: {Fmt.Count(report.Removed.Count, "item")} would go to the Recycle Bin{(size != null ? ", about " + size : "")}{extra}. Nothing changed.",
                 "Turn off dry run", () => S.Navigation.Go("settings"));
             return;
         }
-        var msg = $"Moved {Fmt.Count(report.Removed.Count, "item")} to the Recycle Bin, {bytes}{extra}.";
+        var msg = $"Moved {Fmt.Count(report.Removed.Count, "item")} to the Recycle Bin{(size != null ? ", " + size : "")}{extra}.";
         if (report.CanUndo)
             S.Toasts.Show(msg, "Undo", () => _ = Undo(report, afterUndo), "Reveal in Recycle Bin", () => S.RecycleBin.Reveal());
         else

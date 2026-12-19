@@ -108,6 +108,10 @@ public sealed record EmailSummary(int Messages, long Bytes, int SubscriptionSend
 
 public static class EmailAnalysis
 {
+    /// <summary>The ids whose message is still in the Inbox (what "archive" acts on), without repeats.</summary>
+    public static IReadOnlyList<string> InboxOnly(IEnumerable<string> ids, Func<string, EmailMessage?> lookup) =>
+        ids.Distinct().Where(id => lookup(id)?.IsInInbox == true).ToList();
+
     /// <summary>Rows for a category: senders by count, large emails by size, drafts newest first.</summary>
     public static IReadOnlyList<EmailRow> Rows(EmailCategory category, IEnumerable<EmailMessage> messages, DateTimeOffset? now = null)
     {

@@ -88,6 +88,45 @@ public static class AppFolder
         return null;
     }
 
+    /// <summary>
+    /// The folder that shortcuts, services, tasks, file types and firewall rules point into, to tell
+    /// they belong to the program. Same as <see cref="Of"/>, else its InstallLocation when that is a
+    /// real folder of its own but has a name many programs share ("C:\Program Files (x86)\Steam"):
+    /// such a folder is matched against, never removed. It must hold the program's own main
+    /// program or uninstaller (directly, or in an "uninstall" subfolder), so a vendor folder
+    /// shared by several programs ("Program Files\Google") never counts. Null for Windows, a drive
+    /// root, a broad root itself (Program Files, AppData…) and shared roots (Common Files, Package Cache…).
+    /// </summary>
+    public static string? PointerOf(InstalledApp app, PathEnvironment env)
+    {
+        if (Of(app, env) is { } f) return f;
+        if (app.InstallLocation is not { } raw || !PathUtil.IsCleanAbsolute(raw)) return null;
+        var loc = raw.TrimEnd('\\');
+        if (PathUtil.IsDriveRoot(loc) || PathUtil.IsSameOrInside(loc, env.Windows)) return null;
+        if (Broad(env).Any(b => PathUtil.PathEquals(loc, b))) return null;
+        foreach (var part in loc.Split('\\'))
+            if (part.Equals("Common Files", StringComparison.OrdinalIgnoreCase) || part.Equals("WindowsApps", StringComparison.OrdinalIgnoreCase)
+                || part.Equals("Package Cache", StringComparison.OrdinalIgnoreCase))
+                return null;
+        bool Own(string? file)
+        {
+            if (file == null || !Path.IsPathFullyQualified(file)) return false;
+            var dir = Path.GetDirectoryName(file);
+            if (dir != null && Path.GetFileName(dir).Equals("uninstall", StringComparison.OrdinalIgnoreCase)) dir = Path.GetDirectoryName(dir);
+            return dir != null && PathUtil.PathEquals(dir, loc);
+        }
+        var un = CommandLine.Split(app.UninstallString ?? app.QuietUninstallString)?.FileName;
+        if (un != null && CommandLine.IsMsiExec(un)) un = null;
+        return Own(app.MainExecutable) || Own(un) ? loc : null;
+    }
+
+    static string[] Broad(PathEnvironment env) =>
+    [
+        env.ProgramFiles, env.ProgramFilesX86, env.ProgramData, env.LocalAppData, env.RoamingAppData, env.UserProfile,
+        Path.Combine(env.LocalAppData, "Programs"), Path.Combine(env.UserProfile, "AppData"), env.Desktop, env.Documents, env.Downloads,
+        Path.GetDirectoryName(env.UserProfile) ?? env.UserProfile,
+    ];
+
     static IEnumerable<string?> Candidates(InstalledApp app)
     {
         yield return app.InstallLocation;
@@ -107,12 +146,7 @@ public static class AppFolder
     {
         if (!PathUtil.IsCleanAbsolute(folder) || PathUtil.IsDriveRoot(folder)) return false;
         if (PathUtil.IsSameOrInside(folder, env.Windows)) return false;
-        string[] broad =
-        [
-            env.ProgramFiles, env.ProgramFilesX86, env.ProgramData, env.LocalAppData, env.RoamingAppData, env.UserProfile,
-            Path.Combine(env.LocalAppData, "Programs"), Path.Combine(env.UserProfile, "AppData"), env.Desktop, env.Documents, env.Downloads,
-            Path.GetDirectoryName(env.UserProfile) ?? env.UserProfile,
-        ];
+        var broad = Broad(env);
         if (broad.Any(b => PathUtil.PathEquals(folder, b))) return false;
         foreach (var root in broad.Take(6).Append(Path.Combine(env.LocalAppData, "Programs")).OrderByDescending(r => r.Length))
         {
@@ -183,18 +217,23 @@ public sealed class TraceScanner(TraceSources src)
         var app = req.App;
         var env = src.Env;
         var folder = AppFolder.Of(app, env);
+        // Its own folder may have a shared name (Steam): things pointing into it are still its own,
+        // but the folder itself is never removed.
+        var pointer = AppFolder.PointerOf(app, env);
         var keys = new AppKeys(folder != null && app.InstallLocation == null ? app with { InstallLocation = folder } : app);
         var others = req.Others.Where(o => o.Id != app.Id).ToList();
         var otherKeys = others.Select(o => new AppKeys(o)).ToList();
-        // Folders of other programs inside this one's folder are theirs.
-        var claimed = others.Select(o => AppFolder.Of(o, env)).Where(f => f != null && folder != null && PathUtil.IsStrictlyInside(f, folder)).Select(f => f!).ToList();
-        bool Into(string? cmd) => folder != null && PathPointer.Program(cmd, src.Expand) is { } p && PathUtil.IsStrictlyInside(p, folder)
+        // Folders of other programs inside this one's folder are theirs (Steam games inside Steam).
+        var claimed = others.Select(o => AppFolder.Of(o, env) ?? CleanLocation(o.InstallLocation))
+            .Where(f => f != null && pointer != null && PathUtil.IsStrictlyInside(f, pointer)).Select(f => f!).ToList();
+        bool Into(string? cmd) => pointer != null && PathPointer.Program(cmd, src.Expand) is { } p && PathUtil.IsStrictlyInside(p, pointer)
                                   && !claimed.Any(c => PathUtil.IsSameOrInside(p, c));
         var acc = new Acc(src);
 
         Files(acc, app, keys, otherKeys, folder, ct);
+        if (folder == null && pointer != null && Directory.Exists(pointer)) SharedInstallFolder(acc, pointer);
         Shortcuts(acc, Into, ct);
-        Registry(acc, app, keys, otherKeys, folder, Into, req.Forced, ct);
+        Registry(acc, app, keys, otherKeys, pointer, Into, req.Forced, ct);
         Services(acc, keys, Into);
         Tasks(acc, Into);
         Firewall(acc, Into);
@@ -235,6 +274,28 @@ public sealed class TraceScanner(TraceSources src)
                 Item = item with { SelectedByDefault = high },
             });
         }
+    }
+
+    static string? CleanLocation(string? loc) => loc != null && PathUtil.IsCleanAbsolute(loc) && !PathUtil.IsDriveRoot(loc) ? loc.TrimEnd('\\') : null;
+
+    /// <summary>
+    /// An install folder with a name many programs share (Steam keeps its games inside): listed so
+    /// the user sees it, but protected, so it is never removed.
+    /// </summary>
+    void SharedInstallFolder(Acc acc, string folder)
+    {
+        var name = Path.GetFileName(folder);
+        acc.Add(new AppTrace
+        {
+            Kind = TraceKind.Folder,
+            Target = folder,
+            Name = name,
+            Reason = "Its install folder",
+            Confidence = TraceConfidence.High,
+            ProtectedReason = $"\"{name}\" is a shared folder name; other programs (games, for example) may keep files in it",
+            RequiresAdmin = PathUtil.IsStrictlyInside(folder, src.Env.ProgramFiles) || PathUtil.IsStrictlyInside(folder, src.Env.ProgramFilesX86),
+            Detail = src.Env.Pretty(folder),
+        });
     }
 
     static string StripConfidence(string reason)

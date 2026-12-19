@@ -150,8 +150,17 @@
 
                 <!-- App list -->
                 <Border Style="{StaticResource Card}" Padding="0" Margin="8,0,8,10">
+                    <Grid>
+                    <!-- The search or kind filter matched nothing: say so, with a way back. -->
+                    <c:EmptyState Margin="20,40" VerticalAlignment="Top" Title="{Binding NoMatchesTitle}" Message="{Binding NoMatchesMessage}"
+                                  Visibility="{Binding ShowNoMatches, Converter={StaticResource Vis}}">
+                        <c:EmptyState.Action>
+                            <Button Style="{StaticResource Button.Primary}" Command="{Binding ClearSearchCommand}" Content="{Binding NoMatchesAction}" Padding="22,8" />
+                        </c:EmptyState.Action>
+                    </c:EmptyState>
                     <ListBox Style="{StaticResource PlainList}" ItemsSource="{Binding Visible}" SelectedItem="{Binding Selected}" Margin="6"
                              SelectionMode="Extended" SelectionChanged="Apps_SelectionChanged"
+                             Visibility="{Binding ShowNoMatches, Converter={StaticResource Vis}, ConverterParameter=invert}"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type local:AppRow}">
@@ -189,6 +198,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    </Grid>
                 </Border>
 
                 <!-- Detail -->
